@@ -5484,3 +5484,10 @@ body.natal #hud .ammo::before { content: ""; position: absolute; left: -4px; rig
 .sp-gives.one > li.on { animation: spPillIn .22s ease-out; }
 @keyframes spPillIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sp-gives.one > li.on { animation: none; } }
+
+/* 28/11 (print dele): com a janela alta (cartaz em 6 colunas) e no celular deitado os botoes grandes ficam 2 por linha e o
+   "Comece pelo tutorial" vazava pra fora do cartaz. Ele fica SEMPRE numa linha inteira, embaixo do Jogar, em todo layout,
+   e o texto quebra em vez de sair da moldura */
+body .bill .bill-item.main.tut-first { grid-column: 1 / -1; min-width: 0; }
+body .bill .bill-item.main.tut-first > span { min-width: 0; white-space: normal; }
+body .bill .bill-item.main.tut-first b, body .bill .bill-item.main.tut-first small { overflow-wrap: anywhere; }

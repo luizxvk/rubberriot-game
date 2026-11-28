@@ -27,7 +27,7 @@ import { renderEndZp } from './zpview.js';
 import { startEndSlides } from './endslides.js';
 import { Podium } from './podium.js';
 import { warmDeathFx, deathWarmGroup } from './deathfx.js';
-import { comicWarmGroup } from './comictex.js';
+import { comicWarmGroup, setComicTexQ } from './comictex.js';
 import { blobMesh, blobBegin, blobAdd, blobEnd, blobClear } from './blobshadow.js'; // Q2: sombra redonda
 import { preloadLookGlb, natalOn } from './lookglb.js';
 const menuTrack = () => (natalOn() ? 'music_natal' : 'music'); // 27/11 b (Natal N11): trilha de Natal no menu e no lobby em dezembro
@@ -131,7 +131,9 @@ try {
   if ((saved.v || 0) < 5) { saved.res = 0.8; saved.draw = 'mid'; saved.aa = '2x'; }
   Object.assign(settings, saved, { v: 5 });
 } catch { /* sem storage */ }
-function saveSettings() { try { localStorage.setItem('rr_settings', JSON.stringify(settings)); } catch { /* */ } applySettings(); }
+// 28/11 (bug dele: "deixei no alto, volta pro low"): ajuste so ficava no navegador; ao reabrir, o save da conta (velho) entrava
+// por cima. Agora todo ajuste sobe pra conta junto com o resto do save
+function saveSettings() { try { localStorage.setItem('rr_settings', JSON.stringify(settings)); } catch { /* */ } applySettings(); pushSoon(); }
 
 // ---------- render ----------
 const canvas = $('gl');
@@ -252,6 +254,7 @@ function applySettings() {
   document.body.classList.toggle('hud-simple', settings.hudMode === 'simple'); // HUD simples (01/11): botoes extras guardados no ⋯
   setPR(); // tela dividida: 2-4 desenhos por quadro; dynK = resolucao dinamica (10/11)
   FX_Q.k = { low: 0.5, mid: 1, high: 1.4 }[settings.fxQ] ?? 1; // particulas (10/11)
+  setComicTexQ(settings.texQ); // 28/11: desenho de quadrinho do mapa segue Texturas na hora
   FX_Q.low = settings.fxQ === 'low'; // 27/11 b (pedido dele): modo leve (sombra, cantos, reflexo, luzes da noite, Natal, nuvens, bonecos longe e pocas); o do mapa vale no proximo mapa
   fsr.setSharp(settings.fsrSharp ?? 0.8);
   if (!settings.dynRes && dynK !== 1) { dynK = 1; setPR(); }

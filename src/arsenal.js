@@ -2985,16 +2985,35 @@ export function getLoadouts() {
     // save antigo (sem m1): equipa a mira gratis uma vez so; depois vale a escolha do jogador
     if (s[c] && !s[c].m1) { if (!lo.scope && !lo.bp) lo.scope = freeScope(c, lo.body); lo.m1 = 1; }
     if (lo.paint || (lo.accent && !(c === 'melee' && isSaber(lo.body)))) { lo.paint = null; if (!(c === 'melee' && isSaber(lo.body))) lo.accent = null; gone = true; } // 25/11: cor principal/destaque sairam; o save limpa uma vez
+    if (dropGoneBp(lo)) gone = true; // 28/11: variante do Mercado Negro equipada sai do save de todo mundo
     s[c] = lo;
   }
   if (gone) { saveLoadouts(s); pushSoon(); }
+  if (!variantsClean) { variantsClean = true; getVariants(); } // 28/11: a lista de variantes salvas tambem limpa na carga (nao so ao abrir o Arsenal)
   return s;
+}
+let variantsClean = false;
+// 28/11 (pedido dele): as variantes do Mercado Negro sairam do jogo (26/11), mas o loadout salvo seguia com bp 'bm_*' equipado.
+// Tira a variante, a camo exclusiva dela e o selo da variante do jogador montada em cima. Devolve true se mudou algo
+function dropGoneBp(lo) {
+  if (!lo?.bp || BLUEPRINTS[lo.bp]) return false;
+  const old = BM_ALL[lo.bp];
+  if (old && lo.camo === old.lo?.camo) lo.camo = null;
+  delete lo.bp; delete lo.cv; delete lo.cvName;
+  return true;
 }
 // variantes do jogador (02/11, pedido dele, estilo loadout do COD): montagem inteira salva com nome, por categoria
 // { smg: [{ id, name, lo }] }. Equipada = lo.cv (id) + lo.cvName; mexer numa peca tira o selo (igual a variante de elite)
 const VKEY = 'rr_variants_v1';
 export const VARIANT_MAX = 6;
-export function getVariants() { try { const v = JSON.parse(localStorage.getItem(VKEY)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
+export function getVariants() {
+  let v; try { v = JSON.parse(localStorage.getItem(VKEY)); } catch { /* sem storage */ }
+  if (!v || typeof v !== 'object') return {};
+  let gone = false; // 28/11: variante salva montada numa do Mercado Negro perde a peca que saiu do jogo (ver dropGoneBp)
+  for (const list of Object.values(v)) if (Array.isArray(list)) for (const it of list) if (it?.lo && dropGoneBp(it.lo)) gone = true;
+  if (gone) saveVariants(v);
+  return v;
+}
 export function saveVariants(v) { try { localStorage.setItem(VKEY, JSON.stringify(v)); } catch { /* sem storage */ } pushSoon(); }
 export function saveLoadouts(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem storage */ } pushSoon(); } // sobe pra conta Rovex tambem (antes so ia junto com outro save)
 

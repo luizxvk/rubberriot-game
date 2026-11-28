@@ -349,7 +349,9 @@ export function clearShadow() { const old = SHADOW.tex.value; SHADOW.tex.value =
 export const COMIC = { dark: { value: 0.75 }, hi: { value: 0.2 }, near: { value: 38 }, far: { value: 100 } };
 // 27/11 b (pedido dele: 'alto mostra tudo, no baixo nao mostra essas texturas'): Texturas = Baixa desliga o desenho de quadrinho
 // das superficies (so a forca do traco vai a zero: uniform, nada recompila). Le o ajuste salvo ao abrir, igual ao resto das texturas
-try { if ((JSON.parse(localStorage.getItem('rr_settings') || '{}').texQ || 'auto') === 'low') { COMIC.dark.value = 0; COMIC.hi.value = 0; } } catch { /* sem storage */ }
+// 28/11: trocar Texturas nos Ajustes liga/desliga o desenho na hora (so uniform, nada recompila); main.js applySettings chama
+export function setComicTexQ(q) { const on = (q || 'auto') !== 'low'; COMIC.dark.value = on ? 0.75 : 0; COMIC.hi.value = on ? 0.2 : 0; }
+try { setComicTexQ(JSON.parse(localStorage.getItem('rr_settings') || '{}').texQ); } catch { /* sem storage */ }
 const SCALE = TILE.map(m => 1 / m);
 
 // liga o rabisco num material toon do mapa. A malha precisa do atributo 'surf' (numero da superficie; 0 = liso)
