@@ -20,6 +20,7 @@ const ICO = {
 };
 // go: tela que abre ('play' = escolher o modo, igual ao Jogar)
 const SLIDES = [
+  { id: 'camoPacks', c: '#1f6a3a', go: 'shop', ico: 'shop' }, // 27/11 (pedido dele): pacotes de camo novos na Loja (Novidades)
   { id: 'remaster', c: '#a83a2c', go: 'news' }, // 07/11: reabre o popup de novidades (newspop.js)
   { id: 'shop', c: '#c9356a', go: 'shop' },
   { id: 'rankGo', c: '#a8741a', go: 'mpRanked', ico: 'ranked' }, // 08/11 (pedido dele): convite pra rankeada (abre o Multiplayer ja na rankeada)

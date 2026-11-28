@@ -4,7 +4,7 @@
 // As rotas que precisam do servidor da Rovex respondem aqui com a MESMA logica do servidor (shared/shop.js e
 // shared/blackmarket.js), com saldo, carteira e pecas guardados no localStorage (rr_fake_v1). `?peca` = peca em toda partida.
 import { SHOP_ITEMS, shopPrice, dealPrice, elitePrice, zpCredit } from '../shared/shop.js';
-import { BM_VARIANTS, BM_CHEST, BM_PIECES, BM_DROP, bmShowcase, bmPrice, bmRoll, bmRefund } from '../shared/blackmarket.js';
+import { BM_VARIANTS, BM_CHEST, BM_PIECES, BM_DROP, BM_OPEN, bmShowcase, bmPrice, bmRoll, bmRefund } from '../shared/blackmarket.js';
 
 const KEY = 'rr_fake_v1', qs = new URLSearchParams(location.search);
 const START = { zionsPoints: 368607, zions: 46490, itens: [], pecas: {}, sem: 0, ultimo: 0, zp: null, gift: false };
@@ -19,7 +19,7 @@ const wait = (ms = 250) => new Promise(r => setTimeout(r, ms)); // parece rede (
 
 // Elite da conta falsa: o mesmo que a tela mostra (Elite de teste nos Ajustes ou ?semElite)
 const fakeElite = () => { try { const v = localStorage.getItem('rr_elite_test'); if (v) return v === 'on'; } catch { /* */ } return !qs.has('semElite'); };
-export const fakeMe = () => ({ id: 'dev', name: 'luizxvk', elite: true, email: 'dev@localhost', ...bal(), rrOwned: [...S.itens], fake: true });
+export const fakeMe = () => ({ id: 'dev', name: 'luizxvk', elite: true, supporter: true, email: 'dev@localhost', ...bal(), rrOwned: [...S.itens], fake: true });
 
 export async function loja() { await wait(120); return { itens: [...S.itens], ...bal() }; }
 export async function comprar(sku) {
@@ -73,7 +73,7 @@ export async function partida(won, ch) {
   await wait(300);
   const c = zpCredit(S.zp, { won, ch }, Date.now()); S.zp = c.state; S.zionsPoints += c.total;
   let peca = null; const agora = Date.now();
-  if (qs.has('peca') || agora - S.ultimo >= BM_DROP.minGapMs) {
+  if (BM_OPEN && (qs.has('peca') || agora - S.ultimo >= BM_DROP.minGapMs)) { // 26/11 noite: Mercado Negro fechado = sem peca
     S.ultimo = agora;
     if (qs.has('peca') || S.sem + 1 >= BM_DROP.pity || Math.random() < BM_DROP.chance) { S.sem = 0; peca = aplicarPeca(bmRoll(S.pecas, donos())); } else S.sem++;
   }

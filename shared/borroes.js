@@ -6,6 +6,7 @@
 // Os viloes sao jogadores bot do time azul com `mob` (tipo), sem renascer: somem 2 s depois de cair.
 import { MOBS, BOR } from './mobs.js';
 import { BR, WEAPONS, BODY_TRAITS, wpnOfBody } from './weapons.js';
+import { BM_ALL } from './blackmarket.js';
 import { moveBody, hasLOS } from './map.js';
 import { floorAt } from './nav.js';
 
@@ -259,10 +260,9 @@ function power(c, k, by) {
 
 // sorteio por MODELO (03/11, pedido dele: mais arma na caixa): todo modelo de arma de fogo menos a Estalo
 // (todo mundo ja tem), mais a Metralhadora e a Bazuca raras. [categoria, modelo, peso]
-const BOX_POOL = [
-  ...Object.keys(BODY_TRAITS).filter(b => !b.startsWith('melee') && b !== 'pistol_1').map(b => [wpnOfBody(b), b, b.startsWith('pistol') ? 1 : 2]),
-  ['minigun', null, 2], ['rpg', null, 2],
-];
+// 27/11 b (pedido dele): a Caixa agora sorteia so as variantes ANTIGAS do jogo, todas (as 124 do Mercado Negro, que sairam das contas em 26/11), peso igual.
+// O 3o item vai no 'body' do evento e o cliente monta a variante inteira (src/arsenal.js boxLoadout), sem a corrida tatica dela
+const BOX_POOL = Object.entries(BM_ALL).filter(([, B]) => WEAPONS[B.wpn] && B.lo?.body).map(([id, B]) => [B.wpn, id, 1]);
 function boxDone(c) {
   const b = c.bor, X = b.box, p = c.players.get(X.by), B = c.M.bor;
   // a mola sai rindo: devolve os pontos e a caixa pula pra outra sala (so depois de algumas usadas)

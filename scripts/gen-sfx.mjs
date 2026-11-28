@@ -138,6 +138,20 @@ const SFX = {
   g_pistol_13: ['single .357 magnum revolver gunshot, loud sharp booming crack with a heavy punch and a short ringing echo, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.6],
   g_pistol_14: ['single 9mm machine pistol gunshot, sharp snappy pop with a tinny metallic bolt clack, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.45],
   g_pistol_15: ['single antique flintlock pistol shot, flint snap and pan fizz followed by a deep black powder boom with a smoky puff, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 1.0],
+  // 25/11 (pedido dele): as 12 do TastyTony, mesma receita das recentes (arma real + exagero de desenho, um tiro so, cauda curta)
+  g_sniper_8: ['single CheyTac M200 .408 long range sniper rifle gunshot, enormous sharp supersonic crack with a massive muzzle brake blast and a very long rolling outdoor echo, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 1.3],
+  g_sniper_9: ['single XR-86 .338 bullpup sniper rifle gunshot, loud tight supersonic crack with a punchy mid boom and a quick metallic snap, outdoor echo, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 1.2],
+  g_sniper_10: ['single Snipex Alligator 14.5mm anti-materiel rifle gunshot, colossal earth shaking cannon like BOOM with a huge muzzle brake blast and a deep long rolling echo, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 1.4],
+  g_sniper_11: ['single L115A3 .338 Lapua bolt action sniper rifle gunshot, very loud clean supersonic crack with a heavy deep thump and a long outdoor echo, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 1.2],
+  g_shotgun_8: ['single KelTec KSG 12 gauge shotgun blast, huge deep punchy BOOM with a heavy low thump and a short outdoor echo, only the gunshot itself, no pump, no reload, no clicks, slightly exaggerated cartoon style, short tail, no music, no voice', 0.9], // 26/11: o antigo (com o clack da bomba) virou public/sfx/pump_rack.mp3
+  g_shotgun_9: ['single SPAS-12 combat shotgun blast, heavy aggressive 12 gauge BOOM with a deep thud and a chunky metallic action rack, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.9],
+  g_shotgun_10: ['single SIX12 revolver cylinder shotgun blast, compact sharp 12 gauge bang with a heavy rotating cylinder clunk click, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.9],
+  g_lmg_6: ['single RPD light machine gun shot, one round, 7.62 short rifle round, punchy dry rattling crack with a belt link jingle and a wooden stock knock, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.5],
+  g_lmg_7: ['single DP-28 WW2 light machine gun shot, one round, deep heavy chugging thump with a hollow pan magazine clank, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.5],
+  g_special_1: ['single cartoon caulking gun shot, a fast wet squelchy SPLORT of thick silicone goo squirting out with a ratcheting trigger clack, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.5], // 25/11: Especiais
+  g_special_2: ['single XM25 grenade launcher shot, hollow punchy 25mm THOONK bloop with a metallic mechanical clack, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.8],
+  g_special_3: ['single compound crossbow shot, sharp taut string TWANG with a fast whoosh of the bolt and a cam pulley clack, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.8],
+  g_lmg_8: ['single Ultimax 100 light machine gun shot, one round, 5.56, smooth fast snappy crack with a light constant recoil spring boing, slightly exaggerated cartoon style, one shot only, short tail, no music, no voice', 0.5],
   // 04/11: Sabre de Neon
   saber_on: ['energy sword igniting, a rising electric neon tube buzz that snaps on with a bright hum, slightly comedic 1930s cartoon flavor, close, short, no music, no voice', 1.0],
   saber_swing: ['fast swing of a humming neon energy blade, doppler whoosh with electric buzz, short and clean, no music, no voice', 0.6],
@@ -155,9 +169,15 @@ const SFX = {
   planefly: ['1930s cartoon biplane flying low overhead, buzzing propeller engine passing by with a rattling machine gun strafing burst, comedic, no music, no voice', 5.0],
   trainwhistle: ['loud cartoon steam train whistle toot toot followed by fast chugging locomotive charging closer, comedic 1930s rubber hose cartoon, no music, no voice', 3.5],
   bomberdrone: ['enormous slow airship passing overhead, deep heavy rumbling engine drone that shakes the ground, ominous low frequency, huge and menacing with a faint comedic creak, no music, no voice', 8.0],
+  tr_loot: ['1930s cartoon train alarm, a frantic brass bell ringing fast with a short rising whistle, loot stolen warning, comedic, punchy, no music, no voice', 1.6], // 26/11: Roubo ao Trem, pegaram a mercadoria
+  tr_breach: ['1930s cartoon emergency siren wail after a door blown open, short descending klaxon AWOOGA twice with metal debris rattle, comedic, no music, no voice', 2.0], // 26/11: arrombaram a porta do vagao
+  helirotor: ['1930s cartoon helicopter arriving overhead, fast thumping rotor blades whop whop whop with a rattling little engine and a comedic squeak, circling, no gunshots, no music, no voice', 5.0], // 25/11: sequencia Helicoptero
   eraser: ['cartoon pencil eraser rubbing fast on paper, squeaky scribble rub then a soft comedic pop, close, dry, no music, no voice', 1.2],
   // 14/11 (pedido dele: levar dano da termobarica parecia tiroteio): fogo LINEAR, continuo, toca em laco enquanto queima
   burn: ['steady continuous fire burning close around you, even roaring flames with soft constant crackle, linear and seamless, same intensity the whole time, no explosions, no impacts, no gunshots, no whoosh, no music, no voice', 4.0],
+  // 27/11 b (pedido dele: SFX novo sempre pela ElevenLabs): headshot estoura a cabeca e porta do Advento
+  head_pop: ['cartoon rubber balloon head popping, a big wet comedic POP followed by a squelchy splash of gooey liquid rubber spraying out and splattering, silly, punchy, no voice, no music', 1.0],
+  adv_open: ['cartoon gift box opening, quick paper unwrap rustle then a bright sleigh bell jingle and a tiny magical sparkle chime, festive and cheerful, no voice, no music', 1.4],
   firedrop: ['cartoon fireball falling with a whistle and landing in a soft fiery FWOOMP burst with crackle, comedic, no music, no voice', 1.0],
 };
 for (const [name, [text, dur]] of Object.entries(SFX)) {

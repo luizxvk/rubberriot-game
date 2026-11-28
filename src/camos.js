@@ -17,6 +17,9 @@ export const CAMOS = [
   { id: 'circus', code: 14, req: { wpn: 5 } },
   { id: 'polka', code: 15, req: { wpn: 7 } },
   { id: 'newsprint', code: 16, req: { wpn: 9 } },
+  // 25/11 (pedido dele): leva nova de estaticas (cada uma com desenho proprio) e cores SOLIDAS por nivel do jogador (um shader so)
+  { id: 'savana', code: 81, req: {wpn:15} }, { id: 'artico', code: 82, req: {wpn:16} }, { id: 'pantano', code: 83, req: {wpn:17} }, { id: 'tijolo', code: 84, req: {wpn:18} }, { id: 'topografia', code: 85, req: {player:8} }, { id: 'outono', code: 86, req: {player:14} }, { id: 'oncinha', code: 87, req: {player:20} }, { id: 'origami', code: 88, req: {player:30} },
+  { id: 'sol_carvao', code: 80, col: '#26231f', solid: true, req: { player: 3 } }, { id: 'sol_creme', code: 80, col: '#ece2c8', solid: true, req: { player: 6 } }, { id: 'sol_vermelho', code: 80, col: '#a83a2c', solid: true, req: { player: 9 } }, { id: 'sol_azul', code: 80, col: '#2f5b8a', solid: true, req: { player: 12 } }, { id: 'sol_oliva', code: 80, col: '#5d6a37', solid: true, req: { player: 15 } }, { id: 'sol_mostarda', code: 80, col: '#d0a12e', solid: true, req: { player: 18 } }, { id: 'sol_vinho', code: 80, col: '#5e1a2a', solid: true, req: { player: 21 } }, { id: 'sol_petroleo', code: 80, col: '#1f4f55', solid: true, req: { player: 24 } }, { id: 'sol_lavanda', code: 80, col: '#9a8cc8', solid: true, req: { player: 27 } }, { id: 'sol_coral', code: 80, col: '#e2725b', solid: true, req: { player: 30 } }, { id: 'sol_grafite', code: 80, col: '#4a4d52', solid: true, req: { player: 33 } }, { id: 'sol_ouro', code: 80, col: '#c9a24a', solid: true, req: { player: 36 } },
   // animadas
   { id: 'gold', code: 5, anim: true, req: { wpn: 10 } },
   { id: 'diamond', code: 6, anim: true, req: { wpn: 13 } },
@@ -45,6 +48,9 @@ export const CAMOS = [
   { id: 'inkreact', code: 25, anim: true, react: true, req: { player: 42, wpn: 20 } },
   // Elite da Rovex: reativa exclusiva de quem assina (gratis enquanto a assinatura estiver ativa)
   { id: 'hexelite', code: 30, anim: true, react: true, elite: true },
+  // 25/11 (pedido dele): Coroa Elite = exclusiva do Elite, RESGATADA na Loja (secao Exclusivos Elite); Cortina de Gala = de quem apoia a Rovex
+  { id: 'elitecoroa', code: 89, anim: true, react: true, shop: true, eliteShop: true },
+  { id: 'galacortina', code: 90, anim: true, supporter: true },
   // prestigio: plasma violeta e carmim com veios de ouro, estrelas e faiscas douradas (so de quem fez o 1o prestigio)
   { id: 'prestigio', code: 31, anim: true, prestige: 1, fx: 'stars' },
   // lendarias: shader proprio + efeito FORA da arma (fx, ver camofx.js). So vem com a variante de elite.
@@ -80,6 +86,11 @@ export const CAMOS = [
   // leva de 09/11 (pedido dele: animadas com cara 3D, nada de estampa chapada): relevo e luz andando
   { id: 'mercurio', code: 62, anim: true, shop: true }, { id: 'ferrofluido', code: 63, anim: true, shop: true }, { id: 'couraca', code: 64, anim: true, shop: true }, { id: 'geodo', code: 65, anim: true, shop: true },
   { id: 'relojoaria', code: 66, anim: true, shop: true }, { id: 'madreperola', code: 67, anim: true, shop: true }, { id: 'abissal', code: 68, anim: true, shop: true }, { id: 'cotamalha', code: 69, anim: true, shop: true },
+  // 27/11 (pedido dele): pacotes tematicos da Loja (so vendem em pacote, 3.500 Zions): Estelar, Natalino, Marmore e Madeira
+  { id: 'cartaceleste', code: 91, anim: true, shop: true, pack: 'estelar' }, { id: 'gasoso', code: 92, anim: true, shop: true, pack: 'estelar' }, { id: 'pulsar', code: 93, anim: true, shop: true, pack: 'estelar' }, { id: 'meteoros', code: 94, anim: true, shop: true, pack: 'estelar' },
+  { id: 'piscapisca', code: 95, anim: true, shop: true, pack: 'natalino' }, { id: 'listradoce', code: 96, anim: true, shop: true, pack: 'natalino' }, { id: 'glacereal', code: 97, anim: true, shop: true, pack: 'natalino' }, { id: 'noitefeliz', code: 98, anim: true, shop: true, pack: 'natalino' },
+  { id: 'carrara', code: 99, anim: true, shop: true, pack: 'marmore' }, { id: 'verdealpi', code: 100, anim: true, shop: true, pack: 'marmore' }, { id: 'brecharosa', code: 101, anim: true, shop: true, pack: 'marmore' }, { id: 'onixrubro', code: 102, anim: true, shop: true, pack: 'marmore' },
+  { id: 'ipe', code: 103, anim: true, shop: true, pack: 'madeira' }, { id: 'bordoflama', code: 104, anim: true, shop: true, pack: 'madeira' }, { id: 'raiznogueira', code: 105, anim: true, shop: true, pack: 'madeira' }, { id: 'marchetaria', code: 106, anim: true, shop: true, pack: 'madeira' },
   { id: 'frost', code: 50, anim: true, react: true, shop: true }, { id: 'ivy', code: 51, anim: true, react: true, shop: true }, { id: 'stormcell', code: 52, anim: true, react: true, shop: true },
 ];
 CAMOS.push(...BM_CAMOS); // Mercado Negro (08/11): exclusivas da variante (bm: true), nunca na lista de camos
@@ -99,6 +110,8 @@ export function bmUniforms(id) { const c = camoById(id); return c.bm ? { uBmA: {
 
 // cor de amostra pra lista do arsenal (css)
 export const CAMO_SWATCH = {
+  elitecoroa: 'repeating-linear-gradient(60deg,transparent 0 6px,#f6c95a 6px 7px),radial-gradient(circle at 40% 40%,#5a1f8c,#1f0a3a)', galacortina: 'repeating-linear-gradient(90deg,#4f0508 0 5px,#b8161c 5px 10px),linear-gradient(#f2c14e 0 2px,transparent 2px)',
+  savana: 'repeating-linear-gradient(8deg,#c79e52 0 4px,#9a8550 4px 7px,#61452a 7px 9px)', artico: 'conic-gradient(from 20deg,#eff4f6 0 30%,#bcd5e4 0 60%,#848f9c 0 78%,#eff4f6 0)', pantano: 'radial-gradient(circle at 30% 35%,#294f4a 0 22%,transparent 24%),radial-gradient(circle at 72% 65%,#544c2b 0 26%,transparent 28%),#333d1f', tijolo: 'linear-gradient(#d0c7b3 0 2px,transparent 2px) 0 0/100% 8px,repeating-linear-gradient(90deg,#9a3a22 0 14px,#d0c7b3 14px 16px)', topografia: 'repeating-radial-gradient(circle at 40% 60%,#dcc9a0 0 5px,#6b4729 5px 6px)', outono: 'radial-gradient(ellipse at 30% 30%,#d96b1a 0 25%,transparent 27%),radial-gradient(ellipse at 70% 60%,#a82814 0 25%,transparent 27%),#6b421e', oncinha: 'radial-gradient(circle,#b06a24 0 18%,#18110b 20% 30%,transparent 32%) 0 0/12px 12px,#dc9e3d', origami: 'linear-gradient(135deg,#f3efe4 50%,#a19d95 50%) 0 0/12px 12px', sol_carvao: '#26231f', sol_creme: '#ece2c8', sol_vermelho: '#a83a2c', sol_azul: '#2f5b8a', sol_oliva: '#5d6a37', sol_mostarda: '#d0a12e', sol_vinho: '#5e1a2a', sol_petroleo: '#1f4f55', sol_lavanda: '#9a8cc8', sol_coral: '#e2725b', sol_grafite: '#4a4d52', sol_ouro: '#c9a24a',
   ...Object.fromEntries(BM_CAMOS.map(c => [c.id, BM_PAT_CSS_LATE(c)])),
   cinturao: 'radial-gradient(circle at 50% 50%,#f6d15a 0 26%,transparent 28%),repeating-linear-gradient(90deg,#7a1712 0 6px,#5a0f0c 6px 8px)',
   rovex: 'radial-gradient(circle at 70% 30%,#b06bff,transparent 55%),linear-gradient(135deg,#1a0b3a,#4b1fa3)',
@@ -117,6 +130,23 @@ export const CAMO_SWATCH = {
   stormcell: 'linear-gradient(115deg,transparent 46%,#dff3ff 48% 51%,transparent 53%),radial-gradient(circle at 40% 40%,#70788a,#1c2038 75%)',
   mercurio: 'radial-gradient(circle at 35% 30%,#fff 0 8%,transparent 24%),linear-gradient(135deg,#2a2e38,#c9d0da 45%,#3a3f4a 70%,#e8ecf2)', ferrofluido: 'radial-gradient(circle,#3a56c8 0 18%,#0a0a10 34%) 0 0/9px 9px,#050507', couraca: 'radial-gradient(circle at 50% 0,#c9952b 0 42%,#0d4a44 48%,transparent 52%) 0 0/12px 10px,#072a28', geodo: 'radial-gradient(circle,#f0e6f8 0 12%,#6a24b8 22%,#1a0638 36%,#d8c8ec 48%,#6a24b8 62%,#1a0638 80%)',
   relojoaria: 'radial-gradient(circle,#100c0a 0 14%,#d8a848 16% 46%,transparent 48%) 0 0/15px 15px,#14100c', madreperola: 'conic-gradient(from 60deg,#f6e8ee,#d8f0e4,#e4e0f8,#f8efd8,#f6e8ee)', abissal: 'radial-gradient(circle at 30% 40%,#2ff0e0 0 5%,transparent 16%),radial-gradient(circle at 70% 65%,#a040ff 0 5%,transparent 16%),#031026', cotamalha: 'radial-gradient(circle,transparent 26%,#8a92a0 30% 44%,transparent 48%) 0 0/8px 8px,#0a0a0e',
+  // 27/11: pacotes Estelar, Natalino, Marmore e Madeira
+  cartaceleste: 'linear-gradient(28deg,transparent 48%,#c9b06a 49% 51%,transparent 52%),radial-gradient(circle,#fff 1.2px,transparent 2px) 0 0/11px 11px,linear-gradient(#0a1230,#13224a)',
+  gasoso: 'radial-gradient(ellipse 18% 12% at 62% 58%,#b8452a 0 60%,transparent 70%),repeating-linear-gradient(176deg,#efe0bf 0 5px,#d39a55 5px 9px,#9a4f2c 9px 12px)',
+  pulsar: 'conic-gradient(from 20deg at 50% 50%,transparent 0 40deg,#9fe8ff 45deg,transparent 50deg 220deg,#9fe8ff 225deg,transparent 230deg),repeating-radial-gradient(circle,#140828 0 4px,#5a1f8c 5px,#140828 6px)',
+  meteoros: 'linear-gradient(145deg,transparent 40%,#fffbe8 44%,#6effc0 47%,transparent 52%),radial-gradient(circle,#fff 1px,transparent 1.6px) 0 0/9px 9px,linear-gradient(#080a24,#0a3a44)',
+  piscapisca: 'radial-gradient(circle at 20% 55%,#ff3b30 0 9%,transparent 11%),radial-gradient(circle at 45% 45%,#ffd23f 0 9%,transparent 11%),radial-gradient(circle at 70% 58%,#37d16a 0 9%,transparent 11%),radial-gradient(circle at 92% 46%,#4a9dff 0 9%,transparent 11%),#0b2614',
+  listradoce: 'repeating-linear-gradient(-35deg,#d4141a 0 7px,#f7f2ea 7px 9px,#1d8c3f 9px 10px,#f7f2ea 10px 13px)',
+  glacereal: 'radial-gradient(circle,#f7f2ea 0 18%,transparent 22%) 0 0/10px 10px,repeating-linear-gradient(0deg,transparent 0 6px,#f7f2ea 6px 8px),#8e4f22',
+  noitefeliz: 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 8%),radial-gradient(circle at 70% 60%,#fff 0 5%,transparent 7%),radial-gradient(circle at 50% 85%,#fff 0 4%,transparent 6%),linear-gradient(#071030,#1c3266)',
+  carrara: 'linear-gradient(120deg,transparent 40%,#7c8086 42%,transparent 45%),linear-gradient(60deg,transparent 62%,#a6a9ae 63%,transparent 65%),#eeedea',
+  verdealpi: 'linear-gradient(110deg,transparent 45%,#b8dcc6 46% 48%,transparent 49%),linear-gradient(30deg,transparent 60%,#b8dcc6 61%,transparent 62%),linear-gradient(#06241a,#0f3a28)',
+  brecharosa: 'conic-gradient(from 15deg at 40% 45%,#f0a8a8 0 80deg,#561018 0 90deg,#dc8a76 0 190deg,#561018 0 200deg,#f4dcc6 0 300deg,#561018 0 310deg,#f0a8a8 0)',
+  onixrubro: 'repeating-linear-gradient(165deg,#5a0608 0 4px,#9a1a10 4px 7px,#eb8c34 7px 9px,#f2d8a6 9px 10px)',
+  ipe: 'repeating-linear-gradient(2deg,#47200f 0 2px,#6e3218 2px 5px),#47200f',
+  bordoflama: 'repeating-linear-gradient(90deg,#a3621f 0 3px,#f2b862 3px 6px)',
+  raiznogueira: 'radial-gradient(circle at 30% 40%,#120a04 0 5%,#8a5a2a 7%,#3a200e 12%,#9a6a34 17%,transparent 22%),radial-gradient(circle at 70% 65%,#120a04 0 5%,#8a5a2a 7%,#3a200e 12%,transparent 18%),#5e3a1c',
+  marchetaria: 'linear-gradient(45deg,#d8a86a 25%,transparent 25% 75%,#d8a86a 75%) 0 0/12px 12px,linear-gradient(-45deg,#8a3a1e 25%,transparent 25% 75%,#8a3a1e 75%) 0 0/12px 12px,#4a2a14',
   tiger: 'repeating-linear-gradient(115deg,#d9822b 0 7px,#1b1916 7px 11px)',
   digital: 'conic-gradient(#5d6b4e 25%,#8a937a 0 50%,#3f4a32 0 75%,#b5b89f 0)',
   forest: 'radial-gradient(circle at 30% 30%,#4f6b33 30%,transparent 31%),radial-gradient(circle at 70% 60%,#6b5235 28%,transparent 29%),#2f4226',
@@ -188,6 +218,9 @@ vec2 c_vor(vec3 p) {
 }
 // relevo (09/11, pedido dele: animadas com cara 3D): luz andando sobre a normal do desenho; devolve o quanto acende e o brilho especular
 vec2 c_lit(vec3 n, float t) { n = normalize(n); vec3 L = normalize(vec3(cos(t * 0.7) * 0.7, sin(t * 0.7) * 0.5 + 0.35, 0.75)), H = normalize(L + vec3(0.0, 0.0, 1.0)); return vec2(max(dot(n, L), 0.0), pow(max(dot(n, H), 0.0), 32.0)); }
+// 27/11 (pacotes da Loja): distancia ate um segmento (x) e onde caiu nele (y, 0 a 1); estrela da celula c da Carta Celeste
+vec2 c_seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return vec2(length(pa - ba * h), h); }
+vec2 c_star(vec2 c) { return c + 0.2 + 0.6 * vec2(c_h(vec3(c, 1.0)), c_h(vec3(c, 2.0))); }
 vec3 camoColor(int k, vec3 p, float t, float lum, out vec3 glow) {
   glow = vec3(0.0);
   float sh = clamp(lum * 2.6, 0.45, 1.25); // sombreado original da arma
@@ -808,6 +841,248 @@ vec3 camoColor(int k, vec3 p, float t, float lum, out vec3 glow) {
     glow = vec3(0.75, 0.85, 1.0) * ring * (sweep * 0.8 + l.y * 0.6);
     return c + ring * (sweep * 0.5 + l.y * 0.4);
   }
+  if (k == 80) { glow = vec3(0.0); return uSolidCol * (0.55 + clamp(lum * 1.6, 0.0, 0.7)); } // 25/11: cor solida (a cor vem por uniform)
+  if (k == 81) { // savana: pinceladas deitadas de capim (ocre, caqui e terra)
+    float s = c_n(vec3(p.x * 9.0, p.y * 1.4, p.z * 1.6)) + c_n(p * 3.0) * 0.4;
+    vec3 c = s < 0.55 ? vec3(0.78, 0.62, 0.32) : s < 0.85 ? vec3(0.6, 0.52, 0.3) : vec3(0.38, 0.27, 0.15);
+    return c * sh;
+  }
+  if (k == 82) { // artico: placas de gelo quebradas em branco, gelo e cinza frio (celulas chapadas)
+    vec3 q = p * 2.6, i = floor(q), f = fract(q); float best = 9.0; vec3 id = vec3(0.0);
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(float(x), float(y), float(z)); vec3 o = vec3(c_h(i + g), c_h(i + g + 7.1), c_h(i + g + 3.3)); float d = length(g + o - f); if (d < best) { best = d; id = i + g; } }
+    float h = c_h(id); vec3 c = h < 0.4 ? vec3(0.94, 0.96, 0.97) : h < 0.75 ? vec3(0.74, 0.84, 0.9) : vec3(0.52, 0.57, 0.62);
+    return c * sh;
+  }
+  if (k == 83) { // pantano: manchas de oliva escuro, lodo e um verde-agua parado
+    float a = c_fbm(p * 1.4), b = c_fbm(p * 2.8 + 11.0);
+    vec3 c = mix(vec3(0.2, 0.24, 0.12), vec3(0.33, 0.3, 0.17), smoothstep(0.45, 0.55, a));
+    c = mix(c, vec3(0.16, 0.36, 0.33), smoothstep(0.62, 0.68, b));
+    return c * sh;
+  }
+  if (k == 84) { // tijolo: parede de tijolinho com rejunte, cada um num tom
+    vec2 u = vec2(p.z * 3.2, p.y * 7.0 + p.x * 2.0); float row = floor(u.y); u.x += mod(row, 2.0) * 0.5;
+    vec2 c0 = floor(u), f = fract(u); float m = step(0.06, f.x) * step(f.x, 0.94) * step(0.1, f.y) * step(f.y, 0.9);
+    vec3 b = mix(vec3(0.58, 0.2, 0.12), vec3(0.75, 0.36, 0.22), c_h(vec3(c0, 1.0)));
+    return mix(vec3(0.82, 0.78, 0.7), b, m) * sh;
+  }
+  if (k == 85) { // topografia: curvas de nivel de mapa de trilha sobre papel areia
+    float h = c_fbm(p * 1.2) * 6.0, l = abs(fract(h) - 0.5), w = fwidth(h) * 1.2;
+    float ln = 1.0 - smoothstep(0.0, w, l - 0.02), thick = 1.0 - smoothstep(0.0, w, abs(fract(h / 5.0) - 0.5) * 5.0 - 0.05);
+    return mix(vec3(0.86, 0.79, 0.62), vec3(0.42, 0.28, 0.16), max(ln, thick)) * sh;
+  }
+  if (k == 86) { // outono: folhas caidas sobrepostas (laranja, vermelho, terra), com nervura
+    vec3 q = p * 3.0; float n = c_n(q), m = c_n(q * 1.7 + 4.0);
+    vec3 c = n < 0.4 ? vec3(0.85, 0.42, 0.1) : n < 0.62 ? vec3(0.66, 0.16, 0.08) : vec3(0.42, 0.26, 0.12);
+    float vein = 1.0 - smoothstep(0.0, 0.03, abs(fract(m * 6.0) - 0.5) - 0.44);
+    return mix(c, c * 0.6, vein) * sh;
+  }
+  if (k == 87) { // oncinha: rosetas de onca (anel quebrado com miolo mais escuro) sobre dourado
+    vec3 q = p * 3.4, i = floor(q), f = fract(q) - 0.5; vec3 o = vec3(c_h(i), c_h(i + 2.1), c_h(i + 5.3)) - 0.5; vec3 d = f - o * 0.4; float r = length(d.yz);
+    float ring = (1.0 - smoothstep(0.2, 0.24, r)) - (1.0 - smoothstep(0.1, 0.14, r)), cut = step(0.25, fract(atan(d.z, d.y) / 6.2832 * 3.0 + c_h(i)));
+    vec3 c = mix(vec3(0.86, 0.62, 0.24), vec3(0.68, 0.42, 0.16), 1.0 - smoothstep(0.08, 0.14, r));
+    return mix(c, vec3(0.1, 0.07, 0.05), ring * cut) * sh;
+  }
+  if (k == 88) { // origami: papel dobrado em triangulos, cada face num cinza de luz diferente
+    vec2 u = vec2(p.z * 2.4, p.y * 2.4 + p.x); vec2 c0 = floor(u), f = fract(u); float tri = step(f.x, f.y);
+    float h = c_h(vec3(c0, tri)); vec3 c = mix(vec3(0.62, 0.6, 0.57), vec3(0.96, 0.94, 0.89), h);
+    float crease = 1.0 - smoothstep(0.0, fwidth(f.x - f.y) * 1.5, abs(f.x - f.y));
+    return mix(c, vec3(0.45, 0.43, 0.4), crease * 0.6) * sh;
+  }
+  if (k == 89) { // coroa elite (25/11, Elite): veludo violeta com filigrana de ouro correndo; reativa: 2 abates a filigrana acende, 4 as coroinhas brilham, 6 ouro varrendo
+    float fold = c_fbm(vec3(p.z * 1.2, p.y * 3.0, p.x)); vec3 vel = mix(vec3(0.16, 0.05, 0.3), vec3(0.34, 0.12, 0.55), smoothstep(0.3, 0.7, fold)) * sh;
+    float sc = sin(p.z * 6.0 + sin(p.y * 9.0 + t * 0.6) * 1.4) * cos(p.y * 7.0 - sin(p.z * 5.0) * 1.2); float fil = 1.0 - smoothstep(0.0, 0.09, abs(sc) - 0.02);
+    vec2 cu = vec2(p.z * 2.2, p.y * 2.2 + p.x); vec2 ci = floor(cu), cf = fract(cu) - 0.5; float crown = step(0.62, c_h(vec3(ci, 3.0))) * (1.0 - smoothstep(0.1, 0.16, max(abs(cf.x) * 1.2, abs(cf.y + 0.05) - (cf.y > 0.0 ? abs(sin(cf.x * 15.7)) * 0.08 : 0.0))));
+    vec3 gold = vec3(1.0, 0.8, 0.35), c = mix(vel, gold * (0.7 + 0.3 * sh), fil * 0.85);
+    c = mix(c, gold, crown);
+    if (uReact < 0.5) return c;
+    glow = vec3(0.62, 0.38, 1.0) * fil * 0.7;
+    if (uReact > 1.5) glow += gold * crown * (0.8 + 0.6 * sin(t * 5.0 + ci.x));
+    if (uReact > 2.5) { float sw = smoothstep(0.0, 0.25, 0.25 - abs(fract(p.z * 0.5 - t * 0.45) - 0.5)); c = mix(c, gold, sw * 0.6); glow += gold * sw * 0.9; }
+    return c;
+  }
+  if (k == 90) { // cortina de gala (25/11, quem APOIA a Rovex): veludo vermelho de teatro balancando, franja dourada e um holofote passando
+    float sway = sin(p.y * 2.0 + t * 0.9) * 0.15, folds = sin((p.z + sway) * 14.0); vec3 c = mix(vec3(0.35, 0.03, 0.05), vec3(0.72, 0.1, 0.12), 0.5 + 0.5 * folds) * sh;
+    float fr = fract(p.y * 1.6 + 0.2); float fringe = (1.0 - smoothstep(0.0, 0.06, abs(fr - 0.08))) + step(fr, 0.06) * step(0.5, fract(p.z * 20.0));
+    c = mix(c, vec3(0.95, 0.75, 0.3), clamp(fringe, 0.0, 1.0));
+    float sx = (p.z - sin(t * 0.5) * 1.6) * 1.5, sy = (p.y - 0.2) * 2.0, spot = exp(-sx * sx - sy * sy); c += vec3(1.0, 0.9, 0.7) * spot * 0.45; glow = vec3(1.0, 0.85, 0.6) * spot * 0.35;
+    return c;
+  }
+  // ---------- 27/11 (pedido dele): 4 pacotes da Loja, 4 camos cada, nenhuma igual a outra. Textura + efeito SO na superficie (regra 05/11) ----------
+  if (k == 91) { // carta celeste (Estelar): papel azul-noite com grade de coordenadas, estrelas piscando e as linhas das constelacoes; uma luz corre por cada linha
+    vec2 q = vec2(p.z, p.y + p.x * 0.35) * 3.4, ci = floor(q);
+    vec3 c = mix(vec3(0.02, 0.04, 0.12), vec3(0.06, 0.1, 0.24), c_fbm(p * 2.0)) * (0.75 + lum * 0.8);
+    vec2 gg = abs(fract(q * 0.5) - 0.5); c = mix(c, vec3(0.55, 0.45, 0.22), smoothstep(0.482, 0.497, max(gg.x, gg.y)) * 0.35);
+    float ln = 0.0, run = 0.0, st = 0.0;
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+      vec2 cc = ci + vec2(float(x), float(y)), a = c_star(cc); float hs = c_h(vec3(cc, 3.0));
+      st = max(st, (1.0 - smoothstep(0.02, 0.06 + hs * 0.05, length(q - a))) * (0.55 + 0.45 * sin(t * (2.0 + hs * 3.0) + hs * 30.0)));
+      for (int e = 0; e < 2; e++) {
+        vec2 sg = c_seg(q, a, c_star(cc + (e == 0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0))));
+        float l = (1.0 - smoothstep(0.008, 0.022, sg.x)) * step(0.45, c_h(vec3(cc, 4.0 + float(e))));
+        ln = max(ln, l);
+        float ph = fract(t * 0.35 + c_h(vec3(cc, 6.0 + float(e))));
+        run = max(run, l * exp(-pow((sg.y - ph * 1.6 + 0.3) * 7.0, 2.0)));
+      }
+    }
+    c = mix(c, vec3(0.75, 0.68, 0.45), ln * 0.75); c = mix(c, vec3(1.0, 0.98, 0.9), st);
+    glow = vec3(1.0, 0.92, 0.6) * run * 1.4 + vec3(0.85, 0.9, 1.0) * st * 0.6;
+    return c + vec3(1.0, 0.9, 0.6) * run * 0.6;
+  }
+  if (k == 92) { // gigante gasoso (Estelar): faixas de nuvem de planeta, cada faixa no seu vento, e uma tempestade oval girando
+    float y = p.y * 4.5 + p.x * 1.2, row = floor(y * 1.3), spd = (c_h(vec3(row, 1.0, 2.0)) - 0.5) * 0.5;
+    float b = y + c_fbm(vec3(p.z * 1.4 - t * spd, y * 0.9, 1.0)) * 1.8, u = fract(b * 0.3);
+    vec3 cr = vec3(0.94, 0.87, 0.72), oc = vec3(0.82, 0.58, 0.32), ru = vec3(0.6, 0.3, 0.17);
+    vec3 c = u < 0.33 ? mix(cr, oc, u / 0.33) : u < 0.66 ? mix(oc, ru, (u - 0.33) / 0.33) : mix(ru, cr, (u - 0.66) / 0.34);
+    vec2 e = vec2(p.z - 0.25, (p.y + p.x * 0.35 + 0.02) * 2.2); float d = length(e * vec2(1.0, 1.4));
+    vec3 storm = mix(vec3(0.62, 0.2, 0.1), vec3(0.95, 0.62, 0.42), 0.5 + 0.5 * sin((atan(e.y, e.x) + t * 0.9 - d * 9.0) * 3.0));
+    c = mix(c, storm, 1.0 - smoothstep(0.12, 0.2, d));
+    vec2 l = c_lit(vec3(0.0, cos(b * 3.0) * 0.25, 1.0), t);
+    glow = c * l.y * 0.2;
+    return c * (0.55 + lum * 0.9) * (0.8 + l.x * 0.3) + l.y * 0.15;
+  }
+  if (k == 93) { // pulsar (Estelar): estrela de neutrons em cada celula, dois fachos girando como farol e ondas de choque saindo
+    vec2 q = vec2(p.z, p.y + p.x * 0.35) * 1.8, ci = floor(q), f = fract(q) - 0.5;
+    float hc = c_h(vec3(ci, 9.0)), r = length(f), a = atan(f.y, f.x) - t * (2.0 + hc * 2.0) * (hc > 0.5 ? 1.0 : -1.0);
+    float beam = pow(abs(cos(a)), 40.0) * exp(-r * 4.0), ring = pow(0.5 + 0.5 * sin(r * 45.0 - t * 7.0 - hc * 6.0), 10.0) * exp(-r * 5.0), core = 1.0 - smoothstep(0.015, 0.05, r);
+    vec3 c = mix(vec3(0.02, 0.01, 0.06), vec3(0.08, 0.03, 0.16), c_fbm(p * 3.0)) * (0.7 + lum), bc = vec3(0.55, 0.9, 1.0), rc = vec3(0.85, 0.35, 1.0);
+    glow = bc * beam * 1.6 + rc * ring * 0.8 + vec3(1.0) * core * 1.5;
+    return c + bc * beam * 0.8 + rc * ring * 0.45 + core;
+  }
+  if (k == 94) { // chuva de meteoros (Estelar): ceu de madrugada (indigo pro verde-azulado), estrelas paradas e meteoros cruzando na diagonal com cauda
+    vec2 q = vec2(p.z, p.y + p.x * 0.35);
+    vec3 c = mix(vec3(0.03, 0.03, 0.1), vec3(0.03, 0.16, 0.2), smoothstep(-0.3, 0.4, q.y + c_n(p * 2.0) * 0.2)) * (0.75 + lum * 0.8);
+    vec3 sq = p * 30.0, sp = floor(sq); c += vec3(0.9) * step(0.95, c_h(sp)) * (1.0 - smoothstep(0.1, 0.35, length(fract(sq) - 0.5)));
+    vec2 m = mat2(0.82, 0.57, -0.57, 0.82) * q * vec2(1.3, 6.0); float hl = c_h(vec3(floor(m.y), 3.0, 1.0));
+    float u = m.x - (fract(t * (0.35 + hl * 0.4) + hl * 7.0) * 4.0 - 1.5), th = 1.0 - smoothstep(0.03, 0.14, abs(fract(m.y) - 0.5));
+    float tl = u < 0.0 && u > -0.9 ? pow(1.0 + u / 0.9, 2.0) : 0.0, hd = exp(-u * u * 300.0), met = step(0.5, hl) * th * max(tl, hd);
+    vec3 mc = mix(vec3(0.4, 1.0, 0.7), vec3(1.0, 0.95, 0.85), hd);
+    glow = mc * met * 1.6;
+    return c + mc * met;
+  }
+  if (k == 95) { // pisca-pisca (Natalino): fio verde serpenteando sobre pinheiro escuro, lampadas de 5 cores acendendo em sequencia pela fileira
+    vec2 q = vec2(p.z, p.y + p.x * 0.35) * vec2(5.0, 6.0);
+    float row = floor(q.y), wy = fract(q.y) - 0.5 - sin(q.x * 1.6 + row * 2.0) * 0.18;
+    vec3 c = mix(vec3(0.02, 0.07, 0.04), vec3(0.06, 0.16, 0.08), c_fbm(vec3(p.z * 8.0, p.y * 2.0, p.x))) * (0.7 + lum);
+    c = mix(c, vec3(0.05, 0.2, 0.08), 1.0 - smoothstep(0.02, 0.04, abs(wy)));
+    float bx = q.x * 1.5, bi = floor(bx); vec2 bf = vec2(fract(bx) - 0.5, (wy + 0.12) * 2.2);
+    float bulb = 1.0 - smoothstep(0.17, 0.21, length(bf * vec2(1.0, 0.75))), id = mod(bi + row * 2.0, 5.0);
+    vec3 bc = id < 1.0 ? vec3(1.0, 0.18, 0.15) : id < 2.0 ? vec3(1.0, 0.8, 0.15) : id < 3.0 ? vec3(0.2, 0.9, 0.35) : id < 4.0 ? vec3(0.25, 0.55, 1.0) : vec3(1.0, 0.45, 0.85);
+    float on = 1.0 - step(0.5, mod(bi + row * 2.0 - floor(t * 5.0), 3.0)), halo = exp(-length(bf) * 7.0) * on;
+    c = mix(c, bc * (0.35 + 0.65 * on), bulb) + bc * halo * 0.35;
+    glow = bc * (bulb * on * 1.5 + halo * 0.6);
+    return c;
+  }
+  if (k == 96) { // listra de doce (Natalino): bengala torcida girando devagar, listra vermelha larga, filete verde e acucar brilhando
+    float u = fract((p.y * 3.0 + p.x * 3.0 + p.z * 2.2) - t * 0.35);
+    vec3 wh = vec3(0.97, 0.95, 0.92), c = u < 0.38 ? vec3(0.82, 0.08, 0.1) : (u > 0.47 && u < 0.53) ? vec3(0.1, 0.55, 0.25) : wh;
+    vec2 l = c_lit(vec3(0.0, cos(u * 6.2832) * 0.35, 1.0), t * 1.3);
+    float gl = step(0.992, c_h(floor(p * 90.0) + floor(t * 4.0)));
+    glow = vec3(1.0) * gl * 1.2 + vec3(1.0, 0.9, 0.9) * l.y * 0.3;
+    return c * (0.6 + l.x * 0.55) + l.y * 0.5 + gl;
+  }
+  if (k == 97) { // glace real (Natalino): biscoito de gengibre assado, glace branco em ondinhas e bolinhas, confeitos coloridos e acucar cintilando
+    vec3 c = mix(vec3(0.45, 0.24, 0.1), vec3(0.62, 0.36, 0.16), c_fbm(p * 5.0)) * (0.65 + lum * 0.8);
+    c *= 1.0 - step(0.9, c_n(p * 22.0)) * 0.25;
+    vec2 q = vec2(p.z, p.y + p.x * 0.35) * 4.0;
+    float icing = 1.0 - smoothstep(0.035, 0.055, abs(fract(q.y) - 0.5 - 0.1 * sin(q.x * 12.0)));
+    vec2 dc = fract(q * vec2(2.0, 1.0)) - 0.5; float dots = 1.0 - smoothstep(0.05, 0.07, length(vec2(dc.x * 0.5, dc.y)));
+    vec2 sq = q * 3.0, si = floor(sq), sf = fract(sq) - 0.5; float ha = c_h(vec3(si, 4.0)) * 6.2832, hs = c_h(vec3(si, 6.0)), ic = max(icing, dots);
+    vec2 sd = vec2(cos(ha), sin(ha)); float spr = (1.0 - smoothstep(0.05, 0.08, c_seg(sf, -sd * 0.18, sd * 0.18).x)) * step(0.62, c_h(vec3(si, 5.0))) * (1.0 - ic);
+    vec3 sc = hs < 0.25 ? vec3(0.9, 0.15, 0.2) : hs < 0.5 ? vec3(0.15, 0.7, 0.3) : hs < 0.75 ? vec3(1.0, 0.85, 0.2) : vec3(0.3, 0.6, 1.0);
+    float gl = step(0.985, c_h(floor(p * 70.0) + floor(t * 3.0))) * ic, sw = pow(0.5 + 0.5 * sin((p.z + p.y) * 2.0 - t * 1.2), 20.0) * ic;
+    c = mix(mix(c, vec3(0.97, 0.95, 0.9), ic), sc, spr);
+    glow = vec3(1.0) * (gl * 1.3 + sw * 0.4);
+    return c + gl + sw * 0.25;
+  }
+  if (k == 98) { // noite feliz (Natalino): noite azul com neve caindo DENTRO da pintura (duas camadas, a da frente maior e mais rapida) e estrelas piscando
+    vec2 q = vec2(p.z, p.y + p.x * 0.35);
+    vec3 c = mix(vec3(0.02, 0.04, 0.14), vec3(0.1, 0.18, 0.38), smoothstep(-0.4, 0.5, q.y)) * (0.75 + lum * 0.8);
+    float fl = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i), sc = i == 0 ? 7.0 : 13.0, spd = i == 0 ? 0.35 : 0.2;
+      vec2 s = q * sc + vec2(sin(t * 0.6 + q.y * 3.0) * 0.3, t * spd * sc), si = floor(s), sf = fract(s) - 0.5;
+      vec2 o = (vec2(c_h(vec3(si, 1.0 + fi)), c_h(vec3(si, 3.0 + fi))) - 0.5) * 0.6, dd = sf - o;
+      float r = length(dd), a = atan(dd.y, dd.x) + t * (c_h(vec3(si, 8.0)) - 0.5) * 2.0;
+      float flake = i == 0 ? 1.0 - smoothstep(0.0, 0.04, r - (0.07 + 0.06 * pow(abs(cos(3.0 * a)), 6.0))) : 1.0 - smoothstep(0.03, 0.06, r);
+      fl = max(fl, flake * step(0.35, c_h(vec3(si, 5.0 + fi))));
+    }
+    vec3 sq = p * 24.0, spp = floor(sq); float st = max(0.0, step(0.965, c_h(spp)) * (1.0 - smoothstep(0.05, 0.25, length(fract(sq) - 0.5))) * (0.4 + 0.6 * sin(t * 3.0 + c_h(spp + 2.0) * 30.0)));
+    c = mix(c, vec3(0.97, 0.98, 1.0), fl) + vec3(1.0, 0.95, 0.75) * st;
+    glow = vec3(0.7, 0.8, 1.0) * fl * 0.35 + vec3(1.0, 0.9, 0.6) * st;
+    return c;
+  }
+  if (k == 99) { // carrara (Marmore): branco polido com veios cinza que escorrem devagar e um reflexo de pedra lisa varrendo
+    float w = c_fbm(p * 1.6 + vec3(t * 0.03, -t * 0.02, 0.0));
+    float v = abs(sin((p.z * 2.2 + p.y * 1.3) + w * 7.0)), v2 = abs(sin((p.z * 5.0 - p.y * 3.0) + c_fbm(p * 3.2 + 5.0) * 9.0));
+    float vein = (1.0 - smoothstep(0.0, 0.07, v)) * 0.75 + (1.0 - smoothstep(0.0, 0.035, v2)) * 0.35;
+    vec3 c = mix(mix(vec3(0.93, 0.93, 0.91), vec3(0.86, 0.86, 0.85), c_fbm(p * 4.0)), vec3(0.42, 0.44, 0.47), clamp(vein, 0.0, 1.0));
+    float sw = pow(0.5 + 0.5 * sin((p.z + p.y * 0.7) * 1.8 - t * 0.9), 30.0);
+    glow = vec3(1.0) * sw * 0.35;
+    return c * (0.6 + lum * 0.7) + sw * 0.35;
+  }
+  if (k == 100) { // verde alpi (Marmore): verde-garrafa quase preto com rede de veios claros; uma luz verde corre pela rede
+    vec3 wp = p * 2.4 + vec3(c_fbm(p * 1.8), c_fbm(p * 1.8 + 3.0), c_fbm(p * 1.8 + 6.0)) * 0.9;
+    float e = step(0.0001, abs(c_vor(wp).y - c_vor(wp + vec3(0.035)).y)), fine = 1.0 - smoothstep(0.0, 0.03, abs(c_fbm(p * 5.0 + 9.0) - 0.5));
+    float vein = max(e, fine * 0.5), pulse = pow(0.5 + 0.5 * sin(p.z * 2.5 + p.y * 1.5 - t * 1.4), 6.0), sw = pow(0.5 + 0.5 * sin((p.z - p.y * 0.6) * 1.7 - t * 0.6), 30.0);
+    vec3 c = mix(mix(vec3(0.02, 0.09, 0.06), vec3(0.07, 0.2, 0.13), c_fbm(p * 3.0)), vec3(0.7, 0.85, 0.76), vein * 0.85);
+    glow = vec3(0.35, 1.0, 0.6) * vein * pulse * 0.8 + sw * 0.15;
+    return c * (0.6 + lum * 0.8) + sw * 0.3;
+  }
+  if (k == 101) { // brecha rosa (Marmore): cacos angulosos rosa, salmao e creme presos numa massa vinho, polido, com mica cintilando
+    vec3 wp = p * 3.0 + c_n(p * 5.0) * 0.2; vec2 v = c_vor(wp);
+    float e = step(0.0001, abs(v.y - c_vor(wp + vec3(0.09, 0.06, 0.07)).y)), h = v.y;
+    vec3 cl = (h < 0.3 ? vec3(0.92, 0.66, 0.66) : h < 0.55 ? vec3(0.86, 0.52, 0.46) : h < 0.8 ? vec3(0.95, 0.86, 0.78) : vec3(0.72, 0.38, 0.4)) * (0.9 + 0.2 * c_fbm(p * 9.0 + h * 20.0));
+    vec3 c = mix(cl, vec3(0.32, 0.07, 0.09), e);
+    float mica = step(0.988, c_h(floor(p * 75.0) + floor(t * 2.5))) * (1.0 - e), sw = pow(0.5 + 0.5 * sin((p.z + p.y * 0.5) * 2.1 - t * 0.75), 28.0);
+    glow = vec3(1.0, 0.92, 0.9) * (mica * 1.1 + sw * 0.2);
+    return c * (0.6 + lum * 0.7) + mica + sw * 0.3;
+  }
+  if (k == 102) { // onix rubro (Marmore): faixas translucidas vinho, ambar e creme; uma luz por tras da pedra respira e acende as faixas claras
+    float b = fract(c_fbm(p * 1.3 + vec3(0.0, 0.0, t * 0.02)) * 6.0 + p.y * 0.9);
+    vec3 wi = vec3(0.35, 0.03, 0.04), re = vec3(0.6, 0.1, 0.06), am = vec3(0.92, 0.55, 0.2), cm = vec3(0.95, 0.85, 0.65);
+    vec3 c = b < 0.4 ? mix(wi, re, b / 0.4) : b < 0.75 ? mix(re, am, (b - 0.4) / 0.35) : mix(cm, wi, (b - 0.75) / 0.25);
+    float tr = smoothstep(0.5, 0.75, b) * (1.0 - smoothstep(0.85, 1.0, b)), back = 0.5 + 0.5 * sin(t * 1.3 + c_fbm(p * 0.7 + t * 0.08) * 6.0);
+    float sw = pow(0.5 + 0.5 * sin((p.z - p.y) * 2.0 - t * 0.7), 28.0);
+    glow = vec3(1.0, 0.55, 0.2) * tr * back * 0.9;
+    return c * (0.6 + lum * 0.7) + sw * 0.3 + glow * 0.3;
+  }
+  if (k == 103) { // ipe (Madeira): tabua escura avermelhada de veio reto, poros, um no de vez em quando e verniz com reflexo correndo
+    vec3 kp = p * vec3(2.0, 2.0, 0.7), ki = floor(kp), kc = ki + 0.5 + (vec3(c_h(ki), c_h(ki + 3.0), c_h(ki + 7.0)) - 0.5) * 0.5;
+    float kd = length(kp - kc), knot = step(0.7, c_h(ki + 11.0));
+    float g = fract(p.y * 26.0 + p.x * 14.0 + c_fbm(vec3(p.z * 0.7, p.y * 3.0, p.x * 3.0)) * 5.0 + knot * 2.5 / (kd * 6.0 + 0.6));
+    vec3 c = mix(vec3(0.28, 0.12, 0.06), vec3(0.45, 0.2, 0.1), smoothstep(0.0, 0.35, g) * (1.0 - smoothstep(0.65, 1.0, g)));
+    c = mix(c, vec3(0.15, 0.06, 0.03), knot * (1.0 - smoothstep(0.08, 0.14, kd)));
+    c *= 1.0 - step(0.9, c_h(floor(vec3(p.z * 50.0, p.y * 90.0, p.x * 90.0)))) * 0.35;
+    float sw = pow(0.5 + 0.5 * sin((p.z * 1.1 + p.y * 0.8) * 2.0 - t * 0.8), 26.0);
+    glow = vec3(1.0, 0.85, 0.65) * sw * 0.2;
+    return c * (0.6 + lum * 0.8) + sw * vec3(0.5, 0.4, 0.3);
+  }
+  if (k == 104) { // bordo flamejado (Madeira): bordo dourado com as 'chamas' atravessando o veio; com a luz andando as chamas rolam
+    float fl = sin(p.z * 38.0 + c_n(p * vec3(2.0, 6.0, 6.0)) * 6.0 + p.y * 3.0), roll = 0.5 + 0.5 * cos(fl * 1.6 + t * 1.8 + p.y * 4.0);
+    float grain = fract(p.y * 30.0 + c_fbm(vec3(p.z * 0.6, p.y * 4.0, p.x * 4.0)) * 4.0);
+    vec3 c = mix(vec3(0.62, 0.38, 0.14), vec3(0.95, 0.72, 0.38), roll) * (0.88 + 0.12 * smoothstep(0.2, 0.8, grain));
+    glow = vec3(1.0, 0.7, 0.3) * pow(roll, 6.0) * 0.35;
+    return c * (0.6 + lum * 0.7) + pow(roll, 8.0) * 0.18;
+  }
+  if (k == 105) { // raiz de nogueira (Madeira): madeira de raiz cheia de olhos escuros com aneis em volta, chocolate e caramelo, verniz brilhando
+    vec2 v = c_vor(p * 5.0 + c_fbm(p * 2.0) * 0.6); float rg = v.x * 34.0 + c_fbm(p * 4.0) * 7.0;
+    vec3 c = mix(vec3(0.22, 0.12, 0.06), vec3(0.6, 0.38, 0.18), 0.5 + 0.5 * sin(rg));
+    c = mix(c, vec3(0.07, 0.04, 0.02), (1.0 - smoothstep(0.04, 0.09, v.x)) * step(0.4, v.y));
+    vec2 l = c_lit(vec3(0.0, cos(rg) * 0.2, 1.0), t);
+    glow = vec3(1.0, 0.8, 0.55) * l.y * 0.3;
+    return c * (0.55 + lum * 0.7) * (0.8 + l.x * 0.35) + l.y * 0.35;
+  }
+  if (k == 106) { // marchetaria (Madeira): espinha de peixe de tres madeiras (bordo, cerejeira e nogueira), frisos escuros entre as tacas e verniz varrendo
+    vec2 q = vec2(p.z, p.y + p.x * 0.35) * 7.0;
+    float col = floor(q.x), fx = fract(q.x), dir = mod(col, 2.0) * 2.0 - 1.0, s = q.y * 2.0 + fx * dir * 2.0, si = floor(s), sf = fract(s), h = c_h(vec3(col, si, 2.0));
+    vec3 c = h < 0.33 ? vec3(0.85, 0.66, 0.42) : h < 0.66 ? vec3(0.6, 0.27, 0.14) : vec3(0.32, 0.19, 0.1);
+    c *= 0.85 + 0.15 * smoothstep(0.2, 0.8, fract(s * 7.0 + c_n(vec3(q * vec2(1.0, 0.3), h * 10.0)) * 2.5));
+    float seam = max(1.0 - smoothstep(0.0, 0.04, min(sf, 1.0 - sf)), 1.0 - smoothstep(0.0, 0.025, min(fx, 1.0 - fx)));
+    c = mix(c, vec3(0.08, 0.05, 0.03), seam);
+    float sw = pow(0.5 + 0.5 * sin((p.z + p.y) * 1.6 - t * 0.85), 26.0);
+    glow = vec3(1.0, 0.85, 0.6) * sw * 0.2;
+    return c * (0.6 + lum * 0.75) + sw * 0.3;
+  }
   return vec3(1.0);
 }
 `;
@@ -836,7 +1111,7 @@ export function camoGlsl(code) {
     }
     if (keep) out.push(ln);
   }
-  const g = (code === 60 ? 'uniform sampler2D uRovexLogo;\n' : '') + (code === 70 ? 'uniform vec3 uBmA; uniform vec3 uBmB; uniform vec3 uBmC; uniform vec4 uBmP; uniform vec4 uBmM; uniform float uBmR;\n' : '') + out.join('\n'); // so a camo Rovex paga a textura
+  const g = (code === 80 ? 'uniform vec3 uSolidCol;\n' : '') + (code === 60 ? 'uniform sampler2D uRovexLogo;\n' : '') + (code === 70 ? 'uniform vec3 uBmA; uniform vec3 uBmB; uniform vec3 uBmC; uniform vec4 uBmP; uniform vec4 uBmM; uniform float uBmR;\n' : '') + out.join('\n'); // so a camo Rovex paga a textura
   camoCache.set(code, g);
   return g;
 }

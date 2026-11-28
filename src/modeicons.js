@@ -25,6 +25,9 @@ export const MODE_SVG = {
   bounce: `<circle cx="34" cy="13" r="7" fill="${R}" ${K}/><path d="M6 40q7-20 14 0q6-14 12 0" fill="none" ${K} stroke-dasharray="3 4"/><path d="M4 42h40" ${K}/>`,
   duo: `<circle cx="16" cy="16" r="6" fill="${R}" ${K}/><circle cx="32" cy="16" r="6" fill="${R}" ${K}/><path d="M7 40c0-9 18-9 18 0M23 40c0-9 18-9 18 0" fill="${P}" ${K}/>`,
   borroes: `<path d="M24 6c5 0 7 5 11 5s7 5 4 9 2 8-3 11-4 8-9 7-9 3-13 0-8-4-7-9-4-6 0-10 5-6 9-7 4-6 9-6z" fill="${I}" ${K}/><circle cx="19" cy="22" r="3.5" fill="${P}"/><circle cx="29" cy="22" r="3.5" fill="${P}"/><circle cx="19" cy="23" r="1.5" fill="${I}"/><circle cx="29" cy="23" r="1.5" fill="${I}"/>`,
+  // 27/11: Galinheiro (Noite dos Borroes vista de cima): olho no alto, cone de visao descendo, voce cercado de borroes
+  galinheiro: `<ellipse cx="24" cy="9" rx="9" ry="5.5" fill="${P}" ${K}/><circle cx="24" cy="9" r="2.6" fill="${I}"/><path d="M17 14L9 36M31 14l8 22" stroke="#141210" stroke-width="2" stroke-dasharray="3 3" fill="none"/><circle cx="24" cy="33" r="5" fill="${R}" ${K}/><circle cx="12" cy="40" r="3.5" fill="${I}"/><circle cx="36" cy="40" r="3.5" fill="${I}"/><circle cx="24" cy="44" r="2.6" fill="${I}"/>`,
   arte: `<path d="M24 7C13 7 6 15 6 24s7 17 16 17c3 0 4-2 3-4s0-5 4-5h6c5 0 7-4 7-8C42 14 34 7 24 7z" fill="${P}" ${K}/><circle cx="15" cy="21" r="3" fill="${R}" ${K}/><circle cx="23" cy="15" r="3" fill="${Y}" ${K}/><circle cx="32" cy="18" r="3" fill="${B}" ${K}/><circle cx="15" cy="31" r="3" fill="${G}" ${K}/>`,
 };
+for (const k of ['pnb_ffa', 'pnb_ctf', 'pnb_dom']) MODE_SVG[k] = MODE_SVG.pnb; // 25/11: playlist Hardcore
 export const modeSvg = (k) => MODE_SVG[k] || `<circle cx="24" cy="24" r="15" fill="${P}" ${K}/><path d="M18 24h12M24 18v12" ${K}/>`;

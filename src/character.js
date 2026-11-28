@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ink, toon, PAL, wordTexture, smoothGeo, isSharedGeo, mergeRigid, dropObj, outlineVar } from './toon.js';
 import { buildGun, disposeGun } from './arsenal.js';
 import { cleanLook } from '../shared/looks.js';
+import { lookGlb } from './lookglb.js';
 import { eyeTex, buildEyewear, buildHat, buildFace, styleGlove, patternTex, buildFx, buildSkinFx, skinMat, antiFlicker } from './looks3d.js';
 import { attachCharm, tickCharm } from './charms.js';
 import { applyDance, applyPose } from './dances.js';
@@ -35,6 +36,9 @@ let hosePh = 0;
 const hP = new THREE.Vector3(), hT = new THREE.Vector3(), hD = new THREE.Vector3(), hB = new THREE.Vector3(), hN = new THREE.Vector3(), hX = new THREE.Vector3(1, 0, 0), hY = new THREE.Vector3(0, 1, 0), hZ = new THREE.Vector3(0, 0, 1);
 
 // Tubo bezier quadratico: start -> ctrl -> end. Atualiza vertices na mao.
+// 25/11 (pedido dele): camisas da Ranked (Bronze, Prata, Ouro) nao sao mais lisas: usam o metal com textura da faixa (skins3d.js)
+const RANK_SHIRT = { '#a8692f': 'rk_ferrugem', '#d9dde2': 'rk_prata', '#f2c94c': 'rk_folha' };
+
 export class Hose {
   constructor(radius, color, outlineTh = 0.035) {
     this.r = radius; this.throttle = 0; this.ph = hosePh++ % 3;
@@ -85,7 +89,7 @@ export class Hose {
       if (i === 0) n.copy(n1);
       bn.crossVectors(t, n1);
       // mangueira afina um tiquinho no meio (cara de borracha)
-      const r = this.r * (1 - Math.sin(u * Math.PI) * 0.12);
+      const r = this.r * (1 - Math.sin(u * Math.PI) * 0.12) * (this.tip ? 1 - this.tip * u * u : 1); // tip (22/11): afina a ponta (pulso do fanning entra na luva)
       for (let j = 0; j < RAD; j++) {
         const ang = (j / RAD) * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang);
         const k = (i * RAD + j) * 3;
@@ -187,7 +191,7 @@ function koNum(n) { if (!KO_NUM.has(n)) KO_NUM.set(n, wordTexture(String(n), { b
 const wX = new THREE.Vector3(), wY = new THREE.Vector3(), wZ = new THREE.Vector3(), wM = new THREE.Matrix4(), WRIST_RATE = 12, WRIST_MAX = 24;
 // Volta pro Caixao (08/11, pedido dele): caixao de desenho animado (oco: paredes + fundo de cetim + tampa com cruz)
 // e lapide. Geometria feita uma vez so; cada morte so cria as malhas. Frente do boneco = -Z, caixao fica atras (+Z).
-export const DEATH_DUR = { derrete: 2.4, pancake: 2.25, caixao: 2.35, foguete: 1.6, apagado: 1.75 }; // quanto tempo o boneco morto fica na tela (padrao 1,4 s)
+export const DEATH_DUR = { derrete: 2.4, pancake: 2.25, caixao: 2.35, foguete: 1.6, apagado: 1.75, cortina: 1.75, alcapao: 1.7, piao: 1.6 }; // 26/11: Fim de Ato, Alcapao, Piao // quanto tempo o boneco morto fica na tela (padrao 1,4 s)
 let COF = null;
 function coffinGeo() {
   if (COF) return COF;
@@ -206,6 +210,21 @@ function coffinGeo() {
     stone: new THREE.ExtrudeGeometry(stone, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 }).translate(0, 0, -0.06),
   };
   return COF;
+}
+// mortes do palco (26/11, pedido dele item 36): pecas de tinta compartilhadas entre todos (um jogo de geometria so).
+// Nada encosta em plano igual (sem flick): as dobras da cortina sao cilindros que se cruzam, a tampa do alcapao fica 1 cm acima do chao
+let STAGE = null;
+function stageGeo() {
+  if (STAGE) return STAGE;
+  STAGE = {
+    fold: new THREE.CylinderGeometry(0.1, 0.12, 2.3, 8, 1, false).translate(0, 1.15, 0), // dobra da cortina (base no chao)
+    rail: new THREE.TorusGeometry(0.62, 0.05, 6, 28).rotateX(Math.PI / 2),             // varao dourado em cima
+    hole: new THREE.CylinderGeometry(0.62, 0.62, 0.02, 28),                              // boca do alcapao
+    flap: new THREE.BoxGeometry(0.6, 0.035, 1.22).translate(0.3, 0, 0),                   // portinha (dobradica na borda, x = 0)
+    tip: new THREE.ConeGeometry(0.2, 0.42, 12).rotateX(Math.PI).translate(0, -0.21, 0),   // ponta do piao (pra baixo)
+    band: new THREE.CylinderGeometry(0.21, 0.21, 0.07, 12),                               // faixa do piao
+  };
+  return STAGE;
 }
 let RIP_TEX = null;
 function stripeTex() {
@@ -351,7 +370,7 @@ export class Character {
     const L = cleanLook(look);
     this.look = L;
     const tc = this.teamCol, hx = (c) => parseInt(c.slice(1), 16);
-    this.torso.material = skinMat(L.skin) || toon(hx(L.shirt)); // skin animada (Loja) cobre a camisa
+    this.torso.material = skinMat(L.skin) || (RANK_SHIRT[L.shirt] && skinMat(RANK_SHIRT[L.shirt])) || toon(hx(L.shirt)); // skin animada (Loja) cobre a camisa; 25/11: camisa da Ranked com textura
     // ...e o corpo preto todo: cabeca, topete, bracos, pernas e sapatos (rosto, luvas e short do time ficam)
     this.baseMat ||= new Map();
     for (const m of [this.skull, this.limbs, this.shoeR, this.shoeL]) {
@@ -365,9 +384,9 @@ export class Character {
     dropObj(this.eyewear); // 15/11: trocar o visual (todo jogador que entra online) deixava a montagem velha na placa
     this.eyewear = mergeRigid(buildEyewear(L.eyes), 'eye:' + L.eyes); if (this.eyewear) { antiFlicker(this.eyewear); this.head.add(this.eyewear); }
     dropObj(this.faceP);
-    this.faceP = mergeRigid(buildFace(L.face), 'face:' + L.face); if (this.faceP) { antiFlicker(this.faceP); this.head.add(this.faceP); } if (this.nose) this.nose.visible = !this.faceP?.userData.noNose; // mascara de casca (08/11)
+    this.faceP = mergeRigid(buildFace(L.face), 'face:' + L.face + (lookGlb('face', L.face) ? ':g' : '')); /* 27/11 b: modelo do Blender pronto = chave nova (o de reserva nao fica no cache) */ if (this.faceP) { antiFlicker(this.faceP); this.head.add(this.faceP); } if (this.nose) this.nose.visible = !this.faceP?.userData.noNose; // mascara de casca (08/11)
     dropObj(this.hat);
-    this.hat = mergeRigid(buildHat(L.hat, tc), 'hat:' + L.hat + ':' + tc); if (this.hat) { antiFlicker(this.hat); this.head.add(this.hat); }
+    this.hat = mergeRigid(buildHat(L.hat, tc), 'hat:' + L.hat + ':' + tc + (lookGlb('hat', L.hat) ? ':g' : '')); if (this.hat) { antiFlicker(this.hat); this.head.add(this.hat); }
     if (this.curl) this.curl.visible = !['bolo', 'tubarao', 'sorvete', 'cogumelo', 'alavanca'].includes(L.hat); // chapeu que cobre o topo: o topete atravessava
     styleGlove(this.handR, L.glove, L.gloveCol); styleGlove(this.handL, L.glove, L.gloveCol);
     for (const h of [this.handR, this.handL]) mergeRigid(h, 'glove:' + L.glove + ':' + L.gloveCol + ':' + (h === this.handR ? 'r' : 'l')); // 14/11: espinhos/anel/polegar = 1 malha
@@ -409,6 +428,8 @@ export class Character {
 
   setWeapon(id, lo = null) {
     this.wpn = id;
+    // 23/11 (pedido dele): revolver (Bang-Bang/Bico Longo) com Gatilho Turbo = fanning tambem no boneco e no replay da camera de morte
+    this.fanOn = id === 'pistol' && (lo?.body === 'pistol_10' || lo?.body === 'pistol_5') && lo?.trigger === 'tg_turbo' && lo?.handle !== 'akimbo';
     disposeGun(this.gun); // a arma velha era so deste boneco: libera a pintura (vazava a cada troca)
     this.gunHolder.clear();
     this.gun = buildGun(id, lo);
@@ -495,6 +516,7 @@ export class Character {
   }
   flinch(head) { this.hitT = head ? 0.26 : 0.18; this.hitHead = head; this.idleT = 0; }
   fired() { this.idleT = 0; } // 19/11: tiro corta a olhada na arma (idle)
+  fanShot() { if (this.fanOn) this.fanT = 0; } // 23/11: fanning visto de fora, a esquerda bate no cão a cada tiro
   // golpe de lamina visto de fora (01/11): antes os outros nunca mexiam o braco ao esfaquear.
   // Com a faca na mao: corte cruzado da direita pra esquerda. Com arma: a arma desce e a faca rapida sai na mao esquerda.
   swing() {
@@ -564,6 +586,9 @@ export class Character {
     if (id === 'derrete') { this.meltDeath(T, B, sm); return; }
     if (id === 'foguete') { this.rocketDeath(T, B, FX, sm); return; }
     if (id === 'apagado') { this.eraseDeath(T, B, FX, sm); return; }
+    if (id === 'cortina') { this.curtainDeath(T, B, FX, sm); return; }
+    if (id === 'alcapao') { this.trapDeath(T, B, FX, sm); return; }
+    if (id === 'piao') { this.topDeath(T, B, FX, sm); return; }
     if (FX) {
       const f = FX.userData;
       if (id === 'anjo') { fxPlay(f.col, T, 0, 1.4); fxPlay(f.ring, T, 0, 0.7); }
@@ -604,7 +629,7 @@ export class Character {
 
   // grupo dos efeitos 3D da morte lendaria (um por morte; some no renascer)
   deathFxFor(id) {
-    if (this.deathFx || !['anjo', 'balao', 'mola', 'nocaute', 'caixao', 'foguete', 'apagado'].includes(id)) return this.deathFx;
+    if (this.deathFx || !['anjo', 'balao', 'mola', 'nocaute', 'caixao', 'foguete', 'apagado', 'cortina', 'alcapao', 'piao'].includes(id)) return this.deathFx;
     const G = this.deathFx = new THREE.Group(), f = G.userData;
     if (id === 'anjo') { f.col = fxColumn(0xf2d36b, 4.2, 0.75); f.ring = fxRing(0xfaf8f2, 1.7); }
     else if (id === 'balao') { f.ring = fxRing(0xff8fb4, 1.4); f.burst = fxBurst(0xff6f9f, 1.5); }
@@ -612,6 +637,9 @@ export class Character {
     else if (id === 'nocaute') { f.burst = fxBurst(0xf2c94c, 0.6); f.burst.position.set(0, 1.85, -0.35); f.ring = fxRing(0xfaf8f2, 2); }
     else if (id === 'foguete') { f.ring = fxRing(0xffd23a, 1.7); f.col = fxColumn(0xffb03a, 2.6, 0.7); f.col.scale.x = f.col.scale.z = 0.35; f.burst = fxBurst(0xff5a7a, 2.4); f.burst2 = fxBurst(0x5ac8ff, 1.7); f.dust = fxBurst(0xf2c94c, 1.2); }
     else if (id === 'apagado') { f.dust = fxBurst(0xf59ab8, 0.7, 0.8); f.ring = fxRing(0xf59ab8, 1.2); }
+    else if (id === 'cortina') { f.ring = fxRing(0xc8402e, 1.5); f.dust = fxBurst(0xf2c94c, 1.6, 0.9); f.dust.position.y = 1.2; }
+    else if (id === 'alcapao') { f.ring = fxRing(0x141210, 1.3); f.dust = fxBurst(0xc9a27a, 0.8, 0.8); f.dust.position.y = 0.2; }
+    else if (id === 'piao') { f.ring = fxRing(0xf2c94c, 1.6); f.dust = fxBurst(0xc9a27a, 0.7, 0.8); f.dust.position.y = 0.15; }
     else if (id === 'caixao') { f.ring = fxRing(0x8a6ee0, 2.1); f.col = fxColumn(0xb9a6ff, 3.6, 0.6); f.dust = fxBurst(0xece9e1, 0.9, 0.8); f.dust.position.set(0, 1.0, -0.3); }
     for (const k of ['col', 'ring', 'burst', 'burst2', 'dust']) if (f[k]) G.add(f[k]);
     this.root.add(G);
@@ -643,6 +671,37 @@ export class Character {
     f.eraser.position.set(rub, Math.max(0.2, h) + 0.25 + (gone ? (T - 1.3) ** 2 * 30 : 0) - (T < 0.15 ? (0.15 - T) * 8 : 0), 0.15); f.eraser.rotation.z = 0.5 + rub * 0.6;
     f.dust.position.set(rub * 0.6, Math.max(0.2, h), 0.2); fxPlay(f.dust, (T * 6) % 1, 0, 1); f.dust.visible = T > 0.15 && !gone;
     fxPlay(f.ring, T, 1.2, 0.45);
+  }
+  // Fim de Ato (26/11): a cortina vermelha redonda desce em volta dele com o varao dourado, fecha, balanca um tico e sobe
+  // de uma vez: o palco esta vazio e sai o brilho dourado
+  curtainDeath(T, B, FX, sm) {
+    const f = FX.userData, G = stageGeo();
+    if (!f.curt) { const C = f.curt = new THREE.Group(); const N = 14; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, m = ink(G.fold, i % 2 ? 0xa8322a : 0xc8402e, 0.008); m.position.set(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6); C.add(m); } const r = ink(G.rail, 0xf2c94c, 0.008); r.position.y = 2.36; C.add(r); FX.add(C); }
+    const C = f.curt, down = sm(T / 0.42), up = sm((T - 1.12) / 0.4), shake = T > 0.42 && T < 1.1 ? Math.sin((T - 0.42) * 26) * 0.05 * (1 - (T - 0.42) / 0.68) : 0;
+    C.position.y = 2.6 * (1 - down) + 3.4 * up * up; C.rotation.y = shake; C.scale.set(1 + shake, 1, 1 - shake); C.visible = T < 1.6;
+    B.scale.setScalar(T < 0.4 ? 1 : 0.0001); B.position.y = 0; // atras do pano: some
+    fxPlay(f.ring, T, 0.4, 0.5); fxPlay(f.dust, T, 1.14, 0.45);
+  }
+  // Alcapao (26/11): o chao abre em duas portinhas, ele cai esticado pelo buraco escuro e as portas batem com poeira
+  trapDeath(T, B, FX, sm) {
+    const f = FX.userData, G = stageGeo();
+    if (!f.trap) { const P = f.trap = new THREE.Group(), h = ink(G.hole, 0x141210, 0); h.position.y = 0.012; P.add(h); f.flaps = [-1, 1].map(sd => { const g = new THREE.Group(); g.position.set(sd * 0.62, 0.045, 0); g.rotation.y = sd > 0 ? Math.PI : 0; g.add(ink(G.flap, 0x8a5a2b, 0.008)); P.add(g); return g; }); FX.add(P); }
+    const open = sm(T / 0.16), shut = sm((T - 0.86) / 0.12), bang = T > 0.98 ? Math.sin((T - 0.98) * 34) * 0.08 * Math.max(0, 1 - (T - 0.98) / 0.25) : 0;
+    for (const g of f.flaps) g.rotation.z = -(1.55 * open * (1 - shut)) - bang;
+    const fall = Math.max(0, T - 0.16), drop = fall * fall * 11;
+    B.position.y = 0.06 * Math.sin(Math.min(1, T / 0.16) * Math.PI) - drop; B.scale.set(1 - Math.min(0.35, fall), 1 + Math.min(0.5, fall * 1.6), 1 - Math.min(0.35, fall)); if (drop > 2.6) B.scale.setScalar(0.0001);
+    f.trap.scale.setScalar(1 - sm((T - 1.35) / 0.3)); f.trap.visible = T < 1.66;
+    fxPlay(f.dust, T, 0.96, 0.4); fxPlay(f.ring, T, 0.96, 0.5);
+  }
+  // Piao (26/11): a ponta de piao brota debaixo do pe, ele gira cada vez mais rapido balancando e fura o chao, soltando poeira
+  topDeath(T, B, FX, sm) {
+    const f = FX.userData, G = stageGeo();
+    if (!f.top) { const P = f.top = new THREE.Group(); P.add(ink(G.tip, 0xf2c94c, 0.008)); const b = ink(G.band, 0xc8402e, 0.006); b.position.y = -0.02; P.add(b); FX.add(P); }
+    const grow = sm(T / 0.16), drill = sm((T - 0.85) / 0.6), spin = T * T * 34, lift = 0.42 * grow - 2.4 * drill * drill;
+    f.top.position.y = lift; f.top.scale.setScalar(grow * (1 - drill * 0.6)); f.top.rotation.y = spin; f.top.visible = T < 1.5;
+    const wob = 0.18 * Math.min(1, T / 0.5) * (1 - drill);
+    B.position.y = lift; B.rotation.set(Math.sin(spin * 0.18) * wob, spin, Math.cos(spin * 0.18) * wob); B.scale.setScalar(1 - drill * 0.6);
+    f.dust.visible = T > 0.7 && T < 1.45; fxPlay(f.dust, (T * 5) % 1, 0, 1); fxPlay(f.ring, T, 0.85, 0.5);
   }
   endErase() { if (!this.erase) return; for (const p of this.erase.list) p.o.visible = true; this.erase = null; }
 
@@ -846,6 +905,15 @@ export class Character {
         this.handL.position.copy(hk);
         this.quickKnife.position.copy(hk); this.quickKnife.rotation.set(-0.15 - 0.3 * sw, 0.35 - 0.6 * se, 0);
       }
+    }
+    // fanning (23/11): esquerda espalmada em cima do cão; a cada tiro varre pra tras e volta (mesma curva da 1a pessoa, medidas /0,8 da escala dela)
+    this.fanK = (this.fanK || 0) + ((this.fanOn && this.gun && sw <= 0 && !climb && !(hook > 0.01) && !sprinting ? 1 : 0) - (this.fanK || 0)) * Math.min(1, dt * 10);
+    if (this.fanK > 0.01) {
+      this.fanT = (this.fanT ?? 9) + dt;
+      const t = this.fanT, K = [[0, -0.03, 0.06], [0.04, 0.012, 0.02], [0.09, 0.055, 0.025], [0.15, 0.035, 0.075], [0.26, -0.03, 0.06]];
+      let a = K[K.length - 1], b = a, u = 0; for (let i = 1; i < K.length; i++) if (t < K[i][0]) { a = K[i - 1]; b = K[i]; u = (t - a[0]) / (b[0] - a[0]); u = u * u * (3 - 2 * u); break; }
+      const hp = this.gun.userData.gripR.position.clone().add(new THREE.Vector3(-0.04, 0.06 + a[2] + (b[2] - a[2]) * u, a[1] + (b[1] - a[1]) * u)).applyMatrix4(gp.matrix);
+      this.handL.position.lerp(hp, this.fanK);
     }
     if (climb && !this.gun2h) this.handL.position.lerp(new THREE.Vector3(-0.22, 1.72, -0.5), climb);
     if (hook > 0.01 && !this.gun2h) this.handL.position.lerp(new THREE.Vector3(-0.1, 1.86 - tug * 0.07, -0.6 + tug * 0.1), hook); // segurando a corda: a cada tranco a mao desce e volta

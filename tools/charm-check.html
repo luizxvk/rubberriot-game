@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>chaveiro e contador</title><pre id="o">medindo...</pre>
+<script type="module">
+// M9 (27/11, pedido dele): contador de abates e chaveiro NUNCA soltos ao lado da arma. Monta toda arma (padrao, lado esquerdo
+// como na primeira pessoa), pendura os dois e mede a folga ate a pele da arma: chaveiro = argola ate a malha mais perto;
+// contador = costas dele ate a lateral (raios +x). window.__bad = fora da tolerancia (mm de mundo)
+import '../src/glbshrink.js';
+import * as THREE from 'three';
+import { loadArsenal, buildGun, defaultLoadout, CATEGORY } from '../src/arsenal.js';
+import { attachKc, KC } from '../src/killcounter.js';
+import { attachCharm } from '../src/charms.js';
+await loadArsenal();
+const kcId = Object.keys(KC)[0], ray = new THREE.Raycaster(), all = [], bad = [];
+const scene = new THREE.Scene();
+const meshesOf = (g) => { const T = []; g.traverse(o => { if (o.isMesh && o.geometry && !o.userData.noFx && !o.material?.isShaderMaterial && !o.material?.transparent && o.material?.side !== THREE.BackSide) T.push(o); }); return T; };
+const near = (T, p) => { let d = Infinity; const D = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,0],[1,-1,0],[-1,1,0],[-1,-1,0]].map(v => new THREE.Vector3(...v).normalize());
+  for (const v of D) { ray.set(p, v); ray.far = 1; const h = ray.intersectObjects(T, false)[0]; if (h) d = Math.min(d, h.distance); } return d; };
+for (const [cat, C] of Object.entries(CATEGORY)) { if (cat === 'melee') continue;
+  for (const body of C.bodies) {
+    let g; try { g = buildGun(cat, { ...defaultLoadout(cat), body }); } catch (e) { continue; }
+    scene.add(g); g.updateWorldMatrix(true, true);
+    const T = meshesOf(g), sides = T.map(o => o.material.side); for (const o of T) o.material.side = THREE.DoubleSide;
+    let t0 = performance.now(); const k = attachKc(g, kcId, 7); const tKc0 = performance.now() - t0; t0 = performance.now(); attachCharm(g, 'bigorna', -1); const tCh = performance.now() - t0;
+    if (k) { await k.userData.ready; } const tKc = tKc0; // a grade roda no then (modelo em cache: mesmo quadro)
+    g.updateWorldMatrix(true, true);
+    const r = { cat, body, kc: null, charm: null, ms: Math.round(tKc) + '+' + Math.round(k?.userData.fitMs || 0) + '+' + Math.round(tCh) };
+    if (k) { // costas do contador: 9 pontos da caixa dele no lado +x, raio +x ate a arma
+      // folga exata: de cada vertice do contador (malha de cor, sem contorno), raio +x ate a arma; vale o menor
+      const ds = [], v = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+      k.traverse(o => { if (!o.isMesh || o.material?.side === THREE.BackSide) return; const P = o.geometry.attributes.position, st = 1;
+        for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); ray.set(v, X); ray.far = 0.2; const h = ray.intersectObjects(T, false)[0]; if (h) ds.push(h.distance); } });
+      r.kc = ds.length ? Math.round(Math.min(...ds) * 1000) : 'nada atras'; r.kcHits = ds.length;
+      if (location.hash === '#dbg' && r.kc > 6) { const S = k.scale.x, gb = new THREE.Box3(); for (const o of T) gb.expandByObject(o); r.probe = [];
+        for (const dy of [0.4, 0, -0.4]) { const row = []; for (const dzz of [-0.45, 0, 0.45]) { ray.set(new THREE.Vector3(gb.min.x - 1, k.position.y + dy * S, k.position.z + dzz * S), new THREE.Vector3(1, 0, 0)); ray.far = 3; const h = ray.intersectObjects(T, false)[0]; row.push(h ? Math.round((h.point.x - k.position.x) * 1000) + ':' + (h.object.name || h.object.geometry.type) : '-'); } r.probe.push(row.join(' | ')); }
+        r.S = +(S * 1000).toFixed(0); r.kx = +(k.position.x * 1000).toFixed(0); r.y = +k.position.y.toFixed(3); r.gy = [+gb.min.y.toFixed(3), +gb.max.y.toFixed(3)]; }
+    } else r.kc = 'sem';
+    const C2 = g.userData.charm; if (C2) { const p = C2.root.getWorldPosition(new THREE.Vector3()); r.charm = Math.round(near(T, p) * 1000); }
+    T.forEach((o, i) => { o.material.side = sides[i]; });
+    scene.remove(g);
+    if (location.hash === '#dbg' && r.kc > 6) { r.hidden = []; g.traverse(o => { if (o.isMesh && !o.userData.noFx) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (!v) r.hidden.push(o.name || o.geometry.type); if (o.userData.stk) r.hidden.push('stk'); } }); }
+    all.push(r); if (typeof r.kc === 'string' || r.kc > 6 || r.charm > 4 || r.charm == null) bad.push(r);
+  } }
+window.__bad = bad; window.__all = all;
+document.getElementById('o').textContent = all.length + ' armas, fora: ' + bad.length + '\n' + bad.map(b => JSON.stringify(b)).join('\n') + '\n\ntodas:\n' + all.map(b => JSON.stringify(b)).join('\n'); document.title = 'pronto';
+</script>

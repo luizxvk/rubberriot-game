@@ -14,6 +14,9 @@ export const KC = {
   caveira: { r: 'epico' }, ferradura: { r: 'raro' }, tinta: { r: 'raro' }, trofeu: { r: 'lendario' }, bigorna: { r: 'raro' },
   fliperama: { r: 'lendario' }, engrenagem: { r: 'epico' }, xerife: { r: 'epico' }, taximetro: { r: 'raro' }, cartola: { r: 'lendario' },
   el_cofre: { r: 'lendario' }, el_brasao: { r: 'lendario' }, el_coroa: { r: 'lendario' }, // ELITE (16/11): modelos do Blender, de graca pra quem assina
+  // 27/11 (pedido dele): 2 por pacote da Loja (tools/blender/killcounter.py), so vendem no pacote
+  painel: { r: 'epico', pack: 'estelar' }, observatorio: { r: 'epico', pack: 'estelar' }, lareira: { r: 'epico', pack: 'natalino' }, treno: { r: 'epico', pack: 'natalino' },
+  pedestal: { r: 'epico', pack: 'marmore' }, obelisco: { r: 'epico', pack: 'marmore' }, cuco: { r: 'epico', pack: 'madeira' }, barril: { r: 'epico', pack: 'madeira' },
 };
 export const KC_IDS = Object.keys(KC);
 const KEY = 'rr_kc';
@@ -26,6 +29,37 @@ function skull(g, x, y, s, col) { g.save(); g.translate(x - s / 2, y - s / 2); g
 function fit(g, txt, font, maxW, size) { let s = size; do { g.font = font.replace('{s}', s); s -= 2; } while (g.measureText(txt).width > maxW && s > 8); }
 // cada tema desenha a contagem do seu jeito (W x H do canvas, n = abates)
 const DRAW = {
+  // 27/11 (pedido dele): telas dos contadores dos pacotes, cada uma no estilo do seu tema
+  painel(g, W, H, n) { // contagem regressiva verde de monitor de missao, com estrelinhas no fundo
+    g.fillStyle = '#04120a'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(160,255,190,.35)'; for (let i = 0; i < 18; i++) g.fillRect((i * 53) % W, (i * 31) % H, 2, 2);
+    g.fillStyle = '#5dff8f'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '800 26px Grandstander, sans-serif'; g.fillText('T+', W * 0.06, H * 0.5);
+    g.textAlign = 'right'; fit(g, pad(n, 4), '400 {s}px Bowlby One, monospace', W * 0.7, 80); g.fillText(pad(n, 4), W * 0.95, H * 0.54); },
+  observatorio(g, W, H, n) { // letreiro azul-noite com a contagem em dourado e uma constelacao pequena
+    g.fillStyle = '#1c2038'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c9b06a'; g.lineWidth = 2; g.beginPath(); g.moveTo(W * 0.05, H * 0.7); g.lineTo(W * 0.1, H * 0.3); g.lineTo(W * 0.16, H * 0.55); g.stroke();
+    g.fillStyle = '#ffe9a8'; for (const [x, y] of [[0.05, 0.7], [0.1, 0.3], [0.16, 0.55]]) { g.beginPath(); g.arc(W * x, H * y, 3, 0, 7); g.fill(); }
+    g.fillStyle = '#f2c94c'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, String(n), '400 {s}px Bowlby One, sans-serif', W * 0.66, 60); g.fillText(String(n), W * 0.58, H * 0.55); },
+  lareira(g, W, H, n) { // a boca da lareira: brasas e chamas desenhadas, a contagem em cima do fogo
+    g.fillStyle = '#140806'; g.fillRect(0, 0, W, H); const gr = g.createLinearGradient(0, H, 0, H * 0.2); gr.addColorStop(0, '#ff6a1a'); gr.addColorStop(0.6, '#ffb21a'); gr.addColorStop(1, 'rgba(255,210,80,0)'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, H); for (let i = 0; i <= 8; i++) g.lineTo(W * i / 8, H * (i % 2 ? 0.35 : 0.6)); g.lineTo(W, H); g.fill();
+    g.fillStyle = '#fff4d0'; g.strokeStyle = '#3a1206'; g.lineWidth = 6; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, String(n), '400 {s}px Bowlby One, sans-serif', W * 0.7, 110); g.strokeText(String(n), W / 2, H * 0.5); g.fillText(String(n), W / 2, H * 0.5); },
+  treno(g, W, H, n) { // placa de madeira pintada de verde com bordinha de bengala e a contagem em creme
+    g.fillStyle = '#1d5c32'; g.fillRect(0, 0, W, H); for (let x = -H; x < W; x += 18) { g.fillStyle = (x / 18) % 2 ? '#f7f2ea' : '#d4141a'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 9, 0); g.lineTo(x + 9 + H * 0.12, H * 0.12); g.lineTo(x + H * 0.12, H * 0.12); g.fill(); }
+    g.fillStyle = '#f7f2ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, pad(n, 3), '400 {s}px Bowlby One, sans-serif', W * 0.8, 70); g.fillText(pad(n, 3), W / 2, H * 0.6); },
+  pedestal(g, W, H, n) { // plaquinha de latao gravada, como etiqueta de museu
+    const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#e8c46a'); gr.addColorStop(0.5, '#b8862b'); gr.addColorStop(1, '#e0b450'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#5a3e10'; g.lineWidth = 3; g.strokeRect(6, 6, W - 12, H - 12); g.fillStyle = '#3a2808'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 16px Grandstander, serif'; g.fillText('N.º', W * 0.18, H * 0.52); fit(g, pad(n, 4), '400 {s}px Bowlby One, serif', W * 0.62, 70); g.fillText(pad(n, 4), W * 0.6, H * 0.55); },
+  obelisco(g, W, H, n) { // inscricao talhada na pedra, numeral romano ate 3999 (depois, algarismo)
+    g.fillStyle = '#c9b8b2'; g.fillRect(0, 0, W, H); const R = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+    let k = n | 0, s = ''; if (k <= 0) s = '0'; else if (k > 3999) s = String(k); else for (const [v, l] of R) while (k >= v) { s += l; k -= v; }
+    g.fillStyle = '#5a4a44'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, s, '400 {s}px Bowlby One, serif', W * 0.92, 60); g.fillText(s, W / 2, H * 0.55); },
+  cuco(g, W, H, n) { // mostrador de madeira clara com numeros romanos pequenos e a contagem no meio
+    g.fillStyle = '#f0d9a8'; g.fillRect(0, 0, W, H); g.fillStyle = '#5a3a1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 16px Grandstander, serif';
+    ['XII', 'III', 'VI', 'IX'].forEach((l, i) => { const a = -Math.PI / 2 + i * Math.PI / 2; g.fillText(l, W / 2 + Math.cos(a) * W * 0.4, H / 2 + Math.sin(a) * H * 0.4); });
+    fit(g, String(n), '400 {s}px Bowlby One, serif', W * 0.5, 72); g.fillText(String(n), W / 2, H * 0.52); },
+  barril(g, W, H, n) { // tampa de carvalho com a contagem marcada a fogo
+    g.fillStyle = '#c9955a'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(90,50,20,.45)'; g.lineWidth = 2; for (let y = 12; y < H; y += 22) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + 6, W * 0.6, y - 6, W, y + 3); g.stroke(); }
+    g.fillStyle = '#2a1206'; g.shadowColor = 'rgba(255,120,30,.5)'; g.shadowBlur = 8; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, String(n), '400 {s}px Bowlby One, serif', W * 0.6, 100); g.fillText(String(n), W / 2, H * 0.52); g.shadowBlur = 0; },
   despertador(g, W, H, n) { // mostrador de relogio: marcas de hora, ponteiros e o numero no meio
     g.fillStyle = '#f4ecd6'; g.fillRect(0, 0, W, H); g.strokeStyle = '#141210'; g.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r1 = W * 0.44, r2 = W * (i % 3 ? 0.4 : 0.36); g.lineWidth = i % 3 ? 4 : 8; g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1); g.lineTo(W / 2 + Math.cos(a) * r2, H / 2 + Math.sin(a) * r2); g.stroke(); }
@@ -66,8 +100,8 @@ const DRAW = {
   ferradura(g, W, H, n) { // plaquinha de latao gravada
     const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#f0cf6a'); gr.addColorStop(1, '#a8741a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.fillStyle = '#5a3a08'; for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, 'Nº ' + n, '800 {s}px Grandstander, serif', W * 0.84, 80);
-    g.fillStyle = 'rgba(255,240,200,.6)'; g.fillText('Nº ' + n, W / 2 + 2, H / 2 + 3); g.fillStyle = '#4a2c04'; g.fillText('Nº ' + n, W / 2, H / 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, 'NÂº ' + n, '800 {s}px Grandstander, serif', W * 0.84, 80);
+    g.fillStyle = 'rgba(255,240,200,.6)'; g.fillText('NÂº ' + n, W / 2 + 2, H / 2 + 3); g.fillStyle = '#4a2c04'; g.fillText('NÂº ' + n, W / 2, H / 2);
   },
   tinta(g, W, H, n) { // rotulo da lata com respingo atras do numero
     g.fillStyle = '#faf8f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#e0301e';
@@ -78,7 +112,7 @@ const DRAW = {
   trofeu(g, W, H, n) { // placa preta de trofeu com letra dourada
     g.fillStyle = '#141210'; g.fillRect(0, 0, W, H); g.strokeStyle = '#e0b13a'; g.lineWidth = 4; g.strokeRect(8, 8, W - 16, H - 16);
     g.fillStyle = '#e0b13a'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, String(n), '400 {s}px Bowlby One, Grandstander, serif', W * 0.7, 80); g.fillText(String(n), W / 2, H * 0.54);
-    g.font = '800 18px Grandstander, sans-serif'; g.fillText('★', W * 0.12, H / 2); g.fillText('★', W * 0.88, H / 2);
+    g.font = '800 18px Grandstander, sans-serif'; g.fillText('â˜…', W * 0.12, H / 2); g.fillText('â˜…', W * 0.88, H / 2);
   },
   bigorna(g, W, H, n) { // giz no ferro: tracinhos de contagem + o numero
     g.fillStyle = '#2b2e31'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(236,233,225,.9)'; g.lineWidth = 4; g.lineCap = 'round';
@@ -127,7 +161,7 @@ const DRAW = {
   },
   cartola(g, W, H, n) { // faixa roxa de magico com estrelas e o numero dourado
     g.fillStyle = '#4b2a8a'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,224,120,.75)';
-    for (const [x, y] of [[0.08, 0.3], [0.9, 0.7], [0.2, 0.8], [0.8, 0.25]]) { g.font = '700 22px serif'; g.fillText('✦', W * x, H * y); }
+    for (const [x, y] of [[0.08, 0.3], [0.9, 0.7], [0.2, 0.8], [0.8, 0.25]]) { g.font = '700 22px serif'; g.fillText('âœ¦', W * x, H * y); }
     g.fillStyle = '#ffd86b'; g.strokeStyle = '#2a124a'; g.lineWidth = 6; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, String(n), '400 {s}px Bowlby One, Grandstander, serif', W * 0.62, 96); g.strokeText(String(n), W / 2, H * 0.55); g.fillText(String(n), W / 2, H * 0.55);
   },
 };
@@ -171,7 +205,34 @@ export function kcObject(id, kills = 0) {
 
 const ray = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vector3();
 const KC_SIZE = 0.075; // tamanho em relacao ao comprimento da arma (13/11, pedido dele: bem menor) (mexer so aqui)
+const KC_FLAT = 0.12; // 27/11 (M9, pedido dele: contador solto do lado): vao medio maximo = metade disso, desnivel maximo = o dobro (era 0,45: encostava na peca saltada e o resto ficava no ar)
 const KC_TURN = 0.55, KC_TILT = 0.3; // vira pra camera de quem atira: pra tras e um pouco pra cima. 14/11 (pedido dele: "grudado"): 0,95 -> 0,55, girado demais so a quina encostava e o resto saia pra fora
+// mapa da lateral esquerda (27/11): grade (y, z) no espaco da arma com o x mais de fora (menor) de todas as pecas. Devolve
+// probe(z, y) = x da pele naquele ponto, ou null onde nao tem arma. Celula ~L/320 (3 a 4 mm numa arma comprida)
+const TA = new THREE.Vector3(), TB = new THREE.Vector3(), TC = new THREE.Vector3(), MR = new THREE.Matrix4();
+function sideMap(T, inv, box, L) {
+  const c = Math.max(0.002, L / 320), nz = Math.ceil((box.max.z - box.min.z) / c) + 2, ny = Math.ceil((box.max.y - box.min.y) / c) + 2;
+  const M = new Float32Array(nz * ny).fill(Infinity), z0 = box.min.z - c * 0.5, y0 = box.min.y - c * 0.5;
+  for (const o of T) {
+    const P = o.geometry.attributes.position; if (!P) continue; const ix = o.geometry.index, n = ix ? ix.count : P.count;
+    MR.multiplyMatrices(inv, o.matrixWorld);
+    const W = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { TA.fromBufferAttribute(P, i).applyMatrix4(MR); W[i * 3] = TA.x; W[i * 3 + 1] = TA.y; W[i * 3 + 2] = TA.z; }
+    for (let t = 0; t + 2 < n; t += 3) {
+      const a = (ix ? ix.getX(t) : t) * 3, b = (ix ? ix.getX(t + 1) : t + 1) * 3, d = (ix ? ix.getX(t + 2) : t + 2) * 3;
+      const az = W[a + 2], ay = W[a + 1], bz = W[b + 2], by = W[b + 1], dz = W[d + 2], dy = W[d + 1];
+      const den = (by - dy) * (az - dz) + (dz - bz) * (ay - dy); if (Math.abs(den) < 1e-12) continue; // face de quina (vista de lado vira linha)
+      const iz0 = Math.max(0, Math.ceil((Math.min(az, bz, dz) - z0) / c - 0.5)), iz1 = Math.min(nz - 1, Math.floor((Math.max(az, bz, dz) - z0) / c - 0.5));
+      const iy0 = Math.max(0, Math.ceil((Math.min(ay, by, dy) - y0) / c - 0.5)), iy1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, dy) - y0) / c - 0.5));
+      for (let iy = iy0; iy <= iy1; iy++) { const y = y0 + (iy + 0.5) * c;
+        for (let iz = iz0; iz <= iz1; iz++) { const z = z0 + (iz + 0.5) * c;
+          const l1 = ((by - dy) * (z - dz) + (dz - bz) * (y - dy)) / den, l2 = ((dy - ay) * (z - dz) + (az - dz) * (y - dy)) / den, l3 = 1 - l1 - l2;
+          if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
+          const x = l1 * W[a] + l2 * W[b] + l3 * W[d], k = iy * nz + iz; if (x < M[k]) M[k] = x; } }
+    }
+  }
+  const probe = (z, y) => { const iz = Math.floor((z - z0) / c), iy = Math.floor((y - y0) / c); if (iz < 0 || iy < 0 || iz >= nz || iy >= ny) return null; const v = M[iy * nz + iz]; return v === Infinity ? null : v; };
+  probe.cell = c; return probe;
+}
 // prende no lado esquerdo da arma (o que quem atira ve), na altura do corpo, entre o cabo e o meio
 export function attachKc(gun, id, kills = 0) {
   if (!gun) return null;
@@ -191,9 +252,10 @@ export function attachKc(gun, id, kills = 0) {
   // raios de fora pra dentro na lateral esquerda contra TODAS as pecas (o pente de tambor/de lado e peca propria: antes so a maior
   // peca contava, o contador entrava no pente e piscava). Lado das faces nao importa (arma espelhada)
   const T = []; gun.traverse((o) => { if (o.isMesh && o.geometry && !o.userData.noFx && !o.userData.stk && !o.material?.isShaderMaterial && !o.material?.transparent && o.material?.side !== THREE.BackSide) T.push(o); });
-  const sides = T.map(o => o.material.side); for (const o of T) o.material.side = THREE.DoubleSide;
-  RD.set(1, 0, 0).transformDirection(gun.matrixWorld);
-  const probe = (z, y) => { RO.set(box.min.x - 1, y, z).applyMatrix4(gun.matrixWorld); ray.set(RO, RD); const h = ray.intersectObjects(T, false)[0]; return h ? gun.worldToLocal(h.point.clone()).x : null; };
+  // 27/11 (L4, FPS ao nascer): cada raio testava a malha inteira e a busca chegava a ~2000 raios (921 ms na Metralha, medido em
+  // tools/charm-check.html). Agora a lateral esquerda vira um mapa (y, z) -> x mais de fora, rasterizando os triangulos UMA vez;
+  // cada "raio" e uma leitura. Mesmo resultado do raio vindo de -x (a primeira pele que ele toca)
+  const probe = sideMap(T, inv, box, L);
   // procura do meio do receptor PRA TRAS primeiro (pedido dele: pente que atrapalha a vista = contador mais pra tras), depois pra frente.
   // Aceita so lateral LISA embaixo do contador inteiro (9 raios; nada saltado = nenhuma peca atravessando)
   let at = null, best = null; // best: o melhor ponto permitido quando nenhum e liso (mais raios na arma, menos relevo)
@@ -204,16 +266,17 @@ export function attachKc(gun, id, kills = 0) {
     const hg = S * 0.6 + 0.03; if (long && ((zR - z) * back < hg || Math.abs(z - zL) < hg)) continue;
     for (const yk of [0.42, 0.34, 0.5, 0.28, 0.58, 0.22, 0.66, 0.74]) {
       const y = box.min.y + size.y * yk, xs = [];
-      for (const dzz of [-0.45, 0, 0.45]) for (const dy of [-0.4, 0, 0.4]) xs.push(probe(z + dzz * S, y + dy * S));
-      const hit = xs.filter(v => v !== null); if (hit.length >= 5) { const sc = hit.length - (Math.max(...hit) - Math.min(...hit)) / S * 4; if (!best || sc > best.sc) best = { sc, at: new THREE.Vector3(Math.min(...hit), y, z) }; }
-      if (hit.length < 8) continue; // a arma e uma malha so e o receptor tem 5 cm: 1 raio perdido (furo, quina) passa
-      const mn = Math.min(...hit); if (Math.max(...hit) - mn > S * 0.45) continue;
+      for (const dzz of [-0.45, -0.22, 0, 0.22, 0.45]) for (const dy of [-0.4, -0.2, 0, 0.2, 0.4]) xs.push(probe(z + dzz * S, y + dy * S)); // 27/11: 25 pontos (o mapa e de graca; 9 nao viam ressalto estreito)
+      // 27/11: o que conta e o VAO MEDIO atras do contador (mg): lateral lisa com um ressalto estreito encostava nele e o resto ficava no ar
+      const hit = xs.filter(v => v !== null), mn = hit.length ? Math.min(...hit) : 0, mg = hit.length ? hit.reduce((s0, v) => s0 + v - mn, 0) / hit.length : Infinity;
+      if (hit.length >= 14) { const sc = hit.length / 25 - mg / S * 12; if (!best || sc > best.sc) best = { sc, at: new THREE.Vector3(mn, y, z) }; }
+      if (hit.length < 22) continue; // a arma e uma malha so e o receptor tem 5 cm: 1 raio perdido (furo, quina) passa
+      if (mg > S * KC_FLAT * 0.5 || Math.max(...hit) - mn > S * KC_FLAT * 2) continue;
       at = new THREE.Vector3(mn, y, z); break search;
     }
   }
   if (!at && best) at = best.at; // sem lateral lisa: o melhor ponto permitido (fora das maos), encostado no ponto mais saltado
   if (!at) for (const yk of [0.34, 0.42, 0.28, 0.5]) { const x = probe(zs, box.min.y + size.y * yk); if (x !== null) { at = new THREE.Vector3(x, box.min.y + size.y * yk, zs); break; } } // arma sem lateral lisa: o ponto antigo
-  T.forEach((o, i) => { o.material.side = sides[i]; });
   if (!at) return null; // nenhum raio pegou a arma: melhor sem contador que solto no ar
   const k = kcObject(id, kills);
   k.scale.setScalar(S); k.position.copy(at); k.rotation.set(-KC_TILT, -Math.PI / 2 + KC_TURN, 0, 'YXZ'); // frente do lado esquerdo, virada pra quem segura a arma
@@ -222,9 +285,18 @@ export function attachKc(gun, id, kills = 0) {
   // conta exata quando o modelo chega: o vertice que mais entra na arma (+x) encosta na pele com uma folguinha
   k.position.x = at.x - S * 0.6; // provisorio (ainda sem malha)
   k.userData.ready?.then(() => {
-    k.position.x = 0; k.updateMatrix(); let inX = -Infinity; const c = new THREE.Vector3();
-    k.traverse(o => { const P = o.isMesh && o.geometry.attributes.position; if (!P) return; for (let i = 0; i < P.count; i++) { c.fromBufferAttribute(P, i).applyMatrix4(k.matrix); if (c.x > inX) inX = c.x; } });
-    k.position.x = at.x - (Number.isFinite(inX) ? inX : S * 0.6) - S * 0.025;
+    if (gun.userData.kc !== k) return; const tFit = performance.now();
+    k.position.x = 0; k.updateMatrix(); let inX = -Infinity; const c = new THREE.Vector3(), V = [];
+    k.traverse(o => { const P = o.isMesh && o.material?.side !== THREE.BackSide && o.geometry.attributes.position; if (!P) return; o.updateMatrix(); for (let i = 0; i < P.count; i++) { c.fromBufferAttribute(P, i); if (o.parent !== k) c.applyMatrix4(o.matrix); c.applyMatrix4(k.matrix); V.push(c.x, c.y, c.z); if (c.x > inX) inX = c.x; } });
+    // 27/11 (M9, pedido dele: contador solto do lado): o contador e inclinado (KC_TILT), entao a quina mais funda dele fica no ALTO,
+    // e o encaixe encostava ela no ponto mais saltado da lateral (as vezes embaixo): sobrava 7 a 11 mm de vao. Agora e primeiro
+    // contato de verdade: cada vertice do contador se compara com a pele atras dele no mapa da lateral (sideMap)
+    let off = Infinity; const cc = probe.cell;
+    for (let i = 0; i < V.length; i += 3) { // cada vertice contra a pele atras dele, e as 8 celulas vizinhas (3 a 4 mm): nunca entra (sem flick)
+      let s = Infinity; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const g = probe(V[i + 2] + b * cc, V[i + 1] + a * cc); if (g !== null && g < s) s = g; }
+      if (s < Infinity) off = Math.min(off, s - V[i]);
+    }
+    k.position.x = Number.isFinite(off) ? off - S * 0.025 : at.x - (Number.isFinite(inX) ? inX : S * 0.6) - S * 0.025; k.userData.fitMs = performance.now() - tFit;
   });
   gun.add(k); gun.userData.kc = k;
   // 14/11: o chaveiro sai da frente do contador (charms.js pula os pontos perto dele): pendura de novo, agora sabendo onde o contador ficou

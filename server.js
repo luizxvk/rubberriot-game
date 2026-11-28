@@ -4,7 +4,8 @@
 // na propria API da Rovex (GET /api/users/me).
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { QUICK_MODES, RANKED_MODES, QUICK_BOTS, Core } from './shared/core.js';
+import { QUICK_MODES, RANKED_QUEUE, QUICK_BOTS, Core } from './shared/core.js';
+import { modeFilter } from './shared/rotation.js';
 
 const PORT = Number(process.env.PORT) || 5196;
 const API = process.env.ROVEX_API || 'https://api.tryrovex.com';
@@ -37,7 +38,7 @@ function quickRoom(ranked = false) {
   if (best) return best[0];
   let code;
   do code = 'Q' + Array.from({ length: 5 }, () => QCHARS[Math.floor(Math.random() * QCHARS.length)]).join(''); while (rooms.has(code));
-  const pool = ranked ? RANKED_MODES : QUICK_MODES;
+  const pool = modeFilter(ranked ? RANKED_QUEUE : QUICK_MODES); // 27/11 b: rodizio de modos (shared/rotation.js)
   getRoom(code, pool[Math.floor(Math.random() * pool.length)], 'auto', QUICK_BOTS, true, ranked);
   return code;
 }

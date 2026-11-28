@@ -2,6 +2,7 @@
 // estampa; "Cor sólida" tira o desenho. Roda no shader da arma, presa na peça. Loja = 'stamp:<id>'; Pass = trilha grátis (src/pass.js).
 import * as THREE from 'three';
 import { offscreen } from './offscreen.js';
+import { PAINTFX, PAINTFX_GLSL } from './paintfx.js'; // 25/11: pinturas coloridas na area do destaque
 
 // o code e a posicao no stampAt: nao reordenar (loadout salvo guarda o id, o shader usa o code)
 export const STAMPS = [
@@ -11,6 +12,7 @@ export const STAMPS = [
   { id: 'zigue', code: 13, pass: 1 }, { id: 'divisas', code: 14, pass: 1 }, { id: 'mare', code: 15, pass: 1 }, { id: 'tabuleiro', code: 16, shop: 1 },
   { id: 'losangos', code: 17, pass: 1 }, { id: 'cacos', code: 18, shop: 1 }, { id: 'bolhas', code: 19, pass: 1 }, { id: 'pinceladas', code: 20, shop: 1 },
   { id: 'escamas', code: 21, pass: 1 }, { id: 'labirinto', code: 22, shop: 1 }, { id: 'bandeirolas', code: 23, shop: 1 }, { id: 'xadrez', code: 24, shop: 1 },
+  ...PAINTFX, // 25/11 (pedido dele): 30 pinturas coloridas (degrades, estampas e animadas); code 101+ = paintFx
 ];
 const CODE = Object.fromEntries(STAMPS.map(s => [s.id, s.code]));
 export const stampCode = (id) => CODE[id] || 0;
@@ -50,7 +52,7 @@ float stampAt(int k, vec2 q) {
   return 0.0;
 }
 vec3 stampInk(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)) > 0.42 ? c * 0.32 : mix(c, vec3(0.93, 0.91, 0.86), 0.62); }
-`;
+` + PAINTFX_GLSL;
 
 // 09/11 (hotfix, travada ao escolher arma): o shader da arma leva so os desenhos em uso. Com os 24 juntos, chamados duas vezes,
 // o driver gastava centenas de ms e muita memoria compilando cada camo com estampa
@@ -63,7 +65,7 @@ export function stampThumb(id) {
   if (THUMB.has(id)) return THUMB.get(id);
   const R = offscreen();
   quad ||= (() => {
-    const m = new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform float uK; varying vec2 vQ; ${STAMP_GLSL} void main() { gl_FragColor = vec4(mix(vec3(0.925, 0.914, 0.882), vec3(0.165, 0.153, 0.141), stampAt(int(uK + 0.5), vQ * 1.15)), 1.0); }`, toneMapped: false });
+    const m = new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform float uK; varying vec2 vQ; ${STAMP_GLSL} void main() { int k = int(uK + 0.5); vec3 g; gl_FragColor = k >= 100 ? vec4(paintFx(k, vQ * 3.0, 1.3, vec3(0.8), g) + g, 1.0) : vec4(mix(vec3(0.925, 0.914, 0.882), vec3(0.165, 0.153, 0.141), stampAt(k, vQ * 1.15)), 1.0); }`, toneMapped: false });
     const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m));
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     return { s, m, cam };

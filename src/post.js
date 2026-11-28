@@ -10,18 +10,22 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const FilmShader = {
   uniforms: {
     tDiffuse: { value: null }, time: { value: 0 }, grain: { value: 0.6 }, mode: { value: 1 }, flash: { value: 0 },
-    aspect: { value: 1 }, iris: { value: 1.5 }, irisC: { value: new THREE.Vector2(0.5, 0.5) }, hurt: { value: 0 }, fade: { value: 0 }, smoke: { value: 0 }, // smoke: veu de dentro da fumaca (07/11). fade: 0 = imagem, 1 = preto (corte de tomada do lobby, 07/11)
+    aspect: { value: 1 }, iris: { value: 1.5 }, irisC: { value: new THREE.Vector2(0.5, 0.5) }, hurt: { value: 0 }, fade: { value: 0 }, smoke: { value: 0 }, retro: { value: 0 }, rez: { value: new THREE.Vector2(1, 1) }, // retro (27/11, Acessibilidade): tela pixelada de portatil antigo; rez = tamanho da imagem em pixels // smoke: veu de dentro da fumaca (07/11). fade: 0 = imagem, 1 = preto (corte de tomada do lobby, 07/11)
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time, grain, mode, aspect, iris, hurt, flash, fade, smoke; uniform vec2 irisC;
+    uniform sampler2D tDiffuse; uniform float time, grain, mode, aspect, iris, hurt, flash, fade, smoke, retro; uniform vec2 irisC, rez;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
     void main(){
       float fr = floor(time * 18.0);
       vec2 uv = vUv + vec2(h(vec2(fr, 1.0)) - 0.5, h(vec2(fr, 2.0)) - 0.5) * 0.0012 * grain;
+      // tela retro: pixel quadrado grande (altura de 540 a 160 pixels de mentira) e cor em 32 tons por canal (15 bits)
+      vec2 rpx = vec2(1.0);
+      if (retro > 0.0) { float vh = min(rez.y, mix(540.0, 160.0, retro)); rpx = vec2(vh * rez.x / rez.y, vh); uv = (floor(vUv * rpx) + 0.5) / rpx; }
       vec3 c = texture2D(tDiffuse, uv).rgb;
+      if (retro > 0.0) c = floor(c * 31.0 + 0.5) / 31.0;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       l = smoothstep(0.0, 1.0, l * 1.06);
       vec3 silver = vec3(l) * vec3(1.0, 0.985, 0.95);
@@ -33,7 +37,7 @@ const FilmShader = {
       // tremulacao do projetor
       col *= 1.0 + (h(vec2(fr, 3.0)) - 0.5) * 0.07 * grain * filmK;
       // grao
-      col += (h(vUv * 1000.0 + fr) - 0.5) * 0.13 * grain * filmK;
+      col += (h((retro > 0.0 ? uv : vUv) * 1000.0 + fr) - 0.5) * 0.13 * grain * filmK; // tela retro: o grao tambem e do tamanho do pixel
       // riscos verticais
       float sx = h(vec2(fr, 4.0));
       float scratch = smoothstep(0.0012, 0.0, abs(vUv.x - sx)) * step(0.55, h(vec2(fr, 5.0)));

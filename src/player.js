@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { carStep, seatPos, rayCar } from '../shared/cars.js';
 import { moveBody, raycast, rayPlayer, hasLOS, wallThickness, headroom } from '../shared/map.js';
 import { standable, floorAt } from '../shared/nav.js';
-import { WEAPONS, PRIMARIES, NADES, INFECT, SKILLS, AMMO, FIELD, BR, HEIST, SMUGGLE, TRAIN_HEIST, bodyTrait, STREAK_FREE, GADGETS, gadgetOf, isSilenced, INTEGRAL_SIL } from '../shared/weapons.js';
+import { WEAPONS, PRIMARIES, NADES, INFECT, SKILLS, AMMO, FIELD, BR, HEIST, SMUGGLE, TRAIN_HEIST, bodyTrait, STREAK_FREE, streakOpen, GADGETS, gadgetOf, isSilenced, INTEGRAL_SIL, SIL_AS_RIFLE } from '../shared/weapons.js';
 import { EV } from '../shared/events.js';
 import { BOR } from '../shared/mobs.js';
-import { loadoutStats, nativePart, CATEGORY, infectLoadout, bpLoadout, isSaber, meleeBody } from './arsenal.js';
+import { loadoutStats, nativePart, CATEGORY, infectLoadout, boxLoadout, bpLoadout, isSaber, meleeBody } from './arsenal.js';
 import { CAMOS } from './camos.js';
 import { camoUnlocked } from './progress.js';
 import { audio } from './audio.js';
@@ -16,6 +16,7 @@ import { holeExit } from '../shared/field.js';
 import { tracerOf } from './tracerfx.js';
 import { wpnTrack } from './progress.js';
 import { LASER_BODY } from './world.js';
+import { beamShow, beamHide } from './beamfx.js';
 import { t } from './i18n.js';
 import { isTouch } from './input.js';
 import { HOOK_OUT } from './hookview.js';
@@ -62,7 +63,7 @@ export class Player {
       return (this.infCache ||= {})[key] ||= infectLoadout(id, { body: bodies[k % bodies.length] });
     }
     // Noite dos Borroes: Rascunho = arma de fabrica (pistola = Estalo, o resto o 1o modelo da categoria); Arte-Final usa o Arsenal
-    if (this.g.mode === 'borroes' && this.g.snap?.bor && !this.g.snap.bor.art && CATEGORY[id] && id !== 'melee') { const b = this.g.boxBody?.get(this.g.myId)?.[id]; return (this.rasCache ||= {})[id + b] ||= infectLoadout(id, b ? { body: b } : undefined); } // modelo tirado da Caixa vale ate morrer
+    if (this.g.mode === 'borroes' && this.g.snap?.bor && !this.g.snap.bor.art && CATEGORY[id] && id !== 'melee') { const b = this.g.boxBody?.get(this.g.myId)?.[id]; return (this.rasCache ||= {})[id + b] ||= boxLoadout(id, b); } // modelo tirado da Caixa vale ate morrer
     return this.g.loadouts[id];
   }
 
@@ -90,6 +91,7 @@ export class Player {
 
   spawn(ev) {
     this.pickLo = null; // renasceu: volta pras proprias armas
+    if (this.hook) { this.g.hookView?.release(this.hookRope); this.hookRope = null; this.hook = null; this.g.vm?.hookHold?.(false); } this.mantle = null; // 26/11 (bug dele K4): morreu puxando o gancho e renascia ainda sendo puxado pro lugar antigo
     this.ggBody = ev.body || null;
     this.pos = [...ev.pos]; this.vel = [0, 0, 0]; this.recoilP = 0; this.recoilY = 0;
     this.adsK = 0; this.g.input?.resetAds?.(); this.g.input?.sprintUnlock?.(); this.akRefill = [0, 0]; this.akT = [0, 0]; // 13/11 (bug dele: sensibilidade estranha ate trocar de arma): a mira da vida anterior (alternar) nao passa pra proxima
@@ -140,7 +142,7 @@ export class Player {
       this.owned.push(id);
       this.owned.sort((a, b) => SLOT_ORDER.indexOf(a) - SLOT_ORDER.indexOf(b));
     }
-    this.ammo[id] = { mag, reserve: Number.isFinite(W.reserve) ? Math.round(W.reserve * this.sk('bolso', 'reserve')) : Infinity };
+    this.ammo[id] = { mag, reserve: this.abxCap(id) };
     if (force) { this.owned = [id]; this.ammo = { [id]: this.ammo[id] }; this.equip(id); }
     else if (announce && PICK_RANK.indexOf(id) > PICK_RANK.indexOf(this.wpn)) this.equip(id);
   }
@@ -153,21 +155,27 @@ export class Player {
     const a = this.ammo[this.wpn];
     if (!a || !Number.isFinite(a.reserve)) return;
     a.reserve += this.stats(this.wpn).mag * SKILLS.catador.mags;
+    if (this.wpn === 'special') a.reserve = Math.min(a.reserve, this.abxCap('special')); // 26/11 noite: Especial nunca passa da reserva dela (3 tiros)
     audio.play('pickup', { vol: 0.35, rate: 1.4 });
   }
   // caixa de municao (05/11): perto de uma caixa e com a reserva faltando, pede; quem confirma e o servidor
-  abxCap(id) { const { W } = this.stats(id); return Number.isFinite(W.reserve) ? Math.round(W.reserve * this.sk('bolso', 'reserve')) : Infinity; }
+  // 26/11 noite (pedido dele: "200 nao, 3 no maximo"): Especial usa a reserva do MODELO (BODY_TRAITS.res), sem bonus de bolso
+  abxCap(id) { const { W } = this.stats(id); if (id === 'special') { const r = bodyTrait(this.lo(id)?.body || '').res; if (r != null) return r; } return Number.isFinite(W.reserve) ? Math.round(W.reserve * this.sk('bolso', 'reserve')) : Infinity; }
   abxScan(dt) {
     if ((this.abxCd = (this.abxCd || 0) - dt) > 0) return;
     const L = this.g.snap?.abx; if (!L?.length) return;
     const R = NADES.ammobox.radius, id = this.g.myId, team = this.g.me?.team;
     const b = L.find(x => (x.owner === id || (x.team != null && x.team === team)) && Math.hypot(this.pos[0] - x.pos[0], this.pos[2] - x.pos[2]) < R && Math.abs(this.pos[1] - x.pos[1]) < 2.2);
-    if (!b || !this.owned.some(w => { const a = this.ammo[w]; return a && Number.isFinite(a.reserve) && a.reserve < this.abxCap(w); })) return;
+    // 25/11 (bug dele): conta tambem o pente da mao e as granadas (antes so a reserva, que quase sempre esta cheia: passava em cima e nada)
+    const need = this.owned.some(w => { const a = this.ammo[w]; return a && ((Number.isFinite(a.reserve) && a.reserve < this.abxCap(w)) || a.mag < this.stats(w).mag); }) || (this.nades.frag || 0) < 1 || (this.nades.flash || 0) < 1;
+    if (!b || !need) return;
     this.g.net.send({ t: 'abx', id: b.id }); this.abxCd = 1;
   }
-  abxGot() { // +1 pente na reserva de cada arma, sem passar do que ela carrega
+  abxGot(nades) { // +1 pente na reserva de cada arma (sem passar do que ela carrega); reserva ja cheia = completa o pente da mao; granadas vem do servidor
     this.abxCd = NADES.ammobox.cd;
-    for (const w of this.owned) { const a = this.ammo[w]; if (a && Number.isFinite(a.reserve)) a.reserve = Math.max(a.reserve, Math.min(this.abxCap(w), a.reserve + this.stats(w).mag)); }
+    for (const w of this.owned) { const a = this.ammo[w]; if (!a) continue; const mag = this.stats(w).mag; if (Number.isFinite(a.reserve) && a.reserve < this.abxCap(w)) a.reserve = Math.min(this.abxCap(w), a.reserve + mag); else a.mag = Math.max(a.mag, mag); }
+    if (nades) Object.assign(this.nades, nades);
+    this.g.hud?.weapon?.(this);
     audio.play('pickup', { vol: 0.6 });
   }
   // sangue frio: so vale com pouca vida
@@ -212,7 +220,18 @@ export class Player {
     this.slideT = 0; this.slideDir = null; this.slideCd = SLIDE.cd;
     this.crouch = crouch; // com "agachar segurando" o proximo quadro levanta se a tecla estiver solta
   }
+  // 27/11: feixe continuo da Carga de Laser: da boca do cano (no ponto da tela, como o tracado) ate a parede que a mira acerta
+  beamTick(dt) {
+    if (!(this.beamT > 0) || !this.alive) { if (this.beamOn) { beamHide(); this.beamOn = false; } return; }
+    this.beamT -= dt; this.beamOn = true;
+    const g = this.g, cam = g.camera, ndc = g.vm.muzzleCam().project(g.vm.camera), tv = this.topView();
+    const d = new THREE.Vector3(); this.aimDir(d); // Galinheiro: pra onde o boneco mira, saindo da mao dele
+    const from = tv ? this.topMuzzle(d) : new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.1).add(cam.position);
+    const oV = tv ? new THREE.Vector3(...this.eyePos()) : cam.position, h = raycast(g.M, oV.toArray(), d.toArray(), 90);
+    beamShow(from, oV.clone().addScaledVector(d, Math.min(90, h.dist ?? 90)), dt);
+  }
   update(dt, inp) {
+    this.beamTick(dt);
     // akimbo (10/11, bug dele): as duas armas sao gatilho, nunca mira; o alternar ao mirar nao vale (atirava sozinha e travava a corrida)
     if (inp && inp.adsHeld !== undefined && this.lo(this.wpn)?.handle === 'akimbo') inp = { ...inp, ads: inp.adsHeld };
     const S = this.g.settings;
@@ -313,6 +332,15 @@ export class Player {
     // corrida e disparada (duplo toque no Shift ou botao da disparada)
     const wantSprint = inp.sprint && mz > 0.3 && this.onGround !== false && !inp.ads;
     const fervor = this.g.skills?.includes('fervor') && !W.melee; // Fervoroso (04/11): o gatilho nao para a corrida
+    // 26/11 noite (pedido dele): skill Pe de Vento = a disparada (pose do MW 2019, 12,2 m/s por ate 3,5 s, recarrega devagar).
+    // Liga com toque duplo no correr (ou o botao TAC); sem a skill nao tem disparada
+    { const edgeS = !!inp.sprint && !this.sprIn; this.sprIn = !!inp.sprint; let req = !!inp.tacPressed;
+      if (edgeS) { const now = performance.now(); if (now - (this.sprT0 || -1e9) < 320) req = true; this.sprT0 = now; }
+      if (req && this.g.skills?.includes('ventania') && wantSprint && this.tacFuel > 1 && !this.tac) { this.tac = true; this.sprint = true; } }
+    // 27/11 b (pedido dele, igual CoD Mobile): no celular, puxar o analogico pra correr com o Pe de Vento equipado ja sai em disparada;
+    // acabou o folego, segue na corrida normal (sem religar enquanto o dedo continua la; soltou e puxou de novo = disparada de novo)
+    if (!inp.sprint) this.tacAuto = false;
+    else if (inp.touchSprint && !this.tacAuto && this.g.skills?.includes('ventania') && wantSprint && this.tacFuel > 1 && !this.tac) { this.tac = true; this.sprint = true; this.tacAuto = true; }
     if (wantSprint && !this.sprint && this.sprintOut <= 0 && (!fire || fervor)) this.sprint = true; // gatilho apertado nao religa a corrida (03/11: correr + atirar travava a arma a cada 0,12 s e a cadencia caia)
     if (!inp.sprint && !this.tac) this.sprint = false;
     if (mz <= 0.3 || inp.ads) { this.sprint = false; this.tac = false; }
@@ -327,8 +355,8 @@ export class Player {
     const hsNow = Math.hypot(this.vel[0], this.vel[2]);
     const wasLow = this.crouch || this.slideT > 0;
     if (this.slideT > 0 && inp.crouchPressed && this.slideT < SLIDE.dur - 0.2) { this.endSlide(false); inp = { ...inp, crouchPressed: false }; } // agachar de novo: levanta
-    if (inp.crouchPressed && !(this.slideT > 0) && (this.g.skills?.includes('carrinho') || this.g.tutorial?.slideOn) && this.onGround && (this.sprint || this.tac) && hsNow > SLIDE.minSpeed && !this.slideCd && !this.g.down && !(this.air && this.g.bounce)) {
-      this.slideT = SLIDE.dur; this.slideDir = [this.vel[0] / hsNow, this.vel[2] / hsNow]; this.slideV0 = (hsNow + SLIDE.boost) * (W.slideK || 1);
+    if (inp.crouchPressed && !(this.slideT > 0) && (this.g.skills?.includes('carrinho') || this.g.skills?.includes('estivador') || this.g.tutorial?.slideOn) && this.onGround && (this.sprint || this.tac) && hsNow > SLIDE.minSpeed && !this.slideCd && !this.g.down && !(this.air && this.g.bounce)) {
+      this.slideT = SLIDE.dur; this.slideDir = [this.vel[0] / hsNow, this.vel[2] / hsNow]; this.slideV0 = (hsNow + SLIDE.boost) * (this.g.skills?.includes('estivador') ? 1 : (W.slideK || 1));
       this.crouch = true; this.sprint = false; this.tac = false; this.slideDust = 0;
       audio.play('slide', { vol: 0.6, key: 'slide', max: 1 });
       this.g.tip?.('slide');
@@ -345,14 +373,15 @@ export class Player {
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     let speed = this.tac ? 12.2 : this.sprint ? 9.6 : 6.7; // 01/11: um pouco mais lento (pedido dele, mais equilibrado)
     if (this.crouch) speed = 3.7;
-    speed *= (st.move ?? 1) * this.sk('borracha', 'move');
+    const strong = this.g.skills?.includes('estivador'); // Ombro de Estivador (25/11): arma pesada nao pesa
+    speed *= (strong ? Math.max(1, st.move ?? 1) : (st.move ?? 1)) * this.sk('borracha', 'move');
     if (this.g.stimBoostT > 0) speed *= FIELD.stim.boost; // estimulante: um pouco mais de correria durante o efeito (03/11)
     if (this.bagged) { speed *= this.jeweled ? TRAIN_HEIST.jewelSlow : HEIST.carrySlow; this.sprint = false; this.tac = false; } // Roube o Cofre: com a bolsa nas costas (Trem: joia pesa mais)
     if (this.crated) { speed *= SMUGGLE.carrySlow; this.sprint = false; this.tac = false; } // Contrabando: caixote pesado
     if (this.g.gooT > 0) { speed *= NADES.goo.slow; this.sprint = false; this.tac = false; inp = { ...inp, jumpPressed: false }; } // Grudenta (19/11): grudado na poca
     if (this.adsK > 0.3) speed *= 0.6;
-    if (W.id === 'minigun' || this.wpn === 'minigun') speed *= this.firing ? 0.6 : 0.85;
-    if (W.moveK) speed *= this.sprint || this.tac ? W.runK : W.moveK; // Metralhadora (04/11, hotfix): pesa so com ela na mao
+    if (!strong && (W.id === 'minigun' || this.wpn === 'minigun')) speed *= this.firing ? 0.6 : 0.85;
+    if (W.moveK && !strong) speed *= this.sprint || this.tac ? W.runK : W.moveK; // Metralhadora (04/11, hotfix): pesa so com ela na mao
     if (this.g.mode === 'infect' && this.g.myTeam === 'red') speed *= INFECT.speed;
     if (this.g.down) speed *= BR.duo.crawl;
     if (this.g.snap?.bor?.puddles.some(q => (q[1] - this.pos[0]) ** 2 + (q[3] - this.pos[2]) ** 2 < q[4] * q[4] && Math.abs(q[2] - this.pos[1]) < 1.2)) speed *= BOR.spit.slow; // poca do Cuspidor
@@ -377,7 +406,8 @@ export class Player {
     if (E?.boost) speed *= E.boost;
     // chao: acelera e freia firme (sem patinar); no ar quase nao muda a direcao. Chao de sabao: patina tudo
     if (this.knockT > 0) this.knockT -= dt; // 19/11: empurrao de armadilha (Pulo do Gato): voando, o controle quase nao segura
-    const acc = this.knockT > 0 ? 0.3 : air ? 5 : this.onGround ? (E?.ice ? 2.2 : 22) : 1.6;
+    const onIce = this.g.M?.ice?.some(c => (this.pos[0] - c.x) ** 2 + (this.pos[2] - c.z) ** 2 < c.r * c.r) && this.pos[1] < 0.4; // 27/11 b: lago congelado da Vila Pao de Mel
+    const acc = this.knockT > 0 ? 0.3 : air ? 5 : this.onGround ? (E?.ice || onIce ? 2.2 : 22) : 1.6;
     if (this.slideT > 0) {
       // escorregando: direcao quase presa (vira devagar pro lado do analogico), velocidade caindo na curva
       this.slideT = Math.max(0, this.slideT - dt);
@@ -390,7 +420,7 @@ export class Player {
       const k = 1 - this.slideT / SLIDE.dur, v = SLIDE.end + (this.slideV0 - SLIDE.end) * Math.pow(1 - k, SLIDE.curve);
       this.vel[0] = this.slideDir[0] * v; this.vel[2] = this.slideDir[1] * v;
       // poeira atras e rente ao chao (no pe ela subia na frente da camera baixa e a tela piscava)
-      if ((this.slideDust -= dt) <= 0) { this.slideDust = 0.09; this.g.fx?.puff([this.pos[0] - this.slideDir[0] * 1.2, this.pos[1] + 0.05, this.pos[2] - this.slideDir[1] * 1.2], 2, 0.22, 0xece9e1, 0.3); }
+      if ((this.slideDust -= dt) <= 0) { this.slideDust = 0.07; const sd = this.slideDir, sx = -sd[1], sz = sd[0], k = (this.slideDustSide = -(this.slideDustSide || 1)) * 0.55; this.g.fx?.puff([this.pos[0] + sd[0] * 0.5 + sx * k, this.pos[1] + 0.08, this.pos[2] + sd[1] * 0.5 + sz * k], 3, 0.38, 0xd9d2c2, 0.42); } // 27/11 (pedido dele): poeira maior e dos lados, a vista (antes 2 graos atras, fora da tela)
       if (inp.jumpPressed && this.onGround) { // pulo no meio: sai com o embalo
         this.endSlide(false);
         this.vel[0] *= SLIDE.jumpKeep; this.vel[2] *= SLIDE.jumpKeep;
@@ -424,7 +454,7 @@ export class Player {
       this.chute = false; audio.loop('wind', 0);
     }
     if (this.onGround) {
-      if (!this.wasGround && vy < -6) { this.g.vm.landed(-vy); audio.play('land', { vol: Math.min(0.8, -vy / 20) }); }
+      if (!this.wasGround && vy < -6) { this.g.vm.landed(-vy); audio.play('land', { vol: Math.min(0.8, -vy / 20) }); if (vy < -9) { const n = Math.min(10, 4 + Math.round((-vy - 9) * 0.6)), sz = Math.min(0.75, 0.35 + (-vy - 9) * 0.03); for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; this.g.fx?.puff([this.pos[0] + Math.cos(a) * 0.7, this.pos[1] + 0.06, this.pos[2] + Math.sin(a) * 0.7], Math.ceil(n / 4), sz, 0xd9d2c2, 0.55); } } } // 27/11 (pedido dele): queda de altura levanta poeira em volta dos pes
     }
     const eyeT = this.g.mySeat ? 1.5 : this.g.down ? 0.5 : this.slideT > 0 ? SLIDE.eye : this.crouch ? 1.05 : 1.6;
     { const r = 3.45 * dt; this.eye += Math.max(-r, Math.min(r, eyeT - this.eye)); } // 09/11 (pedido dele): agachar linear, 0,16 s de pe ate agachado
@@ -443,8 +473,8 @@ export class Player {
 
     // mira
     const adsTime = 0.16 * st.adsTime * (this.wpn === 'sniper' ? 1.5 : 1) * this.sk('lince', 'ads') * this.cold('ads');
-    const canAds = !W.noAds && this.reloadT <= 0 && !this.sprint && !this.tac && this.lo(this.wpn)?.handle !== 'akimbo'; // akimbo atira so do quadril
-    this.adsK = damp(this.adsK, inp.ads && canAds ? 1 : 0, 1 / adsTime * 1.6, dt);
+    const canAds = !W.noAds && !this.stats(this.wpn).st.noAds /* XM25 (25/11) */ && this.reloadT <= 0 && !this.sprint && !this.tac && this.lo(this.wpn)?.handle !== 'akimbo'; // akimbo atira so do quadril
+    this.adsK = damp(this.adsK, inp.ads && canAds && !(this.g.vm?.streakT > 0) ? 1 : 0, 1 / adsTime * 1.6, dt);
     if (inp.adsPressed && canAds) audio.play('ads', { vol: 0.35 });
 
     // trocas
@@ -480,7 +510,7 @@ export class Player {
         this.g.net.send({ t: 'nade', kind: c.kind, d: [0, 0, -1], hand: true });
       } else if (!inp[c.kind + 'Held'] || !this.alive) {
         this.cook = null; this.throwT = 0.6;
-        const f = new THREE.Vector3(); this.g.camera.getWorldDirection(f);
+        const f = new THREE.Vector3(); this.aimDir(f); if (this.topView()) { f.y = 0.38; f.normalize(); } // Galinheiro: joga em arco pra onde o cursor esta
         this.g.net.send({ t: 'nade', kind: c.kind, d: f.toArray(), cook: c.t });
         this.g.vm.throwNade();
         audio.play('whoosh', { vol: 0.5, rate: 0.9 });
@@ -494,10 +524,11 @@ export class Player {
     }
     this.gadgetUpdate(dt, inp);
     if (this.gadgetOn) inp = { ...inp, fire: false, firePressed: false }; // o resto do tiro nao ve o gatilho
+    if (this.g.vm?.streakT > 0) inp = { ...inp, fire: false, firePressed: false, ads: false, adsPressed: false, reloadPressed: false, meleePressed: false }; // 25/11 (pedido dele): puxando a sequencia nao atira nem mira ate a animacao acabar
     if (inp.streakPressed && this.g.me?.ready?.length) {
       // chama a primeira que pode agora (radar, bigorna e torta nao esperam fila; o dirigivel espera o outro sair)
       const L = this.g.snap?.sLock, want = this.g.streakKind; this.g.streakKind = null; // celular: selo tocado = aquela
-      const k = want && this.g.me.ready.includes(want) && (STREAK_FREE.includes(want) || !L) ? want : this.g.me.ready.find(x => STREAK_FREE.includes(x) || !L);
+      const k = want && this.g.me.ready.includes(want) && streakOpen(want, L) ? want : this.g.me.ready.find(x => streakOpen(x, L)); // 26/11 noite: heli com o dirigivel no ar
       if (!k) { this.g.hud.message(t(L.kind === 'gap' ? 'streakGap' : 'streakWait', { s: t('s_' + L.kind), n: L.t }), 1.8); audio.play('empty', { ui: true, vol: 0.5 }); }
       else this.g.net.send({ t: 'streak', kind: k });
     }
@@ -518,7 +549,7 @@ export class Player {
     this.switchT -= dt;
     this.fireT -= dt;
     if (this.boltSfxT > 0 && (this.boltSfxT -= dt) <= 0) audio.play('bolt', { vol: 0.7 });
-    if (this.pumpSfxT > 0 && (this.pumpSfxT -= dt) <= 0) audio.play('bolt', { vol: 0.6, rate: 1.3 }); // clack da bomba da escopeta
+    if (this.pumpSfxT > 0 && (this.pumpSfxT -= dt) <= 0) audio.play(audio.buf?.pump_rack ? 'pump_rack' : 'bolt', { vol: 0.65, rate: 1.05 }); // clack da bomba da escopeta (26/11, pedido dele: o clack-clack que era da Gaita vale pra toda escopeta de bomba)
 
     // minigun gira antes
     if (W.spin) this.spinK = fire && (!this.sprint || this.g.skills?.includes('fervor')) ? Math.min(1, this.spinK + dt / W.spin) : Math.max(0, this.spinK - dt);
@@ -671,6 +702,9 @@ export class Player {
   hookAimCalc() {
     const g = this.g, F = FIELD.hook, o = this.eyePos(), cp = Math.cos(this.pitch);
     const d = [-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp];
+    // 25/11 (pedido dele): inimigo na mira (cone estreito, ate o alcance, com visao) = o gancho vai nele e puxa ele pra voce
+    const foe = g.hookFoe?.(o, d, F.range);
+    if (foe) return { ok: foe.dist > 3, p: foe.p, foe: foe.id, dist: foe.dist, ledge: null };
     const h = raycast(g.M, o, d, F.range + 30);
     if (!Number.isFinite(h.dist)) return { ok: false, none: true, p: [o[0] + d[0] * F.range, o[1] + d[1] * F.range, o[2] + d[2] * F.range] };
     const p = [o[0] + d[0] * h.dist, o[1] + d[1] * h.dist, o[2] + d[2] * h.dist], n = h.normal || [0, 1, 0];
@@ -693,11 +727,18 @@ export class Player {
     if (this.hook) return; // ja puxando
     if (performance.now() < (this.hookCd || 0)) { audio.play('empty', { vol: 0.4 }); return; } // 13/11 (pedido dele): 3 s depois de cada ganchada
     if (!a?.ok) { audio.play('empty', { vol: 0.4 }); g.hud?.message?.(t('hookFar'), 1.2); return; }
+    if (a.foe) { // gancho no inimigo: so a corda vai e volta (quem anda e ele)
+      this.hookFoeT = performance.now(); // 25/11: abate logo depois de fisgar conta no desafio da Cota de Malha
+      g.net.send({ t: 'field', kind: 'hook', foe: a.foe, to: a.p.map(v => Math.round(v * 100) / 100) });
+      g.vm?.hookThrow?.(); const r = g.hookView?.self(a.p, () => g.vm?.hookHandNdc?.(), this.topView() ? () => this.topMuzzle(this.aimDir(new THREE.Vector3())) : null); setTimeout(() => g.hookView?.release(r), 650);
+      this.hookCd = performance.now() + (FIELD.hook?.cd ?? 3) * 1000; audio.play('whoosh', { vol: 0.6, rate: 0.75 });
+      return;
+    }
     g.net.send({ t: 'field', kind: 'hook', to: a.p.map(v => Math.round(v * 100) / 100) });
     this.hook = { p: a.p, ledge: a.ledge, t: 0, stuck: 0, prevD: null };
     this.endSlide?.(false); this.mantle = null;
     g.vm?.hookThrow?.(); g.vm?.hookHold?.(true);
-    this.hookRope = g.hookView?.self(a.p, () => g.vm?.hookHandNdc?.());
+    this.hookRope = g.hookView?.self(a.p, () => g.vm?.hookHandNdc?.(), this.topView() ? () => this.topMuzzle(this.aimDir(new THREE.Vector3())) : null);
     audio.play('whoosh', { vol: 0.6, rate: 0.75 });
   }
   // puxada: true enquanto puxa (sem gravidade). Solta perto da ponta, no pulo (com embalo), travado ou no tempo maximo
@@ -709,7 +750,7 @@ export class Player {
     if (H.t >= HOOK_OUT && !H.caught) { H.caught = true; audio.play('pan', { vol: 0.35, rate: 1.6, pos: H.p }); this.g.shake?.(0.08); }
     const F = FIELD.hook, tg = [H.p[0], H.p[1] + (H.ledge ? 0.75 : -0.3), H.p[2]];
     const dx = tg[0] - this.pos[0], dy = tg[1] - (this.pos[1] + 0.9), dz = tg[2] - this.pos[2], d = Math.hypot(dx, dy, dz) || 1e-3;
-    if (inp.jumpPressed && H.t > HOOK_OUT + 0.12) { this.hookEnd(true); return false; }
+    if (inp.jumpPressed && H.t > HOOK_OUT + 0.12 && !H.yank) { this.hookEnd(true); return false; } // fisgado nao escapa no pulo
     if (d < 1.25 || H.t > F.maxT) { this.hookEnd(false); return false; }
     H.stuck = H.prevD != null && H.prevD - d < F.speed * dt * 0.12 ? H.stuck + dt : 0; H.prevD = d;
     if (H.stuck > 0.25) { this.hookEnd(false); return false; } // preso em algo no caminho
@@ -718,9 +759,13 @@ export class Player {
     this.onGround = false; this.sprint = false; this.tac = false; this.crouch = false;
     return true;
   }
+  // 25/11: fui fisgado pelo gancho de um inimigo: o meu cliente me puxa ate o ponto que o servidor mandou (sem espera de gancho pra mim)
+  yanked(to) { if (!this.alive || this.g.down || this.g.mySeat) return; this.endSlide?.(false); this.mantle = null; this.hook = { p: to, ledge: null, t: HOOK_OUT, stuck: 0, prevD: null, yank: true, caught: true }; this.g.shake?.(0.25); audio.play('pan', { vol: 0.5, rate: 1.4 }); }
   hookEnd(jump) {
     const H = this.hook; if (!H) return;
-    this.hook = null; this.g.hookView?.release(this.hookRope); this.hookRope = null; this.g.vm?.hookHold?.(false);
+    this.hook = null; this.g.hookView?.release(this.hookRope); this.hookRope = null;
+    if (H.yank) { this.vel[0] *= 0.3; this.vel[1] = Math.min(this.vel[1], 2); this.vel[2] *= 0.3; return; } // fisgado: para na frente de quem puxou
+    this.g.vm?.hookHold?.(false);
     this.hookCd = performance.now() + (FIELD.hook?.cd ?? 3) * 1000;
     if (H.ledge && !jump) { this.vel[1] = Math.max(this.vel[1], 6.2); this.vel[0] = H.ledge[0] * 4.5; this.vel[2] = H.ledge[1] * 4.5; } // chegou na beirada: sobe e anda pra cima dela
     else if (jump) { this.vel[1] = Math.max(this.vel[1] * 0.6, 0) + 5.5; } // soltou no pulo: mantem o embalo pra frente (Titanfall)
@@ -803,6 +848,18 @@ export class Player {
   }
 
   eyePos() { return [this.pos[0], this.pos[1] + this.eye, this.pos[2]]; }
+  // 27/11 (Galinheiro, pedido dele: "o tiro ta saindo em primeira pessoa; precisa sair direcional pro mouse"): com a camera de
+  // cima, a mira e o jeito do boneco (yaw/pitch vem do cursor no main.js), nao a direcao da camera
+  topView() { return !!(this.g.top && this.g.topView); }
+  aimDir(out) {
+    if (!this.topView()) return this.g.camera.getWorldDirection(out);
+    const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+  }
+  // boca do cano na mao do boneco (terceira pessoa): na altura do peito, um tico pra frente e pra direita
+  topMuzzle(fwd, out = new THREE.Vector3()) { // out: vetor reaproveitado (lanterna, todo quadro)
+    const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    return out.set(this.pos[0] + fwd.x * 0.8 + rx * 0.22, this.pos[1] + 1.3, this.pos[2] + fwd.z * 0.8 + rz * 0.22);
+  }
 
   shoot(W, st) {
     const g = this.g;
@@ -815,7 +872,8 @@ export class Player {
     this.fireT = W.rate * st.rate + carry;
     const cam = g.camera;
     const o = this.eyePos();
-    const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
+    const fwd = new THREE.Vector3(); this.aimDir(fwd); // 27/11: Galinheiro = pra onde o boneco olha (o cursor), nao pra onde a camera de cima olha
+    const topV = this.topView(), aimQ = topV ? new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ')) : cam.quaternion;
     const ads = this.adsK > 0.6;
     const moving = Math.hypot(this.vel[0], this.vel[2]) > 2;
     // precisao da mira so com a mira 100% em cima (04/11, pedido dele): no meio da subida vale o espalhamento do quadril
@@ -829,8 +887,9 @@ export class Player {
     if (this.crouch) spread *= 0.75;
     if (this.sprint || this.tac) spread *= SKILLS.fervor.hip; // Fervoroso: correndo o tiro abre mais
     if (this.slideT > 0) spread *= SLIDE.spread; // atirando escorregando: espalha (o agachado nao vale aqui)
-    if (W.heat) { this.heat = Math.min(1, (this.heat || 0) + (st.heatK ?? 1) / W.heat.shots); this.heatT = W.heat.wait; if (this.heat >= 1 && !this.hot) { this.hot = true; audio.play('empty', { vol: 0.8 }); g.hud.message(t('lmgHot'), 1.6); } }
-    const kick = (W.kick ?? 0.05) * (st.kick ?? 1) * this.sk('lince', 'kick') * (W.heat ? 1 + this.heat * W.heat.kick : 1);
+    this.heatable = !!W.heat && this.stats(this.wpn).mag > 150 && (st.mode || (W.auto ? 'auto' : 'semi')) === 'auto'; // 26/11 (pedido dele): so esquenta LMG com mais de 150 balas atirando continuo
+    if (this.heatable) { this.heat = Math.min(1, (this.heat || 0) + (st.heatK ?? 1) / W.heat.shots); this.heatT = W.heat.wait; if (this.heat >= 1 && !this.hot) { this.hot = true; audio.play('empty', { vol: 0.8 }); g.hud.message(t('lmgHot'), 1.6); } }
+    const kick = (W.kick ?? 0.05) * (st.kick ?? 1) * this.sk('lince', 'kick') * (this.heatable ? 1 + this.heat * W.heat.kick : 1);
     // recuo com padrao fixo por arma (aprende e compensa), volta ao inicio se soltar o gatilho
     if (performance.now() - this.patT > 320) this.patIdx = 0;
     this.patT = performance.now();
@@ -841,26 +900,34 @@ export class Player {
     this.recoilP += kick * adsK * 0.95 * pp;
     this.recoilY += kick * adsK * 0.5 * py + (Math.random() - 0.5) * kick * 0.1 * adsK;
     g.vm.fire(kick * (ads ? 0.55 : 1.3));
-    g.shake(kick * 0.4); // tremor segue o coice da montagem (kit de rajada da Bico de Pena = zero)
+    (g.fireShake || g.shake).call(g, kick * 0.4); // tremor segue o coice da montagem (kit de rajada da Bico de Pena = zero). 27/11: canal proprio do tiro (leve e reto)
     if (W.rocket) { // Bazuca: sai o foguete reto pra onde a mira aponta (o servidor voa, acerta e explode)
       g.net.send({ t: 'rocket', d: fwd.toArray().map(v => Math.round(v * 1000) / 1000) });
       audio.play('rocket', { vol: 0.9, jitter: 0.04 });
       const rk = g.vm.gun?.userData.rocket; if (rk) rk.visible = false;
       return;
     }
+    if (st.proj) { // Especiais (25/11): XM25 (granada em parabola) e Besta (flecha): o servidor voa e acerta
+      g.net.send({ t: 'proj', d: fwd.toArray().map(v => Math.round(v * 1000) / 1000) });
+      audio.play(audio.gunSound(this.lo(this.wpn)?.body, 'shotgun'), { vol: 0.9, jitter: 0.04 });
+      const rk = g.vm.gun?.userData.rocket; if (rk) rk.visible = false; // bazuca das Especiais (26/11)
+      return;
+    }
     const bodyNow = this.lo(this.wpn)?.body; // som proprio de modelo: revolver, AA-12 e o laser do Bico Longo
-    const laser = this.wpn === 'pistol' && bodyNow === LASER_BODY;
-    const silOn = isSilenced(this.lo(this.wpn)), sil = silOn && !laser ? (INTEGRAL_SIL.includes(bodyNow) ? audio.gunSound(bodyNow, null) : null) || audio.silSound(this.wpn) : null; // 13/11: silenciador de fabrica = tiro abafado proprio // silenciador: som proprio da categoria (sem eco)
+    const laser = (this.wpn === 'pistol' && bodyNow === LASER_BODY) || !!st.beam; // 26/11 noite: Carga de Laser da Quarteto usa o tracado e o som do laser
+    if (st.beam) this.beamT = 0.16; // 27/11 (pedido dele): Carga de Laser = feixe continuo enquanto atira (beamTick desenha)
+    const silOn = isSilenced(this.lo(this.wpn)), sil = silOn && !laser ? (INTEGRAL_SIL.includes(bodyNow) ? audio.gunSound(bodyNow, null) : null) || audio.silSound(SIL_AS_RIFLE.includes(bodyNow) ? 'rifle' : this.wpn) : null; /* 25/11: VKS e VSS usam o silenciador dos fuzis */ // 13/11: silenciador de fabrica = tiro abafado proprio // silenciador: som proprio da categoria (sem eco)
     audio.play(sil || (laser ? 'laser' : (bodyNow === 'pistol_10' || bodyNow === 'pistol_5') ? 'revolver' : bodyNow === 'pistol_13' ? 'revolver2' /* Upside Down (14/11, pedido dele: tiro baixissimo): revolver da Bang-Bang um tom abaixo */ : bodyNow === 'shotgun_3' ? 'aa12' : audio.gunSound(bodyNow, this.wpn)), { vol: this.wpn === 'smg' || this.wpn === 'minigun' ? 0.55 : 0.8, key: 'gun', max: this.wpn === 'minigun' ? 3 : 5, jitter: 0.05, muffle: silOn && !sil, dry: !!sil });
     audio.duck(0.6, 0.25);
 
     // boca do cano no mundo (pra o tracer sair da arma)
     const mz = g.vm.muzzleCam();
-    const muzzleWorld = mz.clone().applyMatrix4(cam.matrixWorld);
+    const muzzleWorld = topV ? this.topMuzzle(fwd) : mz.clone().applyMatrix4(cam.matrixWorld); // Galinheiro: cano na mao do boneco
+    if (topV && !silOn) g.fx.muzzle?.(muzzleWorld, fwd, this.wpn === 'shotgun' || this.wpn === 'sniper' ? 1.4 : this.wpn === 'pistol' ? 0.85 : 1); // 27/11 b (pedido dele): clarao grande visto de cima (silenciador = sem clarao)
     // a arma da mao tem camera propria (outro FOV): a bala visivel sai do ponto do mundo que cai em cima da boca
     // do cano NA TELA (a ~1 m da camera); antes nascia colada na mira e de longe virava um ponto
     const ndc = mz.clone().project(g.vm.camera);
-    const muzzleScreen = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.1).add(cam.position);
+    const muzzleScreen = topV ? muzzleWorld.clone() : new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.1).add(cam.position);
 
     const pellets = slug ? 1 : st.pellets || W.pellets || 1, ammo = this.ammoNow(); // serrada: chumbo do modelo
     let total = 0, head = false, victim = null, hitPoint = null, firstEnd = null;
@@ -869,8 +936,8 @@ export class Player {
       const d = fwd.clone();
       if (spread > 0) {
         const r = (noScope ? 0.35 + 0.65 * Math.sqrt(Math.random()) : Math.sqrt(Math.random())) * spread, th = Math.random() * Math.PI * 2;
-        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-        const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(aimQ);
+        const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(aimQ);
         d.addScaledVector(rt, Math.cos(th) * r).addScaledVector(up, Math.sin(th) * r).normalize();
       }
       const hit = this.traceTargets(o, d.toArray(), 250, ammo === 'ap');
@@ -1050,13 +1117,13 @@ export class Player {
       this.flameIdle = 0; this.flameFuel = Math.max(0, this.flameFuel - dt);
       if ((this.flameT = (this.flameT || 0) - dt) <= 0) {
         this.flameT = F.tick;
-        const f = new THREE.Vector3(); this.g.camera.getWorldDirection(f);
+        const f = new THREE.Vector3(); this.aimDir(f);
         this.g.net.send({ t: 'flame', d: f.toArray().map(v => Math.round(v * 1000) / 1000) });
         // sai do cano NA TELA (mesma conta do tiro: a arma da mao tem camera propria); abaixo do cano escondia o comeco do jato atras da arma
         const cam = this.g.camera, ndc = this.g.vm.muzzleCam().project(this.g.vm.camera);
-        const mz = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.1).add(cam.position);
+        const tv = this.topView(), mz = tv ? this.topMuzzle(f) : new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.1).add(cam.position);
         // o jato mira onde a mira aponta a ~6 m, partindo do bocal
-        const fd = cam.position.clone().addScaledVector(f, 6).sub(mz).normalize();
+        const fd = tv ? f.clone() : cam.position.clone().addScaledVector(f, 6).sub(mz).normalize();
         this.g.fx.flame?.(mz.toArray(), fd.toArray());
         if ((this.flameSnd = (this.flameSnd || 0) - F.tick) <= 0) { this.flameSnd = 0.32; audio.play('flamer', { vol: 0.55, key: 'flamer', max: 2, jitter: 0.06 }); }
       }
@@ -1069,10 +1136,11 @@ export class Player {
   }
   // escopetinha: chumbo saindo de baixo do cano (mesma conta da escopeta); o servidor confere o cartucho
   gadgetShot() {
-    const g = this.g, W = WEAPONS.ubshot, cam = g.camera, o = this.eyePos();
-    const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
-    const mz = g.vm.muzzleCam().applyMatrix4(cam.matrixWorld);
+    const g = this.g, W = WEAPONS.ubshot, cam = g.camera, o = this.eyePos(), tv = this.topView();
+    const fwd = new THREE.Vector3(); this.aimDir(fwd);
+    const aq = tv ? new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ')) : cam.quaternion;
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(aq), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(aq);
+    const mz = tv ? this.topMuzzle(fwd) : g.vm.muzzleCam().applyMatrix4(cam.matrixWorld);
     g.net.send({ t: 'ubshot', o: mz.toArray(), e: fwd.clone().multiplyScalar(20).add(mz).toArray() });
     const per = new Map();
     for (let i = 0; i < W.pellets; i++) {
@@ -1084,7 +1152,7 @@ export class Player {
       if (i < 5) g.fx.bullet(mz.toArray(), hit.point, 'chalk', 'shotgun');
     }
     for (const [v, e] of per) { g.net.send({ t: 'hit', v: v.id, dmg: Math.round(e.dmg), head: e.head, wpn: 'ubshot' }); g.onHitConfirm?.(null, e.head, Math.round(e.dmg), v); }
-    this.recoilP += W.kick; this.recoilY += (Math.random() - 0.5) * W.kick * 0.3; g.vm.fire(W.kick * 1.3); g.shake(W.kick * 0.5); // cada cartucho da o tranco de uma escopeta
+    this.recoilP += W.kick; this.recoilY += (Math.random() - 0.5) * W.kick * 0.3; g.vm.fire(W.kick * 1.3); (g.fireShake || g.shake).call(g, W.kick * 0.5); // cada cartucho da o tranco de uma escopeta
     audio.play(audio.gunSound('shotgun_1', 'shotgun'), { vol: 0.8, key: 'gun', max: 5, jitter: 0.05 });
   }
 

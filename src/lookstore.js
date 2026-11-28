@@ -1,6 +1,6 @@
 // Visual do proprio boneco: localStorage (espelhado na conta Rovex pelo save) + desbloqueio.
 import { LOOKS, DEFAULT_LOOK, cleanLook, DANCE_INFO, DANCE_DEFAULT } from '../shared/looks.js';
-import { unlockLevel, progressInfo, rankData, metaOwned, passHasLook, passHasDance, passHasBanner, masteryDone } from './progress.js';
+import { unlockLevel, progressInfo, rankData, metaOwned, passHasLook, passHasDance, passHasBanner, masteryDone, advHas } from './progress.js';
 import { BANNERS } from '../shared/banners.js';
 import { unlockDone } from './challenges.js';
 import { me as rovexMe } from './rovex.js';
@@ -20,6 +20,7 @@ export function lookOpen(slot, id) {
   const it = LOOKS[slot]?.find(i => i.id === id);
   if (!it) return false;
   if (it.mastery) return masteryDone(it.mastery); // chaveiro de ouro: mestre da arma (07/11)
+  if (it.supporter) return !!rovexMe?.supporter || !!progressInfo().unlockAll; // 25/11: quem apoiou a Rovex
   // so com Elite ativo (10/11, pedido dele). wasShop: quem ja tinha comprado com Zions antes continua com o item
   if (it.elite) return !!rovexMe?.elite || !!progressInfo().unlockAll || (!!it.wasShop && shopOwned(slot + ':' + id));
   if (it.shop) return !!progressInfo().unlockAll || shopOwned(slot + ':' + id); // so da Loja
@@ -27,6 +28,7 @@ export function lookOpen(slot, id) {
   if (it.elite) return !!rovexMe?.elite;
   if (it.acct) return !!rovexMe; // premio de quem tem conta Rovex (guest ve trancado)
   if (it.meta) return metaOwned(); // set da meta da comunidade
+  if (it.adv) return advHas(it.adv); // 27/11 b: presente do Calendario do Advento
   if (it.rank != null) return rankData().peak >= it.rank; // premio da rankeada
   if (it.ch) return unlockDone(it.ch) || !!progressInfo().unlockAll;
   return unlockLevel() >= (it.lvl || 1) || passHasLook(slot, id); // nivel do jogador ou premio do Rovex Pass

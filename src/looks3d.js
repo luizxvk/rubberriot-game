@@ -2,6 +2,7 @@
 // Tudo procedural, no mesmo traco de tinta do resto (ink + toon). A cor do time fica no short e na fita.
 import * as THREE from 'three';
 import { ink, toon, PAL, smoothGeo, dropObj } from './toon.js';
+import { lookGlb } from './lookglb.js'; // 27/11 b: itens do Blender (Touca de Noel, Cachecol)
 import { camoGlsl, camoTime } from './camos.js';
 import { SKIN_CODE2, SKIN_GLSL2, SKIN_GLSL_HELP } from './skins3d.js';
 export { buildSkinFx } from './skins3d.js';
@@ -199,11 +200,27 @@ export function buildFace(id) {
     case 'sardas': for (const [x, y] of [[0.13, -0.03], [0.17, -0.06], [0.11, -0.08], [-0.13, -0.03], [-0.17, -0.06], [-0.11, -0.08]]) add(new THREE.SphereGeometry(0.012, 6, 5), 0x8a5a33, x, y, -0.325 + Math.abs(x) * 0.14, 0, 0, 0, 0); break;
     case 'bigode': for (const s of [-1, 1]) { const m = add(new THREE.TorusGeometry(0.075, 0.021, 6, 14, Math.PI * 1.15), INK, s * 0.075, -0.13, -0.35, 0, 0, s > 0 ? Math.PI * 1.02 : -0.12, 0); m.scale.y = 0.7; } break;
     case 'charuto': add(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8), BROWN, 0.08, -0.17, -0.42, Math.PI / 2 - 0.25, 0, 0.4); add(new THREE.SphereGeometry(0.024, 8, 6), 0xff7a1a, 0.125, -0.15, -0.52, 0, 0, 0, 0); break;
+    case 'cachecol': {
+      { const G = lookGlb('face', 'cachecol'); if (G) { add(G, 0xffffff, 0, 0, 0, 0, 0, 0, 0.008).material = toon(0xffffff, { unique: true, vertexColors: true }); break; } } // 27/11 b (Natal, Advento porta 12): cachecol listrado no pescoco (vermelho e creme) com a ponta caindo na frente
+      for (let i = 0; i < 3; i++) { const m = add(new THREE.TorusGeometry(0.25, 0.05, 8, 24), i % 2 ? 0xf2ead8 : 0xc8202a, 0, -0.27 - i * 0.045, -0.02, Math.PI / 2, 0, 0, 0.008); m.scale.set(1, 1, 0.7); }
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.1, 0.07, 0.035), i % 2 ? 0xf2ead8 : 0xc8202a, 0.12, -0.36 - i * 0.07, -0.24 - i * 0.012, 0.1, 0, -0.12, 0.006);
+      break;
+    }
     case 'dente': add(new THREE.BoxGeometry(0.05, 0.05, 0.02), GOLD, 0.05, -0.205, -0.335, 0, 0, 0, 0.004); break;
     case 'cachimbo': add(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), BROWN, 0.07, -0.19, -0.42, Math.PI / 2 - 0.3, 0, 0.35); add(new THREE.CylinderGeometry(0.05, 0.036, 0.08, 10), BROWN, 0.105, -0.17, -0.51, 0, 0, 0); break;
     case 'cavanhaque': { const m = add(new THREE.ConeGeometry(0.06, 0.15, 10), INK, 0, -0.32, -0.25, Math.PI + 0.25, 0, 0, 0); m.userData.detail = false; break; }
     case 'barba': { const m = add(new THREE.SphereGeometry(0.29, 14, 10, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), 0x3a2a1c, 0, -0.04, -0.09, 0, 0, 0, 0.01); m.scale.set(1.02, 1.1, 0.98); break; }
     case 'tapa': add(new THREE.CircleGeometry(0.075, 14), INK, 0.1, 0.05, -0.385, 0, Math.PI, 0, 0); { const m = add(new THREE.TorusGeometry(0.37, 0.011, 5, 28), INK, 0, 0.08, 0, Math.PI / 2 + 0.2, 0, 0, 0); m.userData.detail = false; } break;
+    // 26/11 (pedido dele, item 37): rostos novos, cada peca alguns mm NA FRENTE da pele (sem cruzar nem encostar em plano igual)
+    case 'chiclete': { add(new THREE.SphereGeometry(0.075, 14, 10), 0xff8fc0, 0.02, -0.17, -0.425, 0, 0, 0, 0.007); add(new THREE.SphereGeometry(0.014, 6, 5), 0xfaf8f2, 0.05, -0.14, -0.494, 0, 0, 0, 0); break; } // bola de chiclete na boca com o brilho
+    case 'cicatriz': { // cicatriz costurada na bochecha esquerda (x -0,14), virada pela curva do rosto
+      const ry = 0.42, z = -0.318; add(new THREE.BoxGeometry(0.16, 0.018, 0.01), 0x9a4a46, -0.14, -0.07, z, 0, ry, 0.5, 0.004);
+      for (let i = -1.5; i <= 1.5; i++) add(new THREE.BoxGeometry(0.009, 0.055, 0.008), INK, -0.14 + Math.cos(0.5) * i * 0.035, -0.07 + Math.sin(0.5) * i * 0.035, z - 0.007, 0, ry, 0.5 - Math.PI / 2, 0);
+      break; }
+    case 'suor': { // gota de suor de desenho na tempora direita (cranio r 0,36: senta 1,5 cm pra fora)
+      const x = 0.24, y = 0.13, zc = -Math.sqrt(Math.max(0, 0.1296 - x * x - y * y)) - 0.015, ry = Math.atan2(x, -zc);
+      add(new THREE.SphereGeometry(0.03, 10, 8), 0x7cc8f0, x, y, zc, 0, -ry, 0, 0.005); add(new THREE.ConeGeometry(0.029, 0.06, 10), 0x7cc8f0, x, y + 0.042, zc, 0, -ry, 0, 0.005);
+      break; }
     case 'gargalhada': { add(new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), 0xfaf8f2, 0, -0.15, -0.32, -0.1, 0, 0, 0.01); break; }
     // ---- mascaras com casca (07-08/11, pedido dele: nada piscando, tudo simetrico, rosto respeitado) ----
     // Regra unica (stick): todo detalhe e orientado pela normal da superficie onde senta (rosto ou casca) e fica INTEIRO
@@ -399,6 +416,15 @@ export function buildHat(id, teamCol) {
       add(ink(new THREE.SphereGeometry(0.33, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), teamCol, 0.02));
       { const b = band(0.335, 0.03, 0.09); b.material = toon(PAL.paper); g.add(b); }
       add(ink(new THREE.SphereGeometry(0.09, 10, 8), PAL.paper, 0.015), 0, 0.36);
+      g.position.set(0, 0.16, 0.02); break;
+    }
+    case 'noel': {
+      { const G = lookGlb('hat', 'noel'); if (G) { g.add(ink(G, 0xffffff, 0.02, { unique: true, vertexColors: true })); break; } } // modelo do Blender (origem no centro da cabeca); abaixo, a reserva
+      // 27/11 b (Natal, Advento porta 1): Touca de Noel. Copa vermelha caida pra tras, barra branca de pelucia e o pompom na ponta
+      add(ink(new THREE.SphereGeometry(0.33, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xc8202a, 0.02));
+      { const b = band(0.345, 0.02, 0.1); b.material = toon(PAL.paper); g.add(b); }
+      const tip = add(ink(new THREE.ConeGeometry(0.2, 0.42, 14), 0xc8202a, 0.02), 0.02, 0.36, 0.12); tip.rotation.x = 0.95; tip.rotation.z = -0.15;
+      add(ink(new THREE.SphereGeometry(0.075, 10, 8), PAL.paper, 0.015), 0.05, 0.43, 0.38);
       g.position.set(0, 0.16, 0.02); break;
     }
     case 'party': {

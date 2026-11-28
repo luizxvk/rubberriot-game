@@ -36,8 +36,9 @@ const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}
 const HEX = '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="ep-hex-in" d="M32 3L57 17V45L32 59L7 45V17L32 3Z"/><path class="ep-hex-out" d="M32 3L57 17V45L32 59L7 45V17L32 3Z"/><path d="M32 18L35.5 26L44 27L38 33L39 42L32 38L25 42L26 33L20 27L28.5 26L32 18Z"/></svg>';
 // beneficios: no jogo (o que o codigo libera de verdade) e na Rovex (pagina do Elite)
 // 10/11 (pedido dele): a lista mostra TODO premio do Elite no jogo (variantes do mes, Pass, exclusivos, banner/traçado/efeito)
-const GAME = [['xp', 'el_xp'], ['box', 'el_bm'], ['star', 'el_disc'], ['camo', 'el_stk'], ['badge', 'el_kc'], ['pass', 'el_rrpass'], ['star', 'el_excl'], ['frame', 'el_ebanner'], ['camo', 'el_pack'], ['camo', 'el_camo'], ['look', 'el_look'], ['badge', 'el_badge']];
-const ROVEX = [['pass', 'el_pass'], ['zions', 'el_zions'], ['xp', 'el_xpRovex'], ['vault', 'el_vault'], ['video', 'el_vbg'], ['frame', 'el_banners'], ['border', 'el_borders'], ['cards', 'el_cards'], ['flame', 'el_boss'], ['puzzle', 'el_glyph'], ['words', 'el_lexis'], ['grid', 'el_trama']];
+// 25/11 (pedido dele): as duas colunas com a MESMA quantidade, so os premios principais e mais chamativos
+const GAME = [['xp', 'el_xp'], ['camo', 'el_camo'], ['camo', 'el_pack'], ['look', 'el_look'], ['star', 'el_excl'], ['box', 'el_bm']];
+const ROVEX = [['pass', 'el_pass'], ['zions', 'el_zions'], ['xp', 'el_xpRovex'], ['vault', 'el_vault'], ['video', 'el_vbg'], ['flame', 'el_boss']];
 
 let opener = null;
 // XP em dobro: selo desenhado de verdade; pack, camo e visual: foto da peca (preenchida depois, a foto leva um quadro pra sair)

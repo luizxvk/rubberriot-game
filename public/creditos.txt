@@ -80,6 +80,21 @@ Modelos do Roube o Cofre (cofre e van), biplano, Dirigivel Bombardeiro, Sentinel
   Low-Poly M249 SAW: Debulhadora
   Low-Poly Lewis Gun: Gramofone
   Low-Poly Chauchat: Lua Minguante
+  Low-Poly VKS Vykhlop: Bocejo
+  Low-Poly Cheytac M200: Farol
+  Low-Poly XR-86: Varapau
+  Low-Poly Snipex Alligator: Jacaré
+  Low-Poly L115A3: Bengala
+  Low-Poly VSS Vintorez: Cochicho
+  Low-Poly Keltec KSG: Gaita
+  Low-Poly SPAS-12: Trovoada
+  Low-Poly Six 12: Roleta
+  Low-Poly RPD: Tamborim
+  Low-Poly DP28: Prato Raso
+  Low-Poly Ultimax 100 Mk II: Maratona
+  Low-Poly Silicone Gun: Bisnaga
+  Low-Poly XM25 CDTE: Estoura-Nuvem
+  Low-Poly Compound Crossbow: Balestra
   Low-Poly Jansen EM2: Fraque
   Low-Poly GD RM277: Trombone
   Low-Poly AS Val: Sussurro

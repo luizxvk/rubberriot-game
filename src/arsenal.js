@@ -3,7 +3,7 @@
 // low-poly_weapon_asset_pack.glb: armas inteiras (usamos a Minigun).
 // Pintura: shader troca a parte VERDE pela cor principal e os cinzas claros/azulados pelo destaque.
 import * as THREE from 'three';
-import { pushSoon } from './rovex.js';
+import { pushSoon, me as rovexMeA } from './rovex.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toon, outline, outlineVar, geo, isSharedGeo } from './toon.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,10 +12,11 @@ import { SIGHT_KIND, sightGeoFor, loadComic, comicGeo, hasComic } from './sights
 import { t, wName } from './i18n.js';
 import { camoGlsl, camoTime, camoById, rovexLogoU, bmUniforms } from './camos.js';
 import { bodyTrait, bpMods, BLUEPRINTS, AMMO, WEAPONS, GADGETS, WSKINS, baseBody, INTEGRAL_SIL } from '../shared/weapons.js';
-import { bpUnlocked, progressInfo, passLevel, passHasStamp } from './progress.js';
+import { bpUnlocked, progressInfo, passLevel, passHasStamp, wpnLevel } from './progress.js';
 import { STAMPS, stampGlsl, stampCode } from './stamps.js';
 import { RET_PASS } from './pass.js';
 import { shopOwned } from './shopstore.js';
+import { BM_ALL } from '../shared/blackmarket.js';
 import TT_GUNS from './tt_guns.json'; // armas do TastyTony (06/11): o editor tools/arma-editor.html grava aqui
 // skin de modelo da Loja (04/11): fica em lo.ws; so muda o VISUAL (o corpo, nivel e stats seguem os do modelo original)
 export const wsOwned = (id) => !!WSKINS[id] && (!!progressInfo().unlockAll || shopOwned('wskin:' + id));
@@ -54,13 +55,17 @@ export const CATEGORY = {
   smg: { bodies: [...range('subfusil_', 1, 10), 'subfusil_13', 'subfusil_14', 'subfusil_15', 'subfusil_16'] /* Tamborzao saiu (04/11); 14-16 leva 13/11 */, scopes: ['subfusil_scope_1', 'subfusil_scope_2', 'subfusil_scope_5', 'subfusil_scope_6', 'subfusil_scope_7', 'subfusil_scope_8', 'subfusil_scope_9', 'subfusil_scope_10', 'fusil_scope_1', 'fusil_scope_7'], chargers: [...range('subfusil_charguer_', 1, 10), 'subfusil_charger_11', 'subfusil_charger_14', 'subfusil_charger_15', 'subfusil_charger_16'], handles: ['akimbo', 'subfusil_handle_2', 'subfusil_handle_3', 'subfusil_handle_6', 'fusil_handle_2'] },
   rifle: { bodies: [...range('fusil_', 1, 7), /* Trovao de Lata (fusil_9) saiu 04/11 */ 'fusil_11', 'fusil_12', 'fusil_13', 'fusil_14', 'fusil_15', 'fusil_16'], scopes: ['fusil_scope_1', 'fusil_scope_2', 'fusil_scope_4', 'fusil_scope_5', 'fusil_scope_6', 'fusil_scope_7', 'subfusil_scope_5', 'subfusil_scope_7', 'sniper_scope_1'], chargers: ['fusil_charger_1', ...range('fusil_charguer_', 2, 7), 'fusil_charger_8', 'fusil_charger_9', 'fusil_charger_14', 'fusil_charger_15', 'fusil_charger_16'], handles: ['fusil_handle_2', 'subfusil_handle_2', 'subfusil_handle_3', 'subfusil_handle_6', 'gd_flame', 'gd_shot'] },
   // escopeta: as 3 lunetas do fim da lista so cabem no Bacamarte (LONG_SCOPE)
-  shotgun: { bodies: ['shotgun_1', 'shotgun_2', 'shotgun_3', 'shotgun_4', 'shotgun_5', 'shotgun_6', 'shotgun_7'], scopes: ['subfusil_scope_2', 'subfusil_scope_6', 'fusil_scope_7', 'subfusil_scope_9', 'sniper_scope_1', 'sniper_scope_2'], chargers: ['shotgun_charguer_1'], handles: ['akimbo', 'subfusil_handle_2', 'subfusil_handle_3', 'subfusil_handle_6'] },
+  shotgun: { bodies: ['shotgun_1', 'shotgun_2', 'shotgun_3', 'shotgun_4', 'shotgun_5', 'shotgun_6', 'shotgun_7', 'shotgun_8', 'shotgun_9', 'shotgun_10'] /* 8-10 leva 25/11 */, scopes: ['subfusil_scope_2', 'subfusil_scope_6', 'fusil_scope_7', 'subfusil_scope_9', 'sniper_scope_1', 'sniper_scope_2'], chargers: ['shotgun_charguer_1'], handles: ['akimbo', 'subfusil_handle_2', 'subfusil_handle_3', 'subfusil_handle_6'] },
   melee: { bodies: MELEE, scopes: [], chargers: [], handles: [] },
-  sniper: { bodies: ['sniper_0', 'sniper_1', 'sniper_2', 'sniper_3', 'sniper_4', 'sniper_5', 'sniper_6'], scopes: ['sniper_scope_1', 'sniper_scope_2', 'fusil_scope_6'] /* 07/11 (pedido dele): Luneta Convencional (sniper_scope_0) saiu; ficam Militar, Termica e Zoom */, chargers: ['sniper_charger_1', 'sniper_charger_2', 'sniper_charger_6'], handles: ['sniper_handle_1', 'sniper_handle_2', 'sniper_bipod_1', 'sniper_bipod_2', 'akimbo' /* so a Sentenca (AKIMBO_BODIES); no FIM pra nao mudar o nivel das outras */] },
+  sniper: { bodies: ['sniper_0', 'sniper_1', 'sniper_2', 'sniper_3', 'sniper_4', 'sniper_5', 'sniper_6', 'sniper_7', 'sniper_8', 'sniper_9', 'sniper_10', 'sniper_11', 'sniper_12'] /* 7-12 leva 25/11 */, scopes: ['sniper_scope_1', 'sniper_scope_2', 'fusil_scope_6'] /* 07/11 (pedido dele): Luneta Convencional (sniper_scope_0) saiu; ficam Militar, Termica e Zoom */, chargers: ['sniper_charger_1', 'sniper_charger_2', 'sniper_charger_6'], handles: ['sniper_handle_1', 'sniper_handle_2', 'sniper_bipod_1', 'sniper_bipod_2', 'akimbo' /* so a Sentenca (AKIMBO_BODIES); no FIM pra nao mudar o nivel das outras */] },
 };
 // Metralhadora (04/11, pedido dele: categoria nova). Miras e empunhaduras do fuzil (sem gadget de baixo do cano: o
 // pente enorme fica embaixo); o pente de cada uma vem do arquivo (lmg_charger_N)
-CATEGORY.lmg = { bodies: ['lmg_1', 'lmg_2', 'lmg_3', 'lmg_4', 'lmg_5'], scopes: [...CATEGORY.rifle.scopes], chargers: ['lmg_charger_1', 'lmg_charger_2', 'lmg_charger_3', 'lmg_charger_5'], handles: CATEGORY.rifle.handles.filter(h => !h.startsWith('gd_')) };
+// Especiais (25/11, pedido dele): Pistola de Silicone, XM25 e Besta. Cada uma com mecanica propria (BODY_TRAITS/PROJ em shared/weapons.js);
+// sem luneta/pente/empunhadura trocaveis (a Besta ja vem com a mira dela)
+CATEGORY.special = { bodies: ['special_1', 'special_2', 'special_3', 'special_4'], scopes: [...CATEGORY.rifle.scopes] /* so a Besta usa (SPECIAL_SCOPED) */, chargers: [], handles: [] };
+export const SPECIAL_SCOPED = ['special_3']; // 26/11 (pedido dele G9): a Besta perdeu a luneta de fabrica e aceita as nossas no trilho; as outras Especiais seguem so com cosmeticos
+CATEGORY.lmg = { bodies: ['lmg_1', 'lmg_2', 'lmg_3', 'lmg_4', 'lmg_5', 'lmg_6', 'lmg_7', 'lmg_8'] /* 6-8 leva 25/11 */, scopes: [...CATEGORY.rifle.scopes], chargers: ['lmg_charger_1', 'lmg_charger_2', 'lmg_charger_3', 'lmg_charger_5'], handles: CATEGORY.rifle.handles.filter(h => !h.startsWith('gd_')) };
 // So uma peca (mira, pente, empunhadura), pintada como na arma: foto do banner de desbloqueio
 export function buildPartPreview(id, lo = {}) {
   const p = parts[id];
@@ -135,6 +140,7 @@ export function partName(slot, id) {
   if (slot === 'scope') { const big = !!parts[id] && sightLen(parts[id]) >= 0.6; return (big ? t('scopeBig') : t('scopeDot')) + ' ' + n + (id.startsWith('sniper') ? ' ' + t('long') : ''); }
   if (slot === 'charger' && id.startsWith('cmag_fusil_13_')) return t('magCurve' + id.slice(-1)); // Pipocadeira: tamanhos do pente curvo
   if (slot === 'charger' && DRUM_MAGS[id]?.name) return t(DRUM_MAGS[id].name);
+  if (slot === 'charger' && id === 'cmag_subfusil_16_6') return t('drumP'); // 27/11 (pedido dele): o Pente Cunha da Pernilongo virou tambor
   if (slot === 'charger' && id.startsWith('cmag_')) return t(['bmMagSmall', 'extMag', 'magShoe', 'magBottle', 'magRibbed', 'magWedge'][Number(id.slice(-1)) - 1] || 'extMag');
   if (slot === 'charger' && DRUM_MAGS[id]?.heatK) return t('coolMag');
   if (slot === 'charger' && DRUM_MAGS[id]?.ext) return t(id.endsWith('_2') ? 'extMag2' : 'extMag');
@@ -148,12 +154,12 @@ export function partName(slot, id) {
   if (GADGETS[id]) return t(id);
   return t('gpn_' + id);
 }
-function catOf(id) { return id.startsWith('lmg') ? 'lmg' : id.startsWith('melee') ? 'melee' : id.startsWith('subfusil') ? 'smg' : id.startsWith('fusil') ? 'rifle' : id.startsWith('pistol') ? 'pistol' : id.startsWith('shotgun') ? 'shotgun' : 'sniper'; }
+function catOf(id) { return id.startsWith('special') ? 'special' : id.startsWith('lmg') ? 'lmg' : id.startsWith('melee') ? 'melee' : id.startsWith('subfusil') ? 'smg' : id.startsWith('fusil') ? 'rifle' : id.startsWith('pistol') ? 'pistol' : id.startsWith('shotgun') ? 'shotgun' : 'sniper'; }
 
 // Que mira cabe em que arma (pelo comprimento da mira): pistola e 12 so red dot pequeno, submetralhadora
 // red dot/holografica, fuzil ate luneta media, sniper so luneta. A mira original do corpo sempre cabe.
 // O indice na lista de miras continua o mesmo (e ele que decide o nivel de desbloqueio).
-const SCOPE_LEN = { pistol: [0, 0.45], shotgun: [0, 0.45], smg: [0, 0.6], rifle: [0, 0.75], lmg: [0, 0.75], sniper: [0.6, 9] };
+const SCOPE_LEN = { special: [0, 0.6], pistol: [0, 0.45], shotgun: [0, 0.45], smg: [0, 0.6], rifle: [0, 0.75], lmg: [0, 0.75], sniper: [0.6, 9] };
 // corpos que aceitam luneta de sniper (31/10, pedido dele: lunetas no Bacamarte)
 const LONG_SCOPE = { shotgun_1: ['sniper_scope_1', 'sniper_scope_2'] };
 // kit de conversao (01/11, pedido dele): muda o jeito da arma atirar. Comeca pela Espirro virando automatica:
@@ -164,20 +170,27 @@ export const CONV_KITS = {
   sniper_2: { auto: { mode: 'auto', rate: 1.25, kick: 1.2, spread: 1.1 } }, // Marretao automatico (09/11, pedido dele): cadencia baixa
   fusil_7: { auto: { mode: 'auto', rate: 0.62, dmg: 0.72, spread: 1.1, kick: 1.2 } }, // Relampago automatica (02/11, pedido dele): cadencia de fuzil comum, cada tiro bem mais fraco que o semi
   subfusil_3: { convMax: { mode: 'auto', burst: 0, rate: 1.15, dmg: 0.9, kick: 1.2, spread: 1.05 } }, // Tres Tempos automatica (13/11, pedido dele): libera no ULTIMO nivel da arma; rajada vira fogo continuo, cada bala um pouco mais fraca
-  fusil_12: { burst: { mode: 'burst', burst: 3, rate: 0.45, dmg: 0.6, kick: 0, spread: 0.9 } }, // Bico de Pena em rajada (03/11, pedido dele): 3 por puxada, coice ZERO, cada bala bem mais fraca
+  sniper_12: { auto: { mode: 'auto', rate: 0.32, dmg: 0.55, kick: 1.35, spread: 1.2, adsTime: 1.05 } }, // Cochicho automatica (25/11, pedido dele): vira fuzil abafado, cada tiro bem mais fraco
+  shotgun_9: { auto: { mode: 'auto', rate: 0.5, dmg: 0.8, spread: 1.15, kick: 1.3, reload: 1.1, adsTime: 0.9, move: 1.04 } }, // Trovoada automatica (25/11, pedido dele): coronha recolhida = mira mais rapido e anda mais, segura pior
+  fusil_12: { burst: { mode: 'burst', burst: 3, rate: 0.45, dmg: 0.6, kick: 0, spread: 0.9 } },
+  // 26/11 noite (pedido dele): Quarteto com kit de Carga de Laser: segurou, sai um feixe continuo (pulsos rapidos com o tracado laser),
+  // cada pulso fraco (o dano por segundo fica abaixo da rajada: o saldo do servidor aceita), quase sem coice
+  fusil_6: { raio: { mode: 'auto', burst: 0, rate: 0.8, dmg: 0.4, kick: 0.15, spread: 0.5, beam: true } }, // Bico de Pena em rajada (03/11, pedido dele): 3 por puxada, coice ZERO, cada bala bem mais fraca
   // Dois Toques (SCAR-L) automatica: mesmo dano e cadencia da rajada, so o modo muda (pedido dele 01/11); libera no nivel do modelo
 };
 // 09/11 (pedido dele): na pistola o pe da mira abraca o ferrolho: o que assenta e a parte da mira em cima dele, nao as pontas que sobram dos lados
 function sightUnder(id, cx, half, fb) { const a = parts[id].geo.attributes.position; let m = Infinity; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - cx) < half) m = Math.min(m, a.getY(i)); return Number.isFinite(m) ? m : fb; }
+const FOLDED = { shotgun_9: { conv: 'auto', body: 'shotgun_9f' } }; // corpo -> modelo de coronha recolhida (tools/blender/spas_dobra.py)
 export const convOptions = (body) => Object.keys(CONV_KITS[body] || {});
 // akimbo: pistola toda; nas compridas so um modelo (pedido dele 01/11)
-const AKIMBO_BODIES = { smg: ['subfusil_5', 'subfusil_16' /* Mac 10 (13/11, pedido dele) */], shotgun: ['shotgun_2'], sniper: ['sniper_5'] /* Sentenca (13/11, pedido dele) */ };
+const AKIMBO_BODIES = { smg: ['subfusil_5', 'subfusil_16' /* Mac 10 (13/11, pedido dele) */], shotgun: ['shotgun_2', 'shotgun_9' /* Trovoada (25/11, pedido dele) */], sniper: ['sniper_5'] /* Sentenca (13/11, pedido dele) */ };
 export const SPIN_LOAD = ['sniper_5']; // recarga = giro de 360 da arma (13/11)
 export function handleFits(body, cat, id) { if (GADGETS[id]) return GADGETS[id].body === body; return id !== 'akimbo' || cat === 'pistol' || !!AKIMBO_BODIES[cat]?.includes(body); }
 const NO_FREE_SCOPE = ['subfusil_5'];
 const NO_SCOPE = ['pistol_15']; // 13/11: Pederneira (pederneira de 1826): o cao atravessava toda mira; so a alca de ferro
 export function scopeFits(body, cat, id) {
   if (!id) return cat !== 'sniper';
+  if (cat === 'special' && !SPECIAL_SCOPED.includes(body)) return false; // 26/11: Especial sem mira (so a Besta leva)
   if (NO_SCOPE.includes(body)) return IRONS[id] !== undefined || id === 'iron_own';
   if (id === nativePart(body, 'scope')) return true;
   if (LONG_SCOPE[body]) { if (LONG_SCOPE[body].includes(id)) return true; } else if (id.startsWith('sniper_scope') && cat !== 'sniper') return false;
@@ -191,7 +204,7 @@ export function scopeFits(body, cat, id) {
 export function freeScope(cat, body) {
   const C = CATEGORY[cat];
   if (!C || cat === 'sniper' || cat === 'melee' || !C.scopes.length) return null;
-  if (NO_FREE_SCOPE.includes(body)) return null; // 19/11 (pedido dele): Cuspideira sai com a mira de ferro, sem o ponto vermelho padrao
+  if (NO_FREE_SCOPE.includes(body) || (cat === 'special' && !SPECIAL_SCOPED.includes(body))) return null; // 19/11 (pedido dele): Cuspideira sai com a mira de ferro, sem o ponto vermelho padrao
   return C.scopes.find(id => scopeFits(body, cat, id)) || null;
 }
 
@@ -631,7 +644,7 @@ export const MUZZLES = { // na ordem do nivel da arma que abre (progress.js MUZZ
   silencer: { spread: 0.96, kick: 0.95, adsTime: 1.08, move: 0.98, dmg: 0.94, flash: 0.15, quiet: true }, // silenciador: quase sem clarao e abafado; dano e mira mais lentos
   silencer2: { spread: 0.94, kick: 0.9, adsTime: 1.12, move: 0.96, dmg: 0.95, flash: 0.08, quiet: true }, // supressor pesado (04/11): mais comprido e grosso, segura mais o coice, pesa mais
 };
-const MUZZLE_BAN = ['sniper_0', 'sniper_2', 'sniper_3', 'pistol_5', 'pistol_11', 'pistol_12' /* PB: silenciador de fabrica (13/11) */, 'fusil_16' /* AS Val: idem */, 'sniper_5' /* Rolling Block */, 'pistol_15' /* Simeon North: pederneira (13/11) */, 'shotgun_4' /* Fox: cano duplo (13/11) */]; // + serrada (03/11) // Luneta, Marretao, Ping Velho e Bico Longo: sem bocal (pedido dele 01/11)
+const MUZZLE_BAN = ['sniper_0', 'sniper_2', 'sniper_3', 'pistol_5', 'pistol_11', 'pistol_12' /* PB: silenciador de fabrica (13/11) */, 'fusil_16' /* AS Val: idem */, 'sniper_5' /* Rolling Block */, 'pistol_15' /* Simeon North: pederneira (13/11) */, 'shotgun_4' /* Fox: cano duplo (13/11) */, 'sniper_7' /* 25/11 (pedido dele): VKS com silenciador de fabrica, cano nao muda */, 'sniper_12' /* VSS: idem */, 'shotgun_10' /* SIX12: cano curto de fabrica */]; // + serrada (03/11) // Luneta, Marretao, Ping Velho e Bico Longo: sem bocal (pedido dele 01/11)
 export const muzzleFits = (body) => !!body && !body.startsWith('melee') && !!parts[body] && !MUZZLE_BAN.includes(body);
 export const muzzleOptions = (body) => (muzzleFits(body) ? Object.keys(MUZZLES) : []);
 // ponta do cano no modelo: centro e raio dos vertices da frente (z minimo = boca)
@@ -1061,10 +1074,10 @@ export function ttApply(cfg) {
   const swapZ = ttSwap(body);
   for (const ge of [...body, ...mag, ...iron, ...fixed, ...tip]) { let z = ge.userData.zn; if (swapZ && (z === 'paint' || z === 'accent')) z = z === 'paint' ? 'accent' : 'paint'; setUV(ge, uv[z] || uv.paint); }
   if (!body.length) return false;
-  const id = cfg.id, cid = id.replace(/_(\d+)$/, '_charger_$1');
+  const id = cfg.id, cid = /_\d+$/.test(id) ? id.replace(/_(\d+)$/, '_charger_$1') : id + '_charger'; // 26/11: id sem numero no fim (shotgun_9f) dava cid === id e o modelo se apagava
   ttForget(id, cid);
   const geo = mergeGeometries(body); geo.computeBoundingBox();
-  const P = parts[id] = { magOwn: !!cfg.magOwn, noIron: !!cfg.noIron, geo, box: geo.boundingBox.clone(), ww2: true, camoGreen: true, metal: cfg.metal || '#2a2724', noCharger: !mag.length, tt: true, u, adj: cfg.adj || {} };
+  const P = parts[id] = { muzzles: cfg.muzzles ? cfg.muzzles.map(([x, y]) => ({ x: x * (u || 1), y: y * (u || 1) })) : undefined /* 26/11: varias bocas (Gaita), em metros; a 1a e a principal */, noTrim: !!cfg.noTrim /* 25/11: caixa de fita do Tamborim inteira */, magOwn: !!cfg.magOwn, noIron: !!cfg.noIron, geo, box: geo.boundingBox.clone(), ww2: true, camoGreen: true, metal: cfg.metal || '#2a2724', noCharger: !mag.length, tt: true, u, adj: cfg.adj || {} };
   if (fixed.length) P.fixedGeo = mergeGeometries(fixed);
   if (tip.length) P.tipGeo = mergeGeometries(tip);
   // 13/11 (pedido dele): magHand = a mao esquerda segura o PENTE (pente de lado da Sten/Zumbidor, MP28), nao o guarda-mao
@@ -1493,7 +1506,8 @@ function rearTube(id) {
 // material da pintura (uniforms por arma)
 // part = peca encaixada (mira, pente, empunhadura): fica inteira na cor de destaque e nunca
 // recebe camuflagem. A camuflagem e' so do corpo, e mesmo nele o verde fica com a pintura.
-export const stampOpen = (id) => STAMPS.some(s => s.id === id) && (!!progressInfo().unlockAll || shopOwned('stamp:' + id) || passHasStamp(id));
+// 25/11: pintura de destaque com `wpn` abre pelo nivel da arma (wl = nivel do modelo; sem wl conta o melhor modelo da categoria)
+export const stampOpen = (id, wl = null) => { const S = STAMPS.find(s => s.id === id); if (S?.elite) return !!progressInfo().unlockAll || !!rovexMeA?.elite; /* 26/11: pintura destaque Elite, so conta Elite */ return !!S && (!!progressInfo().unlockAll || shopOwned('stamp:' + id) || passHasStamp(id) || (S.wpn != null && wl != null && wl >= S.wpn)); };
 function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hatch = false, pat = null, pat2 = null) {
   const m = toon(0xffffff, { map: gunTex, unique: true });
   m.userData.gunOwn = true; // so desta arma: disposeGun libera
@@ -1503,9 +1517,10 @@ function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hat
   m.userData.u = {
     uPart: { value: part ? 1 : 0 },
     uPaint: { value: new THREE.Color(paint || '#ffffff') }, uPaintOn: { value: 1 }, // sem pintura escolhida: o verde de fabrica vira BRANCO (03/11, pedido dele)
-    uAccent: { value: new THREE.Color(accent || '#ffffff') }, uAccentOn: { value: accent ? 1 : 0 },
+    uAccent: { value: new THREE.Color(accent || '#ffffff') }, uAccentOn: { value: accent || st2 >= 100 ? 1 : 0 }, // 25/11: pintura colorida acende o destaque sozinha
     uCamo: { value: camoById(camo).code }, uTime: camoTime, uReact: { value: 0 }, uCamoGreen: { value: camoGreen ? 1 : 0 },
     ...(glslCode === 60 ? { uRovexLogo: rovexLogoU() } : {}),
+    ...(glslCode === 80 ? { uSolidCol: { value: new THREE.Color(camoById(camo).col || '#888888') } } : {}), // 25/11: cor solida
     ...(glslCode === 70 ? bmUniforms(camo) : {}), // Mercado Negro: cores/desenho da variante
     ...(hasSt ? { uStampM: { value: new THREE.Matrix4().makeScale(1.8, 1.8, 1.8) } } : {}), // uStampM: da malha pro espaco unico da arma (stampSpace)
   };
@@ -1515,7 +1530,7 @@ function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hat
       .replace('#include <common>', '#include <common>\nvarying vec3 vCamoPos;' + (hasSt ? ' uniform mat4 uStampM; varying vec3 vStampPos;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCamoPos = position * 1.8;' + (hasSt ? ' vStampPos = (uStampM * vec4(position, 1.0)).xyz;' : '')); // estampa menor (01/11): a arma mostrava so um pedaco da camo
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint; uniform float uPaintOn; uniform vec3 uAccent; uniform float uAccentOn; uniform float uPart; uniform float uCamoGreen;\n' + (hasSt ? 'varying vec3 vStampPos;\n' + stampGlsl([st1, st2]) + '\n' : '') + camoGlsl(glslCode) + '\nvec3 gCamoGlow = vec3(0.0);')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint; uniform float uPaintOn; uniform vec3 uAccent; uniform float uAccentOn; uniform float uPart; uniform float uCamoGreen;\n' + (hasSt ? 'varying vec3 vStampPos; vec3 gPfGlow = vec3(0.0);\n' + stampGlsl([st1, st2]) + '\n' : '') + camoGlsl(glslCode) + '\nvec3 gCamoGlow = vec3(0.0);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gCamoGlow;' + (glslCode === 70 ? '\n/* bloom levissimo (08/11, pedido dele): camo ANIMADA do Mercado Negro ganha halo na borda da silhueta e o brilho dela vaza um tico (sem pos-processo: nao pesa no celular) */ if (uBmP.w > 0.5 && uPart < 0.5) { float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6); totalEmissiveRadiance += uBmC * fr * 0.32 + gCamoGlow * 0.35; }' : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
@@ -1531,9 +1546,10 @@ function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hat
           vec3 pCol = uPaint * clamp(0.45 + lum * 0.75, 0.45, 1.0), aCol = uAccent * clamp(0.55 + lum * 0.45, 0.55, 1.0);
           ${hasSt ? `vec2 stQ = vec2(vStampPos.z, vStampPos.y + vStampPos.x * 0.35) * 5.5; /* 09/11: mesma escala e mesmo centro em todas as pecas (stampSpace) */
           ${st1 ? 'float stA = stampAt(' + st1 + ', stQ); pCol = mix(pCol, stampInk(pCol), stA);' : ''}
-          ${st2 ? (st2 === st1 ? '' : 'float stB = stampAt(' + st2 + ', stQ);') + ' aCol = mix(aCol, stampInk(aCol), ' + (st2 === st1 ? 'stA' : 'stB') + ');' : ''}` : ''}
+          ${st2 >= 100 ? 'aCol = paintFx(' + st2 + ', stQ, uTime, aCol, gPfGlow) * clamp(0.6 + lum * 0.4, 0.6, 1.0);' : st2 ? (st2 === st1 ? '' : 'float stB = stampAt(' + st2 + ', stQ);') + ' aCol = mix(aCol, stampInk(aCol), ' + (st2 === st1 ? 'stA' : 'stB') + ');' : ''}` : ''}
           diffuseColor.rgb = mix(tc, pCol, green * uPaintOn);
           diffuseColor.rgb = mix(diffuseColor.rgb, aCol, accent * uAccentOn);
+          ${st2 >= 100 ? 'gCamoGlow += gPfGlow * accent * uAccentOn; /* 25/11: pintura animada brilha */' : ''}
           // camuflagem so nas partes escuras do corpo: o verde fica com a pintura (ou o verde
           // original) e o destaque com a cor de destaque. Antes ela cobria o verde tambem e a
           // pintura sumia: das duas cores escolhidas, so o destaque aparecia.
@@ -1542,7 +1558,7 @@ function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hat
             vec3 cc = camoColor(int(uCamo + 0.5), vCamoPos, uTime, lum, cg);
             float keep = uCamoGreen > 0.5 ? accent : max(accent, green); // revolver: a camo cobre o metal (zona verde)
             diffuseColor.rgb = mix(cc, diffuseColor.rgb, keep);
-            gCamoGlow = cg * (1.0 - keep);
+            gCamoGlow += cg * (1.0 - keep); // 25/11: soma (a pintura de destaque animada tambem brilha)
           }
         }`);
     // arma de desenho (06/11, teste na Sanfona): hachura de nanquim nas sombras, presa na peca (nao escorre com a tela)
@@ -1564,11 +1580,13 @@ function paintMaterial(paint, accent, camo, part = false, camoGreen = false, hat
 
 // 04/11 (pedido dele): militares e comicas novas, vendidas na Loja por Zions (RET_PAID; posse 'ret:<id>')
 export const RET_PAID = ['horseshoe', 'acog', 'german', 'triangle', 'brackets', 'star', 'heart', 'smile', 'skull', 'bolt', 'diamond', 'radar', 'wings', 'ladder', 'artillery', 'spiral', 'crown', 'eye', 'clover', 'moon'];
+// 27/11 (pedido dele): as 8 dos pacotes da Loja. SEMPRE NO FIM do RETICLES: o shader da lente desenha pela POSICAO (estilo = indice + 1), no meio deslocaria as de luneta
+export const RET_PACK = ['orbital', 'constelacao', 'floco', 'azevinho', 'portico', 'meandro', 'bolota', 'serra'];
 // 05/11 (pedido dele): reticulas de luneta, a venda na Loja, na mesma quantidade das outras. A ordem e fixa: o numero do desenho no shader vem do lugar na lista
 export const RET_SNIPER = ['sn_fio', 'sn_poste', 'sn_telemetro', 'sn_queda', 'sn_circulo', 'sn_halo', 'sn_tatica', 'sn_seta', 'sn_grosso', 'sn_quatro', 'sn_canto', 'sn_grade', 'sn_lua', 'sn_alvo', 'sn_flecha', 'sn_tres', 'sn_bang', 'sn_caveira', 'sn_coracao', 'sn_olho'];
-export const RETICLES = ['dot', 'cross', 'circle', 'chevron', 'tee', 'duplex', 'mildot', ...RET_PAID, ...RET_SNIPER];
-export const RET_ROW_SHORT = ['dot', 'cross', 'circle', 'chevron', 'tee', ...RET_PAID], RET_ROW_LONG = ['duplex', 'mildot', ...RET_SNIPER];
-export const retOwned = (r) => (!RET_PAID.includes(r) && !RET_SNIPER.includes(r)) || !!progressInfo().unlockAll || shopOwned('ret:' + r);
+export const RETICLES = ['dot', 'cross', 'circle', 'chevron', 'tee', 'duplex', 'mildot', ...RET_PAID, ...RET_SNIPER, ...RET_PACK]; // estilos: pagas 8-27, luneta 28-47, pacotes 48-55
+export const RET_ROW_SHORT = ['dot', 'cross', 'circle', 'chevron', 'tee', ...RET_PAID, ...RET_PACK], RET_ROW_LONG = ['duplex', 'mildot', ...RET_SNIPER];
+export const retOwned = (r) => (!RET_PAID.includes(r) && !RET_SNIPER.includes(r) && !RET_PACK.includes(r)) || !!progressInfo().unlockAll || shopOwned('ret:' + r);
 // luneta (zoom fechado) ou mira de perto: decide a fileira que vem primeiro e a previa
 const sightLen = (P) => P.len0 ?? (P.box.max.z - P.box.min.z); // comprimento da mira de fabrica (antes do remodelo comico)
 export const sightIsBig = (id) => { const P = id && parts[id]; if (!P) return false; return SCOPE_ZOOM[id] ? SCOPE_ZOOM[id] >= 2 : sightLen(P) >= 0.6; };
@@ -1588,9 +1606,21 @@ export const RET_PATH = {
   spiral: { s: 'M12 12c1-1 2.5 0 2 1.5s-3 2-4.5.5s-1-5 2-6s7 1 7.5 4.5s-2 7.5-6 8' }, crown: { f: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11z' }, eye: { s: 'M2.5 12q9.5-9 19 0q-9.5 9-19 0z', f: 'M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0' },
   clover: { f: 'M8.5 7.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M8.5 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M4 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M13 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0' }, moon: { f: 'M15 3a9 9 0 1 0 6 15a7.5 7.5 0 0 1-6-15z' },
 };
+// 27/11 (pedido dele): 2 reticulas simples e tematicas por pacote da Loja (Estelar, Natalino, Marmore, Madeira), so vendem no pacote
+const SAW = (() => { let d = ''; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 0.5) / 16 * 6.2832; d += (i ? 'L' : 'M') + (12 + Math.cos(a) * 10).toFixed(2) + ' ' + (12 + Math.sin(a) * 10).toFixed(2) + 'L' + (12 + Math.cos(b) * 8).toFixed(2) + ' ' + (12 + Math.sin(b) * 8).toFixed(2); } return d + 'Z'; })();
+Object.assign(RET_PATH, {
+  orbital: { s: 'M4.29 14.8A8.2 3.6 -20 1 0 19.71 9.2A8.2 3.6 -20 1 0 4.29 14.8', f: DOT + 'M7.9 16.33a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0' }, // anel inclinado com um satelite
+  constelacao: { s: 'M13 5l6 6M19 13l-6 6M11 19l-6-6M5 11l6-6', f: DOT + 'M10.8 4a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M18.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 20a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M2.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0' },
+  floco: { s: 'M15 12h7M9 12H2M13.5 9.4l3.5-6.06M10.5 9.4L7 3.34M10.5 14.6L7 20.66M13.5 14.6l3.5 6.06M18.5 12l1.6-1.6M18.5 12l1.6 1.6M5.5 12l-1.6-1.6M5.5 12l-1.6 1.6', f: DOT }, // floco de 6 bracos
+  azevinho: { s: 'M10 12.5c-2-3-6-3-8-1c2 0 2 2 4 2c-1 1 2 2 4-1zM14 12.5c2-3 6-3 8-1c-2 0-2 2-4 2c1 1-2 2-4-1z', f: DOT + 'M9.3 8.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M12.1 8.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M10.7 6.2a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0' },
+  portico: { s: 'M6 20.5V10a6 6 0 0 1 12 0v10.5M4 20.5h16M9 20.5v-4M15 20.5v-4', f: DOT }, // arco de colunas
+  meandro: { s: 'M3 9V3h6v4H6M21 9V3h-6v4h3M3 15v6h6v-4H6M21 15v6h-6v-4h3', f: DOT }, // gancho grego nos quatro cantos
+  bolota: { s: 'M6 9.5h12a6 4 0 0 0-12 0zM7 9.5c0 6 3 10 5 11.5c2-1.5 5-5.5 5-11.5M12 5.5V3', f: DOT },
+  serra: { s: SAW, f: DOT }, // dentes de serra em volta
+});
 // brilho da reticula (14/11, pedido dele: opcao em Ajustes pra diminuir, com previa ao vivo): um uniform so pra todas as lentes;
 // 1 = o brilho cheio de sempre (miolo branco + halo), 0 = so a cor, sem halo. main.js applySettings acerta
-export const RET_GLOW = { value: 1 };
+export const RET_GLOW = { value: 0.1 } // 25/11 (pedido dele): padrao 10%; quem ja escolheu segue com a dele (settings.retGlow);
 export const RET_COLORS = { red: '#ff3b30', green: '#3cff6b', amber: '#ffb21a', white: '#ffffff', black: '#111111', pink: '#ff5fa2', cyan: '#39d7ff', violet: '#9b6bff', lime: '#b6f23c' }; // as 4 ultimas: Rovex Pass
 export const retColorOwned = (k) => !RET_PASS[k] || !!progressInfo().unlockAll || passLevel() >= RET_PASS[k];
 export const scopeTarget = { texture: null, mask: null };
@@ -1648,6 +1678,26 @@ function lensMaterial(big, ret, color, kind = null, retK = 1.45) {
         if (s == 25) { float u = q.x / 0.42; return max(ln(abs(q.y) - 0.22 * (1.0 - u * u), 0.018 * wk) * step(abs(q.x), 0.42), dotp(q, vec2(0.0), 0.1 * wk)); }
         if (s == 26) { float d = min(min(length(q - vec2(0.15, 0.0)), length(q + vec2(0.15, 0.0))), min(length(q - vec2(0.0, 0.15)), length(q + vec2(0.0, 0.15)))); return 1.0 - smoothstep(0.13, 0.14 + 0.01 * wk, d); }
         if (s == 27) return (1.0 - smoothstep(0.33, 0.34 + 0.01 * wk, length(q))) * smoothstep(0.27, 0.28, length(q - vec2(0.15, 0.07)));
+        // 27/11 (pedido dele): as 8 dos pacotes da Loja (RET_PACK, estilos 48-55), o mesmo desenho do icone (RET_PATH)
+        if (s >= 48) {
+          float w2 = 0.02 * wk;
+          if (s == 48) { vec2 r = mat2(0.94, 0.342, -0.342, 0.94) * q; return max(max(ln((length(r / vec2(0.42, 0.18)) - 1.0) * 0.18, w2), dotp(r, vec2(-0.32, -0.116), 0.045 * wk)), d0); } // orbital: anel inclinado e satelite
+          if (s == 49) { float d = min(min(seg(q, vec2(0.05, 0.33), vec2(0.33, 0.05)), seg(q, vec2(0.33, -0.05), vec2(0.05, -0.33))), min(seg(q, vec2(-0.05, -0.33), vec2(-0.33, -0.05)), seg(q, vec2(-0.33, 0.05), vec2(-0.05, 0.33))));
+            float st = max(max(dotp(q, vec2(0.0, 0.38), 0.045 * wk), dotp(q, vec2(0.0, -0.38), 0.045 * wk)), max(dotp(q, vec2(0.38, 0.0), 0.045 * wk), dotp(q, vec2(-0.38, 0.0), 0.045 * wk)));
+            return max(max(1.0 - smoothstep(0.012, 0.012 + 0.012 * wk, d), st), d0); } // constelacao
+          if (s == 50) { float a = atan(q.y, q.x), r = length(q), m = mod(a + 0.5236, 1.0472) - 0.5236; vec2 u = r * vec2(cos(m), sin(m));
+            return max(max(ln(u.y, w2) * step(0.12, u.x) * step(u.x, 0.44), ln(abs(u.y) - (u.x - 0.28) * 0.9, 0.8 * w2) * step(0.28, u.x) * step(u.x, 0.38)), d0); } // floco de 6 bracos
+          if (s == 51) { float lf = min(length((q - vec2(-0.24, -0.02)) / vec2(0.2, 0.09)), length((q - vec2(0.24, -0.02)) / vec2(0.2, 0.09)));
+            float be = max(max(dotp(q, vec2(-0.06, 0.15), 0.05 * wk), dotp(q, vec2(0.06, 0.15), 0.05 * wk)), dotp(q, vec2(0.0, 0.25), 0.05 * wk));
+            return max(max(ln((lf - 1.0) * 0.09, w2), be), d0); } // azevinho: duas folhas e tres bolinhas
+          if (s == 52) return max(max(ln(abs(q.x) - 0.24, w2) * step(-0.38, q.y) * step(q.y, 0.06), ring(q - vec2(0.0, 0.06), 0.24, w2) * step(0.06, q.y)), max(ln(q.y + 0.38, w2) * step(abs(q.x), 0.34), d0)); // portico
+          if (s == 53) { vec2 a = abs(q); float d = min(min(seg(a, vec2(0.375, 0.125), vec2(0.375, 0.375)), seg(a, vec2(0.375, 0.375), vec2(0.125, 0.375))), min(seg(a, vec2(0.125, 0.375), vec2(0.125, 0.208)), seg(a, vec2(0.125, 0.208), vec2(0.25, 0.208))));
+            return max(1.0 - smoothstep(0.012, 0.012 + 0.012 * wk, d), d0); } // meandro: gancho grego nos 4 cantos
+          if (s == 54) { float cap = ln((length((q - vec2(0.0, 0.1)) / vec2(0.24, 0.16)) - 1.0) * 0.16, w2) * step(0.1, q.y), nut = ln((length((q - vec2(0.0, 0.1)) / vec2(0.2, 0.42)) - 1.0) * 0.2, w2) * step(q.y, 0.1);
+            return max(max(max(cap, nut), max(ln(q.y - 0.1, w2) * step(abs(q.x), 0.24), ln(q.x, 0.9 * w2) * step(0.26, q.y) * step(q.y, 0.36))), d0); } // bolota
+          if (s == 55) { float r = length(q), a = atan(q.y, q.x); return max(ln(r - (0.34 + 0.08 * fract(a * 2.5465)), w2) * step(0.2, r), d0); } // serra circular
+          return d0;
+        }
         // reticulas de luneta (05/11): traco fino, feitas pra encher o vidro
         if (s >= 28) {
           float hx = ln(q.x, 0.005 * wk), hy = ln(q.y, 0.005 * wk), hair = max(hx, hy);
@@ -2104,8 +2154,14 @@ function bodySlot(body, slot) {
 }
 
 // Variante de elite montada: todas as pecas, cores e tracado + o pente grande/curto que encaixa no modelo
+// Caixa da Noite dos Borroes (27/11 b, pedido dele): o sorteio pode ser um modelo (corpo) ou uma VARIANTE (bp_/bm_). A variante vem montada
+// e pintada como a original, mas sem a marca de variante (bp): sem a corrida tatica de arma levantada, corrida normal
+export function boxLoadout(cat, v) {
+  if (v && (BLUEPRINTS[v] || BM_ALL[v])) { const lo = bpLoadout(v); if (lo) { const { bp, ...rest } = lo; return rest; } }
+  return infectLoadout(cat, v ? { body: v } : undefined);
+}
 export function bpLoadout(id) {
-  const B = BLUEPRINTS[id];
+  const B = BLUEPRINTS[id] || BM_ALL[id]; // BM_ALL: variante antiga da Caixa (27/11 b)
   if (!B) return null;
   const lo = { scope: null, charger: null, handle: null, laser: null, ...B.lo, bp: id };
   if (B.mag && parts[lo.body]) {
@@ -2168,6 +2224,17 @@ export function buildSight(ret, color = 'red', id = SIGHT_SHOW) {
 export function buildGun(wpn, lo) {
   const g = buildGunParts(wpn, lo), fx = g?.userData.saber ? null : camoById(lo?.camo).fx; // sabre nao leva camo
   if (g && !allLoaded && CATEGORY[wpn]) g.userData.provisional = true; // montada antes de tudo chegar: pode ter saido com outro corpo
+  if (g?.userData.body === 'special_4' && parts.__rocket && g.userData.muzzle) { // Bazuca das Especiais (26/11): foguete encaixado na boca, some no tiro e volta na recarga
+    g.updateMatrixWorld(true); const mz = g.worldToLocal(g.userData.muzzle.getWorldPosition(new THREE.Vector3())), s = 0.38;
+    { // 26/11 (bug dele: foguete acima do cano): o eixo e o MEIO da fatia da boca do tubo (1,5% da frente), nao a marca m_muzzle
+      const inv = g.matrixWorld.clone().invert(), v = new THREE.Vector3(), P = []; let z0 = Infinity, z1 = -Infinity;
+      g.traverse(o => { if (!o.isMesh || !o.geometry?.attributes.position || o.userData.outline || o.material?.side === THREE.BackSide) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); P.push(v.x, v.y, v.z); if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z; } });
+      const lim = z0 + (z1 - z0) * 0.015; let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
+      for (let i = 0; i < P.length; i += 3) if (P[i + 2] <= lim) { xa = Math.min(xa, P[i]); xb = Math.max(xb, P[i]); ya = Math.min(ya, P[i + 1]); yb = Math.max(yb, P[i + 1]); }
+      if (xb > xa) mz.set((xa + xb) / 2, (ya + yb) / 2, z0);
+    }
+    const ammo = new THREE.Mesh(parts.__rocket.geo, rpgMat()); outline(ammo, 0.004); ammo.scale.setScalar(s); ammo.position.set(mz.x, mz.y, mz.z - s * 0.22); g.add(ammo); g.userData.rocket = ammo;
+  }
   // 05/11 (pedido dele): sem chama, estrela e faisca em volta da arma; a camo fica so na superficie
   return g;
 }
@@ -2183,6 +2250,8 @@ function buildGunParts(wpn, lo) {
   if (!lo.body) { const g = makeGun(wpn); g.userData.provisional = true; return g; } // categoria inteira ainda baixando
   const WS = lo.ws && WSKINS[lo.ws];
   if (WS && WS.of === lo.body && parts[WS.body]) lo = { ...lo, body: WS.body, charger: null }; // pente ja vem no modelo da skin
+  const FD = FOLDED[lo.body], foldFrom = FD && lo.conv === FD.conv && parts[FD.body] ? lo.body : null; // 26/11 (pedido dele G6): kit automatico da Trovoada = modelo com a coronha recolhida (so o desenho; atributos do corpo original)
+  if (foldFrom) lo = { ...lo, body: FD.body };
   if (lo.scope === 'sniper_scope_0') lo.scope = null; // Luneta Convencional saiu do jogo (07/11): montagem salva com ela cai na de fabrica
   if (wpn === 'sniper' && !lo.scope) lo.scope = nativePart(lo.body, 'scope') || cat.scopes[0]; // sniper so de luneta
   if (!lo.charger || !chargerOptions(lo.body, wpn).includes(lo.charger)) lo.charger = nativePart(lo.body, 'charger');
@@ -2190,7 +2259,7 @@ function buildGunParts(wpn, lo) {
   if (lo.scope === DEFAULT_IRON && parts[lo.body]?.noIron) lo.scope = CATEGORY[wpn].scopes.find(id => scopeFits(lo.body, wpn, id)) || lo.scope; // sem ferro: entra a 1a mira que cabe
   // pente EM CIMA (07/11, pedido dele): a mira principal vai a 45 graus do lado (o pente tapa o topo) e e ela que mira por padrao;
   // nessas armas nao existe a mira angulada extra. Os atributos continuam os da mira escolhida (statsLo)
-  const statsLo = lo, mainCant = topMag(lo.body) && lo.scope && parts[lo.scope] && !IRONS[lo.scope] && lo.scope !== IRON_OWN ? lo.scope : null;
+  const statsLo = foldFrom ? { ...lo, body: foldFrom } : lo, mainCant = topMag(lo.body) && !TT_GUNS.find(g => g.id === lo.body)?.scopeOver /* 25/11: Prato Raso: luneta reta POR CIMA do prato */ && lo.scope && parts[lo.scope] && !IRONS[lo.scope] && lo.scope !== IRON_OWN ? lo.scope : null;
   if (mainCant) lo = { ...lo, scope: null, canted: true };
   else if (topMag(lo.body)) lo = { ...lo, canted: false };
   // arma de desenho (06/11, teste so na Sanfona): fole no tiro, pente de borracha, boca de corneta, estrela de tinta,
@@ -2372,7 +2441,7 @@ function buildGunParts(wpn, lo) {
   }
   // 13/11 (pedido dele: pente da Lua Minguante piscando): a ponta do pente que entra no corpo e cortada (fica so um pouco dentro)
   // e o pedaco de dentro afina, entao a parede do pente nunca fica colada na parede do poco
-  if (magMesh && !isPistol && !topMag(lo.body) && !parts[lo.body].magOwn && !parts[lo.body].magHand && !parts[lo.body].tubeMag && !DRUM_MAGS[lo.charger]) {
+  if (magMesh && !isPistol && !topMag(lo.body) && !parts[lo.body].magOwn && !parts[lo.body].noTrim && !parts[lo.body].magHand && !parts[lo.body].tubeMag && !DRUM_MAGS[lo.charger]) {
     const tg = trimMag(magMesh, lo.body, origin, lo.charger);
     if (tg) { for (const c of [...magMesh.children]) magMesh.remove(c); magMesh.geometry = tg; outline(magMesh, toonGun ? 0.0042 : 0.0035); }
   }
@@ -2645,7 +2714,7 @@ const AKIMBO_LONG = {
   shotgun: { mag: 2, rate: 0.85, dmg: 0.9, spread: 1.2, kick: 1.1, reload: 1.9, move: 0.95 },
   sniper: { mag: 2, rate: 1, dmg: 0.92, spread: 0.45, hip: 0.35, kick: 1.1, reload: 1, move: 0.95 }, // Sentenca nas duas maos (13/11): so atira do quadril, entao o quadril e bem preciso
 };
-const GRIP_HOLD = { lmg: 0.45, rifle: 0.7, smg: 0.7 };
+const GRIP_HOLD = { special: 0.6, lmg: 0.45, rifle: 0.7, smg: 0.7 };
 const GRIP_TRAITS = {
   gd_flame: { adsTime: 1.1, move: 0.97 },                                     // lanca-chamas: pesa na mira
   gd_shot: { adsTime: 1.08, kick: 1.05 },                                      // escopetinha: pesa um pouco
@@ -2824,7 +2893,7 @@ export function loadoutStats(wpn, lo, noStyle = false) {
   if (!lo || !arsenalReady() || !parts[lo.body]) return st;
   // perfil do modelo: modo de tiro e cadencia/dano/quadril proprios
   const bt = bodyTrait(lo.body);
-  st.mode = bt.mode || null; st.burst = bt.burst || 0; st.pellets = bt.pellets || 0; // serrada: chumbo
+  st.mode = bt.mode || null; st.burst = bt.burst || 0; st.pellets = bt.pellets || 0; st.proj = bt.proj || null; st.noAds = !!bt.noAds; /* Especiais (25/11) */ // serrada: chumbo
   for (const k of ['rate', 'dmg', 'hip', 'kick', 'spread', 'mag', 'reload']) if (bt[k]) st[k] *= bt[k];
   const nat = nativePart(lo.body, 'charger');
   const drum = DRUM_MAGS[lo.charger];
@@ -2857,7 +2926,8 @@ export function loadoutStats(wpn, lo, noStyle = false) {
   const mz = lo.muzzle && muzzleFits(lo.body) && MUZZLES[lo.muzzle];
   if (mz) for (const k of ['spread', 'kick', 'adsTime', 'move', 'dmg', 'hip']) if (mz[k]) st[k] *= mz[k];
   const kit = lo.conv && CONV_KITS[lo.body]?.[lo.conv];
-  if (kit) for (const [k, v] of Object.entries(kit)) if (k === 'mode' || k === 'burst') st[k] = v; else st[k] *= v; // burst = balas por rajada (valor, nao fator)
+  if (kit) for (const [k, v] of Object.entries(kit)) if (k === 'mode' || k === 'burst' || k === 'beam') st[k] = v; else st[k] *= v; // burst = balas por rajada (valor, nao fator)
+  if (lo.handle === 'akimbo' && kit?.mode === 'auto') { st.rate /= 2 * ((AKIMBO_LONG[wpn] || GRIP_TRAITS.akimbo).rate ?? 1); } // 26/11 (pedido dele): kit automatico no akimbo = cada arma na cadencia da automatica sozinha; o rate aqui e o das DUAS somadas (cada mao atira a cada 2x), entao o painel e a opcao Akimbo mostram o ganho certo
   if (lo.handle === 'akimbo' && st.mode === 'burst') { st.mode = 'semi'; st.burst = 0; } // akimbo: cada bala sai de uma mao, intercalando (rajada viraria tiro duplo)
   if (lo.scope && parts[lo.scope]) {
     const sl = sightLen(parts[lo.scope]);
@@ -2914,6 +2984,7 @@ export function getLoadouts() {
     if (lo.body && !CATEGORY[c].bodies.includes(lo.body)) { lo.body = defaultLoadout(c).body; lo.charger = null; gone = true; }
     // save antigo (sem m1): equipa a mira gratis uma vez so; depois vale a escolha do jogador
     if (s[c] && !s[c].m1) { if (!lo.scope && !lo.bp) lo.scope = freeScope(c, lo.body); lo.m1 = 1; }
+    if (lo.paint || (lo.accent && !(c === 'melee' && isSaber(lo.body)))) { lo.paint = null; if (!(c === 'melee' && isSaber(lo.body))) lo.accent = null; gone = true; } // 25/11: cor principal/destaque sairam; o save limpa uma vez
     s[c] = lo;
   }
   if (gone) { saveLoadouts(s); pushSoon(); }
@@ -2981,7 +3052,10 @@ export function unlockedLoadout(cat, lo, partOpen, camoOpen, camoList) {
   if (out.ammo && (!AMMO[out.ammo] || !partOpen(cat, 1, 'am:' + out.ammo))) out.ammo = null; // bala trancada volta pra normal
   const cm = camoList.find(c => c.id === out.camo);
   if (cm && !camoOpen(cat, cm)) out.camo = null;
-  for (const k of ['pat', 'pat2']) if (out[k] && !stampOpen(out[k])) out[k] = null; // estampa sem posse volta pra cor solida
+  for (const k of ['pat', 'pat2']) if (out[k] && !stampOpen(out[k], wpnLevel(cat, out.body))) out[k] = null; // estampa sem posse volta pra cor solida
+  // 25/11 (pedido dele): cor principal/destaque sairam (viraram pinturas destaque); quem tinha cor salva reequipa a padrao
+  delete out.paint; if (!(cat === 'melee' && isSaber(out.body))) delete out.accent; // sabre guarda a cor do brilho
+  if (cat === 'special') { out.charger = nativePart(out.body, 'charger'); for (const k of ['scope', 'handle', 'laser', 'muzzle', 'conv', 'ammo', 'bp', 'canted', 'trigger']) if (k !== 'scope' || !SPECIAL_SCOPED.includes(out.body)) out[k] = null; } /* 26/11: a Besta guarda a mira */ // 25/11: Especiais so com cosmeticos (save velho com peca volta pro original)
   return out;
 }
 export const _dbg = { ironLog: IRON_LOG, geoIslands: (g) => geoIslands(g.index ? g.toNonIndexed() : g), parts, profile: b => profile(b), nativePart, rearTube: id => rearTube(id) };

@@ -17,7 +17,7 @@ import { makeFsr } from './fsr.js';
 import { Tutorial, keyLabel } from './tutorial.js';
 import { Range } from './range.js';
 import { trainBox } from '../shared/escort.js';
-import { heistBoxes, trainBoxesFor, TR, heistCfg } from '../shared/heist.js';
+import { heistBoxes, trainBoxesFor, TR, heistCfg, carSite, carDoors, CAR_IDS } from '../shared/heist.js';
 import { TrainView } from './trainview.js';
 import { borDoorBoxes } from '../shared/borroes.js';
 import { useBinds, bindLabel } from './binds.js';
@@ -26,7 +26,15 @@ import { Player } from './player.js';
 import { renderEndZp } from './zpview.js';
 import { startEndSlides } from './endslides.js';
 import { Podium } from './podium.js';
-import { warmDeathFx } from './deathfx.js';
+import { warmDeathFx, deathWarmGroup } from './deathfx.js';
+import { comicWarmGroup } from './comictex.js';
+import { blobMesh, blobBegin, blobAdd, blobEnd, blobClear } from './blobshadow.js'; // Q2: sombra redonda
+import { preloadLookGlb, natalOn } from './lookglb.js';
+const menuTrack = () => (natalOn() ? 'music_natal' : 'music'); // 27/11 b (Natal N11): trilha de Natal no menu e no lobby em dezembro
+import { mountAdvent } from './advent.js'; // 27/11 b: Natal
+import { mountNatalHud } from './natalhud.js';
+import { makeGalFX } from './galinheirofx.js'; // 27/11: clima do Galinheiro (nevoa rasteira, luzes leves, poeira)
+import { beamGroup, beamHide } from './beamfx.js';
 import { wornDances, bannerOpen } from './lookstore.js';
 import { kbBinds, padBinds, PAD_BTN, keyName } from './binds.js';
 import { initPocket, openPocket } from './pocket.js';
@@ -48,7 +56,7 @@ import { SS } from './ssboot.js';
 import { Chat } from './chat.js';
 import { QuickChat } from './quickchat.js';
 import { audio } from './audio.js';
-import { HEIST, MODES, WEAPONS, STREAKS, LETHALS, TACTICALS, pickStreaks, GUN_LADDER, wpnOfBody, PRIMARIES, BLUEPRINTS, SKILLS, SKILL_SLOTS, FIELD, BR, AMMO, NADES, BLITZ_XP, HC, GADGETS, isSilenced, INTEGRAL_SIL, botBodyPool } from '../shared/weapons.js';
+import { HEIST, MODES, WEAPONS, STREAKS, LETHALS, TACTICALS, pickStreaks, GUN_LADDER, wpnOfBody, PRIMARIES, BLUEPRINTS, SKILLS, SKILL_SLOTS, FIELD, BR, AMMO, NADES, BLITZ_XP, BHOP_XP, HC, GADGETS, isSilenced, INTEGRAL_SIL, SIL_AS_RIFLE, botBodyPool } from '../shared/weapons.js';
 import { makeHookView } from './hookview.js';
 import { SKILL_ICONS as HOOK_ICONS } from './skillicons.js';
 import { nadeLaunch, nadeStep } from '../shared/core.js';
@@ -56,6 +64,12 @@ import { EV, currentEvent, META, metaWeek } from '../shared/events.js';
 import { wantedPoster, shareFile, ClipRec } from './share.js';
 import { updateCamoFx } from './camofx.js';
 import { elitePulso, loadMe } from './rovex.js';
+import { figEvent, figCheck, figMatchStart, figMatchGot, figCard, figSetPush, figReload } from './figs.js'; // 26/11: Figurinhas
+import { wpnMaxCount, unlockAllOn } from './progress.js';
+import { shopOwned } from './shopstore.js'; // 26/11: Figurinhas (skins e Mercado Negro do dia)
+import { SHOP_ITEMS, eliteOnly } from '../shared/shop.js';
+import { bmShowcase, BM_ALL } from '../shared/blackmarket.js';
+import { rotationPlan, MODE_FIXED, weeklyModes, weekendModes, isWeekend } from '../shared/rotation.js'; // 27/11 b: rodizio de modos e mapas
 import { tracerOf } from './tracerfx.js';
 import { propBoxes, getMap, hasLOS, raycast } from '../shared/map.js';
 import { LobbyCam } from './lobbycam.js'; // camera de cinema do lobby (07/11)
@@ -70,7 +84,7 @@ import { initMenus, applyCrosshair } from './ui.js';
 import { t, wName, setLang, getLang, modeName } from './i18n.js';
 import { outlinesOn, ink, PAL, OUTLINE_FAR, OUTLINE_CFG, cullOutlines, isSharedGeo, smoothCacheSize, rigidCacheSize, dropObj } from './toon.js';
 import { SKIN_CODE, skinMat } from './looks3d.js';
-import { MAX_LEVEL, AMMO_LVL, MUZZLE_LVL, BODY_MIN_LVL, addXp, boostSync, boostInfo, boostUse, boostTick, wboostInfo, wboostTick, BOOST_ELITE, XP, onProgress, progressInfo, partReq, partUnlocked, camoUnlocked, level, levelXp, unlockLevel, setBodyResolver, grantMeta, statAdd, statMax , wpnTrack, wpnTracked } from './progress.js';
+import { MAX_LEVEL, AMMO_LVL, MUZZLE_LVL, BODY_MIN_LVL, addXp, boostSync, boostInfo, boostUse, boostTick, wboostInfo, wboostTick, BOOST_ELITE, XP, onProgress, progressInfo, partReq, partUnlocked, camoUnlocked, cgCam, level, levelXp, unlockLevel, setBodyResolver, grantMeta, statAdd, statMax , wpnTrack, wpnTracked } from './progress.js';
 import { Lobby, runLoading, loadProgress, hideLoading } from './lobby.js';
 import { funil, reportaErro } from './funil.js';
 import { unlockDone, LOCKED_BY, track, grantTutorial, missionById, MIS_ZP, misKey } from './challenges.js';
@@ -89,21 +103,21 @@ import { FieldView } from './fieldview.js';
 import { MatchVote } from './matchvote.js';
 import { BhTrapView } from './bhtrapview.js';
 import { BhFloor, FLOOR } from './bhfloor.js';
-import { StrikeView, bomberMesh, sentryMesh, beaconMesh, ammoboxMesh, planeMesh, trainMesh, handMesh } from './strikeview.js';
+import { StrikeView, heliMesh, heliReady, bomberMesh, sentryMesh, beaconMesh, ammoboxMesh, planeMesh, trainMesh, handMesh } from './strikeview.js';
 import { HeistView } from './heistview.js';
 import { CarView } from './carview.js';
 import { BorView } from './borview.js';
 import { SKILL_ICONS } from './skillicons.js';
 import { bannerHtml } from './banners.js';
 import { BANNERS, bannerOk, BANNER_DEFAULT } from '../shared/banners.js';
-import { isSaber, CATEGORY, LASERS, partName, unlockedLoadout, buildGun, disposeGun, buildPartPreview, bpLoadout, defaultLoadout, infectLoadout, arsenalLoaded } from './arsenal.js';
+import { isSaber, CATEGORY, LASERS, partName, unlockedLoadout, buildGun, disposeGun, buildPartPreview, bpLoadout, boxLoadout, defaultLoadout, infectLoadout, arsenalLoaded } from './arsenal.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- ajustes ----------
 // sensibilidade (05/11, pedido dele): cada aparelho tem a sua. O save vai pra conta: jogar no celular nao mexe na do PC, nem o contrario
-const DEFAULTS = { hideOtherFx: false /* 19/11: Ajustes > Video, esconde efeito/skin animada dos outros (mais leve) */, voSubs: !matchMedia('(pointer: coarse)').matches /* 13/11 (pedido dele): legenda do narrador so no PC por padrao */, adsMode: matchMedia('(pointer: coarse)').matches ? 'toggle' : 'hold', scopeQ: 'fast', v: 5, banner: 'ingresso', primary: 'smg', fov: 90, fovScale: 1, sens: 1, adsSens: 0.8, touchSens: 1, touchAdsSens: 0.8, padAdsSens: 0.8, mouseSmooth: 'off', mouseAccel: 0, padSens: 1, padSmooth: 'low', padAccel: 0, leanMode: 'hold', rawMouse: true, gunSway: true, vmFov: 58, invertY: false, master: 0.8, music: 0.45, sfx: 1, vo: 0.7, grain: 0.6, film: 'color', res: 0.8, showFps: false, holdCrouch: false, tracer: 'chalk', autoSprint: false, name: '', aimAssist: true, autoFire: true, xhair: 'cross', xhairColor: '#ece9e1', threatRing: true, skills: [], field: 'umbrella', autoChute: isTouch, autoReload: isTouch, dmgNums: true, adsFireBtn: true, fireLBtn: true, modeTips: true, draw: isTouch ? 'near' : 'mid' /* 19/11: celular comeca no Perto (agora proporcional ao mapa) */, aa: '2x', hudMode: 'full', outl: isTouch ? 'eco' : 'near', chars: isTouch ? 'low' : 'mid', gfxPreset: 'custom', fpsCap: '0', dynRes: isTouch, fxQ: isTouch ? 'low' : 'mid', upscale: isTouch ? 'off' : 'fsr', fsrSharp: 0.8, texQ: 'auto', winMode: 'max', winSize: '1600x900' }; // field: guarda-chuva por padrao (sem escolha o selo nem aparecia); nivel 2 ainda vale
+const DEFAULTS = { hideOtherFx: false /* 19/11: Ajustes > Video, esconde efeito/skin animada dos outros (mais leve) */, voSubs: !matchMedia('(pointer: coarse)').matches /* 13/11 (pedido dele): legenda do narrador so no PC por padrao */, adsMode: matchMedia('(pointer: coarse)').matches ? 'toggle' : 'hold', scopeQ: 'fast', v: 5, banner: 'ingresso', primary: 'smg', fov: 90, fovScale: 1, sens: 1, adsSens: 0.8, touchSens: 1, touchAdsSens: 0.8, padAdsSens: 0.8, mouseSmooth: 'off', mouseAccel: 0, padSens: 1, padSmooth: 'low', padAccel: 0, leanMode: 'hold', rawMouse: true, gunSway: true, vmFov: 58, invertY: false, master: 0.8, music: 0.45, sfx: 1, vo: 0.7, grain: 0.6, film: 'color', res: 0.8, showFps: false, holdCrouch: false, tracer: 'chalk', autoSprint: false, name: '', aimAssist: true, autoFire: true, xhair: 'cross', xhairColor: '#ece9e1', threatRing: true, skills: [], field: 'umbrella', autoChute: isTouch, autoReload: isTouch, dmgNums: true, adsFireBtn: true, fireLBtn: true, modeTips: true, draw: isTouch ? 'near' : 'mid' /* 19/11: celular comeca no Perto (agora proporcional ao mapa) */, aa: '2x', hudMode: 'full', outl: isTouch ? 'eco' : 'near', chars: isTouch ? 'low' : 'mid', gfxPreset: 'custom', fpsCap: '0', dynRes: isTouch, fxQ: isTouch ? 'low' : 'mid', upscale: isTouch ? 'off' : 'fsr', fsrSharp: 0.8, texQ: 'auto', shakeK: 1, fireShakeK: 1, bobK: 1, flashK: 1 /* 27/11: aba Acessibilidade */, retroPx: false /* 27/11: tela retro pixelada (liga/desliga, ligada = 50%) */, winMode: 'max', winSize: '1600x900' }; // field: guarda-chuva por padrao (sem escolha o selo nem aparecia); nivel 2 ainda vale
 let settings = { ...DEFAULTS };
 try {
   const saved = JSON.parse(localStorage.getItem('rr_settings') || '{}');
@@ -233,11 +247,12 @@ function dynResTick(now) {
 }
 function applySettings() {
   if (G.hideFxWas !== !!settings.hideOtherFx) { const had = G.hideFxWas != null; G.hideFxWas = !!settings.hideOtherFx; if (had) reapplyOtherLooks(); }
-  ARS.RET_GLOW.value = Math.max(0, Math.min(1, settings.retGlow ?? 1)); // brilho da reticula (14/11): vale na hora pra toda lente
+  ARS.RET_GLOW.value = Math.max(0, Math.min(1, settings.retGlow ?? 0.1)); // brilho da reticula (14/11): vale na hora pra toda lente
   document.body.style.setProperty('--hud-k', settings.hudScale || 1); // escala da HUD (08/11)
   document.body.classList.toggle('hud-simple', settings.hudMode === 'simple'); // HUD simples (01/11): botoes extras guardados no ⋯
   setPR(); // tela dividida: 2-4 desenhos por quadro; dynK = resolucao dinamica (10/11)
   FX_Q.k = { low: 0.5, mid: 1, high: 1.4 }[settings.fxQ] ?? 1; // particulas (10/11)
+  FX_Q.low = settings.fxQ === 'low'; // 27/11 b (pedido dele): modo leve (sombra, cantos, reflexo, luzes da noite, Natal, nuvens, bonecos longe e pocas); o do mapa vale no proximo mapa
   fsr.setSharp(settings.fsrSharp ?? 0.8);
   if (!settings.dynRes && dynK !== 1) { dynK = 1; setPR(); }
   window.rrDesktop?.setAngle?.(settings.angle || 'auto'); // modo grafico do app de PC (14/11): o app usa ao reabrir
@@ -246,6 +261,7 @@ function applySettings() {
   { const n = { off: 0, '2x': 2, '4x': 4, '8x': 8 }[settings.aa] ?? (isTouch ? 0 : 4); setAA(n); menuPipe.setAA(n); } // antisserrilhado (07/11)
   { const O = { eco: [40, 12], near: [90, 45], full: [1e9, 1e9] }[settings.outl] || [90, 45]; OUTLINE_CFG.map = O[0]; OUTLINE_CFG.thin = O[1]; CHAR_LOD.vfar = O[0]; const C = { low: [11, 20], mid: [18, 34], high: [34, 1e9] }[settings.chars] || [18, 34]; CHAR_LOD.far = C[0]; CHAR_LOD.hull = C[1]; } // 09/11
   film.uniforms.grain.value = settings.grain;
+  film.uniforms.retro.value = settings.retroPx ? 0.5 : 0; // 27/11 (pedido dele): tela retro pixelada, liga/desliga na Acessibilidade; ligada = 50%
   film.uniforms.mode.value = settings.film === 'bw' ? 0 : settings.film === 'full' ? 2 : 1;
   audio.setVolumes(SS?.vol || { master: settings.master, music: settings.music, sfx: settings.sfx, vo: settings.vo ?? 0.7 }); // tela dividida: volume do PC, igual nas telas
   input.settings = settings; useBinds(settings);
@@ -264,6 +280,7 @@ function resize() {
   vm.camera.aspect = w / h; vm.camera.updateProjectionMatrix();
   smithCam.aspect = w / h; smithCam.updateProjectionMatrix();
   film.uniforms.aspect.value = w / h;
+  film.uniforms.rez.value.set(w, h).multiplyScalar(sceneScalePR()); // tela retro (Acessibilidade)
 }
 addEventListener('resize', resize);
 // adesivo (13/11): no Arsenal, com um adesivo escolhido, o dedo/mouse EM CIMA da arma arrasta ele; fora da arma gira como sempre
@@ -405,6 +422,44 @@ const hud = new Hud();
 let world, objectives, fx, brView = null, fieldView = null;
 
 // ---------- estado do jogo ----------
+// GALINHEIRO (27/11, pedido dele): a Noite dos Borroes vista de cima, igual a camera da Rubber Riot Arena (alta, inclinada, seguindo).
+// O mouse continua preso (pausa e entrada iguais): um cursor VIRTUAL anda com ele e o ponto dele no chao vira a mira. O = troca pra
+// primeira pessoa e volta. WASD anda em relacao a tela; o boneco vira pra mira. Dano e armas = os nossos (nada muda no servidor)
+const TOP = { cur: new THREE.Vector2(0, 0.25), ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit: new THREE.Vector3(), el: null };
+// direcao da mira: primeira pessoa = camera; Galinheiro = o jeito do boneco (player.js aimDir)
+function aimDirG(out) { return G.player ? G.player.aimDir(out) : camera.getWorldDirection(out); }
+function topViewClass() {
+  const on = !!(G.top && G.topView); document.body.classList.toggle('top-view', on);
+  if (on && !TOP.el) { TOP.el = document.createElement('div'); TOP.el.id = 'topCur'; document.body.appendChild(TOP.el); }
+  if (TOP.el) TOP.el.hidden = !on;
+}
+// anel do inimigo na mira (Galinheiro, 27/11 b): um so, criado uma vez (o warmGuns compila ele antes da partida)
+function topRing() {
+  if (TOP.ring) return TOP.ring;
+  const g = new THREE.RingGeometry(0.6, 0.84, 32).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.renderOrder = 3; m.raycast = () => {}; m.frustumCulled = false; m.visible = false;
+  return (TOP.ring = m);
+}
+// 27/11 b (pedido dele): duas teclas nos Comandos: primeira pessoa (O) e camera aerea (K). Apertar a da vista atual troca pra outra
+function topCamKeys(inp) {
+  if (!G.top || !(inp.camFpPressed || inp.camTopPressed)) return;
+  if (inp.camFpPressed && inp.camTopPressed) return; // as duas na mesma tecla (remapeadas): nao troca
+  G.topView = !G.topView; // K: vai pra aerea / O: vai pra 1a pessoa; apertar a da vista em que ja esta volta pra outra
+  TOP.yaw = null; topViewClass();
+  hud.message(t(G.topView ? 'topOn' : 'topOff', { a: bindLabel(settings, 'camTop', 0), f: bindLabel(settings, 'camFp', 0) }), 1.8);
+}
+// noclip (27/11): teclas seguradas so pra subir/descer/acelerar (o andar vem do inp.moveX/moveZ de sempre)
+const NC_KEYS = {};
+addEventListener('keydown', (e) => {
+  NC_KEYS[e.code] = true;
+  if (e.code !== 'F7' || e.repeat || G.state !== 'game' || !(import.meta.env.DEV || G.M?.id === 'devlab')) return;
+  e.preventDefault(); const p = G.player;
+  G.noclip = G.noclip ? null : { pos: new THREE.Vector3(p.pos[0], p.pos[1] + p.eye, p.pos[2]) };
+  vmPass.enabled = !G.noclip; hud.message(G.noclip ? 'Noclip ligado (F7 desliga) · WASD voa · Espaço sobe · C desce · Shift rápido' : 'Noclip desligado', 2.5);
+});
+addEventListener('keyup', (e) => { NC_KEYS[e.code] = false; });
+addEventListener('blur', () => { for (const k in NC_KEYS) NC_KEYS[k] = false; });
 const G = {
   settings, vm, camera, hud, input, loadouts: getLoadouts(), remotes: new Map(),
   net: null, player: null, myId: null, myTeam: null, snap: null, mode: 'ffa', M: getMap('vila'),
@@ -413,7 +468,8 @@ const G = {
   seen: new Map(), // id -> ate quando aparece no radar (atirou)
   nadeMeshes: new Map(), blimpMeshes: [], remoteLo: new Map(), remoteTracer: new Map(), remoteLook: new Map(), remoteBp: new Map(), pings: new Map(), brDrops: [], gunDrops: new Map(), ladder: GUN_LADDER, flashT: 0,
   isEnemy(r) { if (r.id === this.myId) return false; return !(MODES[this.mode].teams || this.duo) || r.team !== this.myTeam; },
-  shake(a) { this.shakeAmt = Math.min(0.6, this.shakeAmt + a); },
+  shake(a) { this.shakeAmt = Math.min(1, this.shakeAmt + a); }, // 27/11: tremor de impacto (explosao, queda, golpe); teto 1
+  fireShake(a) { this.fireAmt = Math.min(0.5, (this.fireAmt || 0) + a * (this.top && this.topView ? 2.6 : 1)); }, // 27/11 b: de cima, tranco maior (pedido dele: mais frenetico) // 27/11 (pedido dele): tremor leve e reto ao atirar (separado do de explosao)
   onHitConfirm(point, head, dmg, victim) {
     if (victim) this.plafts = (this.plafts || 0) + 1; // meta da comunidade: todo acerto em boneco e um PLAFT
     hud.hitmark(head);
@@ -445,7 +501,7 @@ const weekend = () => { const d = new Date().getDay(); return d === 0 || d === 6
 // 06/11 (pedido dele): o Elite nao da mais 2x direto; da 6 fichas por mes (Bolso). A ficha ativa vale 2x e o relogio dela so anda
 // quando ela soma alguma coisa: em partida, fora do treino, fora do fim de semana e do Blitz (que ja dao 2x e nao acumulam)
 const boostCounts = () => G.state === 'game' && !G.snap?.over && !G.range && !G.tutorial && !weekend() && !G.blitz;
-const xpMult = () => Math.max(boostInfo().active && boostCounts() ? 2 : 1, weekend() ? 2 : 1, G.blitz ? BLITZ_XP : 1, G.hc ? HC.xp : 1) * (onlyBots() && G.mode !== 'borroes' ? BOTS_ONLY_XP : 1);
+const xpMult = () => Math.max(boostInfo().active && boostCounts() ? 2 : 1, weekend() ? 2 : 1, G.blitz ? BLITZ_XP : 1, G.hc ? HC.xp : 1, G.mode === 'bhop' ? BHOP_XP : 1) * (onlyBots() && G.mode !== 'borroes' ? BOTS_ONLY_XP : 1); // 25/11: Pulo do Gato vale XP em dobro
 // Noite dos Borroes (03/11, pedido dele): abate de vilao rende bem menos que abate de gente (a noite acumula centenas)
 const BOR_XP = 0.2, BOR_XP_KINDS = ['kill', 'head', 'assist'];
 function wkndBadge() {
@@ -464,6 +520,24 @@ function evBadge() {
   $('evStampIco').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICONS[EV(id).icon] || ''}</svg>`;
   $('evStampName').textContent = t('ev_' + id); $('evNoteName').textContent = t('ev_' + id); $('evNoteDesc').textContent = t('evd_' + id);
 }
+// 27/11 b (pedido dele: 'um banner ou card mostrando a rotacao dos proximos modos e mapas, claro, sem sobrecarregar'): carimbo
+// pequeno ao lado do evento; tocar abre a linha do tempo (agora e as 2-3 proximas trocas). Monta so ao abrir
+function rotBadge() {
+  const P = rotationPlan(Date.now(), 2), nx = P.find(e => e.at > Date.now());
+  $('rotStampNext').textContent = nx ? rotDay(nx.at) : '';
+}
+const rotDay = (at) => new Date(at).toLocaleDateString(getLang() === 'pt' ? 'pt-BR' : 'en-US', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }).replace('.', '');
+function rotFill() {
+  const now = Date.now(), list = (ms) => ms.filter(k => MODES[k]).map(k => modeName(k)).join(', ');
+  $('rotList').innerHTML = rotationPlan(now, 2).map(e => {
+    const live = e.at <= now, when = live ? t(e.kind === 'week' ? 'rotThisWeek' : 'rotWeekendNow') : rotDay(e.at);
+    const maps = e.mapsOut ? `<small>${esc(t('rotMapsOut', { m: e.mapsOut.map(id => t('map_' + id)).join(', ') }))}</small>` : '';
+    return `<li class="${live ? 'live' : ''}"><em>${esc(when)}</em><span>${esc(list(e.modes))}</span>${maps}</li>`;
+  }).join('');
+}
+rotBadge(); setInterval(rotBadge, 60000);
+$('rotStamp').onclick = (e) => { e.stopPropagation(); const n = $('rotNote'); if (n.hidden) rotFill(); n.hidden = !n.hidden; $('rotStamp').setAttribute('aria-expanded', String(!n.hidden)); };
+document.addEventListener('click', (e) => { if (!e.target.closest?.('#rotNote') && !$('rotNote').hidden) { $('rotNote').hidden = true; $('rotStamp').setAttribute('aria-expanded', 'false'); } });
 $('evStamp').onclick = (e) => { e.stopPropagation(); const n = $('evNote'); n.hidden = !n.hidden; $('evStamp').setAttribute('aria-expanded', String(!n.hidden)); };
 document.addEventListener('click', (e) => { if (!e.target.closest?.('#evNote')) { $('evNote').hidden = true; $('evStamp').setAttribute('aria-expanded', 'false'); } });
 $('evPlay').onclick = () => {
@@ -473,6 +547,9 @@ $('evPlay').onclick = () => {
   startGame(soloNet({ mode, map: c.map || 'auto', bots: Number.isFinite(c.bots) && c.bots > 0 ? c.bots : 7, difficulty: c.difficulty || 1, mut: G.evNow() }), settings.name || (rovexGuest() ? rovexGuestName() : t('youCap')));
 };
 evBadge(); setInterval(evBadge, 60000);
+mountAdvent($); // 27/11 b: Calendario do Advento (carimbo na tela inicial)
+mountNatalHud(); // 27/11 b: tema de Natal da tela (pisca-pisca, neve na borda, touca no titulo)
+preloadLookGlb(); // 27/11 b: Touca de Noel e Cachecol (Blender) carregam no menu, nunca na partida
 
 // uma conta, um aparelho (02/11, pedido dele): logado, o jogo avisa a Rovex a cada 60 s. Outro aparelho jogando
 // com a mesma conta = popup (Contestar passa a conta pra este aparelho; o outro recebe o mesmo aviso no proximo toque)
@@ -501,15 +578,17 @@ $('dupReset').onclick = async () => {
 };
 setTimeout(() => dupCheck(), 1500);
 setInterval(() => { if (!document.hidden) dupCheck(); }, 60000);
+figSetPush(pushSoon); addEventListener('rovex-me', () => figReload()); /* 26/11: Figurinhas sobem com o save e recarregam quando a conta troca o save */
 startPresence(presenceText); // Rich Presence da Rovex: modo, mapa, placar, round e K/D (src/presence.js)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) dupCheck(); }); // voltou pra aba: confere na hora
 
 function chEvent(e) {
   if (G.state !== 'game' || G.tutorial || G.range) return; // treino e campo de tiro nao contam desafio
+  figEvent(e); // 26/11: Figurinhas contam os mesmos eventos dos desafios
   for (const c of track(e)) {
     // elite rastreado: cada avanco aparece na tela (sem XP ainda)
     if (c.kind === 'eliteProg') { hud.eliteTrack(t('el_' + c.id, { n: c.n }), c.prog, c.n); continue; }
-    if (G.matchLog) (G.matchLog.zp ||= []).push({ k: c.kind, id: c.id }); // o fim da partida pede o deposito
+    if (G.matchLog && c.kind !== 'camoCh') (G.matchLog.zp ||= []).push({ k: c.kind, id: c.id }); // o fim da partida pede o deposito (desafio de camuflagem so da XP)
     c.xp *= xpMult();
     G.matchXp = (G.matchXp || 0) + c.xp;
     logXp('challenge', c.xp);
@@ -518,6 +597,10 @@ function chEvent(e) {
     if (c.kind === 'elite') hud.eliteTrack(t('el_' + c.id, { n: c.n }), 1, 1, true);
     const name = r ? (r.slot === 'look' ? t('look') + ': ' + t('lk_' + r.id.replace(':', '_')) : r.slot === 'bp' ? t(r.id) : r.slot === 'tracer' ? t('s_tracer') + ': ' + t('tr_' + r.id.slice(3)) : r.slot === 'ammo' ? t('slot_ammo') + ': ' + t('am_' + r.id.slice(3)) : r.slot === 'camo' ? t('camo_' + r.id) : partName(r.slot, r.id)) : c.kind === 'mission' ? t(misKey(missionById(c.id)), { n: missionById(c.id).n, w: c.wpn ? wName(c.wpn) : '' }) : t('ch_' + c.id, { n: '', w: c.wpn ? wName(c.wpn) : '' }).replace(/\s+/g, ' ');
     const shotU = r && r.slot !== 'tracer' && r.slot !== 'look' ? { slot: r.slot, id: r.id, wpn: r.wpn || G.player?.wpn || 'smg' } : null; // 15/11: foto pela fila (fora do quadro)
+    if (c.kind === 'camoCh' && c.tier) { // 27/11: Ouro e Diamante do desafio de camuflagem = cartaz grande + fanfarra
+      laterShot(shotU, (img) => { logUnlock(t('chUnlocked'), name, img); hud.eliteBanner({ title: t(c.tier === 'diamond' ? 'cmcDiamond' : 'cmcGold'), name, sub: wName(c.wpn), xp: c.xp, img }); audio.fanfare(0.85); });
+      G.loadouts = matchLoadouts(); sendLoadout(); continue;
+    }
     if (c.kind === 'elite') {
       // elite: cartaz lendario com a arma ganha + fanfarra comica
       const bp = r && BLUEPRINTS[r.id];
@@ -545,6 +628,7 @@ function tutorialReward() {
 
 function gainXp(kind, wpn = null, mult = 1) {
   if (G.state !== 'game' || G.tutorial || G.range) return; // treino e campo de tiro nao dao XP
+  if (kind === 'plant' || kind === 'defuse' || kind === 'zone' || kind === 'revive' || kind === 'blimpDown') figEvent({ type: kind }); // 26/11: Figurinhas
   // Noite dos Borroes: o jogador ganha 20% nos abates de vilao, a ARMA ganha cheio (o foco e upar arma);
   // Rascunho: a arma e a de fabrica, entao o XP vai pro modelo de fabrica (Estalo etc.), nao pro montado no Arsenal
   const night = G.mode === 'borroes', base = Math.round((XP[kind] || 0) * mult * xpMult());
@@ -559,7 +643,7 @@ function gainXp(kind, wpn = null, mult = 1) {
   // Armas, pega do chao, do caixote ou do battle royale upava o Trovao equipado e a Garoa ficava parada. Agora vai pro modelo NA MAO
   let inHand = null; try { const b = WEAPONS[wpn] && CATEGORY[wpn] ? G.player?.lo?.(wpn)?.body : null; if (b && CATEGORY[wpn].bodies.includes(b)) inHand = b; } catch { /* sem arma montada */ }
   const wx = wboostInfo().active && boostCounts() ? 2 : 1; // 19/11: ficha de XP de ARMA em dobro (so o modelo na mao; a conta nao muda)
-  addXp(kind, amount, WEAPONS[wpn] ? wpn : null, ras ? G.boxBody?.get(G.myId)?.[wpn] || CATEGORY[wpn].bodies[0] : inHand, (night ? base : amount) * wx);
+  addXp(kind, amount, WEAPONS[wpn] ? wpn : null, ras ? (v => BM_ALL[v]?.lo.body || v)(G.boxBody?.get(G.myId)?.[wpn]) || CATEGORY[wpn].bodies[0] : inHand, (night ? base : amount) * wx);
   if (kind !== 'kill' && kind !== 'head') hud.xpPop(`+${amount} ${t('xp_' + kind)}`); // abate e cuca vao no cartao do lado da mira (hud.killTag)
   if (boostSync()) hud.message(t('boostGot'), 2.6); // subiu num nivel do Pass que paga ficha
   return amount;
@@ -578,7 +662,7 @@ function unlocksAt(wpn, wLevel, pLevel, only = null) {
     if (only !== 'body' && wLevel === partReq(1, 'convMax') && CATEGORY[wpn].bodies.some(b => convOptions(b).includes('convMax'))) out.push({ slot: 'conv', id: 'convMax', wpn, name: partName('conv', 'convMax') }); // 13/11
     if (only !== 'body') for (const [id, lv] of Object.entries(MUZZLE_LVL)) if (lv === wLevel && CATEGORY[wpn].bodies.some(b => muzzleOptions(b).includes(id))) out.push({ slot: 'muzzle', id, wpn, name: partName('muzzle', id) });
     if (only !== 'body' && wpn !== 'melee') for (const [id, lv] of Object.entries(AMMO_LVL)) if (lv === wLevel && (!AMMO[id].only || AMMO[id].only === wpn)) out.push({ slot: 'ammo', id, wpn, name: t('am_' + id) });
-    if (only !== 'body') for (const c of CAMOS) if (c.req && c.req.wpn === wLevel && !c.req.player) out.push({ slot: 'camo', id: c.id, wpn, name: t('camo_' + c.id) });
+    if (only !== 'body') for (const c of CAMOS) if (c.req && c.req.wpn === wLevel && !c.req.player && !cgCam(wpn, c)) out.push( /* 27/11: camo do desafio de camuflagem nao abre por nivel */{ slot: 'camo', id: c.id, wpn, name: t('camo_' + c.id) });
   }
   const cur = wpn || G.player?.wpn || 'smg';
   if (pLevel) for (const c of CAMOS) if (c.req && c.req.player === pLevel) out.push({ slot: 'camo', id: c.id, wpn: CATEGORY[cur] ? cur : 'smg', name: t('camo_' + c.id) });
@@ -704,6 +788,7 @@ onProgress((e) => {
   audio.duck(0.3, 1.6);
   if (e.levelUp) hud.stampText(t('levelUp', { n: e.levelUp }));
   // 14/11 (pedido dele: gancho por nivel): equipamento de campo que o nivel novo libera ganha aviso proprio (o painel de desbloqueio e so de peca de arma)
+  if (e.levelUp) { const ns = Object.entries(SKILLS).filter(([, K]) => K.lvl > (e.levelFrom || 0) && K.lvl <= e.levelUp); if (ns.length) setTimeout(() => hud.message(t('skillUnl', { w: ns.map(([id]) => t('sk_' + id)).join(', ') }), 3.5), 5400); } // 25/11: skill nova avisa tambem
   if (e.levelUp) { const nf = Object.entries(FIELD).filter(([, F]) => F.lvl > (e.levelFrom || 0) && F.lvl <= e.levelUp); if (nf.length) setTimeout(() => hud.message(t('fieldUnl', { w: nf.map(([id]) => t('fd_' + id)).join(', ') }), 3.5), 1600); }
   if (e.wpnUp) hud.message(t('wpnUp', { w: e.body && CATEGORY[e.wpn]?.bodies.includes(e.body) ? partName('body', e.body) : wName(e.wpn), n: e.wpnUp }), 2.6);
   // todos os niveis ganhos de uma vez (subir 2 niveis num abate tambem anuncia o do meio)
@@ -739,7 +824,7 @@ function gunName(id, wpn) {
   if (!WEAPONS[wpn]) return t('w_' + wpn);
   if (wpn === 'fists' || wpn === 'minigun') return wName(wpn);
   if (G.mode === 'gungame') { const pl = G.snap?.players?.find(x => x.id === id); const b = G.ladder[Math.min(pl?.gunLvl || 0, G.ladder.length - 1)]?.body; if (b) return partName('body', b); }
-  if (G.mode === 'borroes' && G.snap?.bor && !G.snap.bor.art && CATEGORY[wpn]) return partName('body', G.boxBody?.get(id)?.[wpn] || CATEGORY[wpn].bodies[0]); // Rascunho: modelo de fabrica (ou o da Caixa)
+  if (G.mode === 'borroes' && G.snap?.bor && !G.snap.bor.art && CATEGORY[wpn]) { const v = G.boxBody?.get(id)?.[wpn], B = BM_ALL[v]; return B ? partName('body', B.lo.body) + ' ' + (getLang() === 'pt' ? B.pt : B.en) : partName('body', v || CATEGORY[wpn].bodies[0]); } // 27/11 b: variante da Caixa = nome da variante. Rascunho: modelo de fabrica (ou o da Caixa)
   const bp = id === G.myId ? G.player?.brBp?.[wpn] : G.remoteBp.get(id)?.[wpn];
   if (bp) return t(bp);
   const lo = id === G.myId ? G.player?.lo?.(wpn) : G.remoteLo.get(id)?.[wpn];
@@ -844,7 +929,10 @@ function setMap(id) {
   G.M = getMap(id);
   preloadMap(id); // ja comeca a baixar o modelo do Blender (Draco) enquanto o lobby roda
   world && world.dispose(); objectives && objectives.dispose();
+  if (G.galFX) { scene.remove(G.galFX.group); G.galFX.dispose(); G.galFX = null; } // 27/11: clima do Galinheiro sai com o mapa
   world = buildWorld(scene, G.M); if (import.meta.env.DEV) window.__W = world; // teste: varredura dos mapas
+  blobMesh(scene); // Q2: sombra redonda (fica na cena: o programa entra no aquecimento)
+  { const w = world; w.ready.then(() => { if (world === w) try { w.bakeShadow(renderer); } catch (e) { console.warn('[sombra]', e); } }); } // Q2: sombra do sol gravada com o modelo no lugar
   objectives = buildObjectives(scene, G.M);
   brView && brView.dispose(); brView = G.brView = G.M.id === 'ilha' ? new BrView(scene, G.M) : null; // loot, caixote e iris do battle royale
   fieldView && fieldView.dispose(); fieldView = G.fieldView = new FieldView(scene); // molas, buracos e guarda-chuvas
@@ -1041,7 +1129,7 @@ function onSnap(s) {
   // (menor atraso) e sobe devagar (relogios andam um pouco diferente). Sem 'sc' (servidor velho) fica como antes
   if (G.net?.ws && Number.isFinite(s.sc)) { const o = performance.now() - s.sc * 1000; G.svOff = G.svOff == null || o < G.svOff || o - G.svOff > 1000 ? o : G.svOff + (o - G.svOff) * 0.002; } // relogio do servidor recomecou (sala nova): pega o novo na hora
   if (s.mut !== G.mutSeen) { G.mutSeen = s.mut; if (s.mut && G.state === 'game') { hud.message(t('evOn', { e: t('ev_' + s.mut) }), 3.5); audio.play('ringbell', { vol: 0.6, ui: true }); } } // evento de fim de semana: anuncia na entrada
-  { const wasBz = G.blitz; G.mode = s.mode; G.duo = !!s.duo; G.bounce = !!s.bounce; G.bOpen = !!s.bOpen; G.blitz = s.blitz || false; G.hc = s.hc || false; document.body.classList.toggle('hc', !!G.hc && G.state === 'game'); document.body.classList.toggle('bhop', s.mode === 'bhop' && G.state === 'game'); /* 19/11: Preto no Branco (sem HUD) */ if (!wasBz && G.blitz && G.state === 'game') audio.music(true, matchTrack()); } // blitz chegou depois do inicio: troca pra trilha dele
+  { const wasBz = G.blitz; G.mode = s.mode; G.duo = !!s.duo; G.bounce = !!s.bounce; G.bOpen = !!s.bOpen; G.blitz = s.blitz || false; G.hc = s.hc || false; { const tp = !!s.top; if (tp !== !!G.top) { G.top = tp; G.topView = tp; topViewClass(); } if (tp && (G.skills?.length || G.field || G.streaks?.length)) { G.skills = []; G.field = null; G.streaks = []; setFieldHud(null); } } /* 27/11 b (pedido dele): Galinheiro sem skill, equipamento de campo e sequencia */ /* 27/11: Galinheiro (camera de cima) */ document.body.classList.toggle('hc', !!G.hc && G.state === 'game'); document.body.classList.toggle('hc-obj', G.hc === 'pnb_ctf' || G.hc === 'pnb_dom'); /* 25/11: P&B de objetivo mostra os marcadores */ document.body.classList.toggle('bhop', s.mode === 'bhop' && G.state === 'game'); /* 19/11: Preto no Branco (sem HUD) */ if (!wasBz && G.blitz && G.state === 'game') audio.music(true, matchTrack()); } // blitz chegou depois do inicio: troca pra trilha dele
   if (s.map && s.map !== G.M.id) setMap(s.map);
   const seen = new Set();
   for (const p of s.players) {
@@ -1099,9 +1187,10 @@ function onSnap(s) {
     const rbp = G.mode === 'br' ? G.remoteBp.get(p.id)?.[p.wpn] : null;
     const ras = G.mode === 'borroes' && G.snap?.bor && !G.snap.bor.art && CATEGORY[p.wpn] && p.wpn !== 'melee'; // Rascunho: todo mundo com a arma de fabrica (pistola = Estalo)
     const rb = ras && G.boxBody?.get(p.id)?.[p.wpn];
-    const lo = G.mode === 'gungame' ? { body: G.ladder[Math.min(p.gunLvl || 0, G.ladder.length - 1)].body } : ras ? ((G.rasLo ||= {})[p.wpn + rb] ||= infectLoadout(p.wpn, rb ? { body: rb } : undefined)) : rbp ? bpLoadout(rbp) : G.remoteLo.get(p.id)?.[p.wpn] || null;
+    const lo = G.mode === 'gungame' ? { body: G.ladder[Math.min(p.gunLvl || 0, G.ladder.length - 1)].body } : ras ? ((G.rasLo ||= {})[p.wpn + rb] ||= boxLoadout(p.wpn, rb)) : rbp ? bpLoadout(rbp) : G.remoteLo.get(p.id)?.[p.wpn] || null;
     const loKey = p.wpn + JSON.stringify(lo);
     r.lo = lo; r.ad = p.ad || 0; r.ca = p.ca || 0;
+    if (r.headGone && p.alive) { r.headGone = false; if (r.char?.head) r.char.head.visible = true; } // 27/11 b: renasceu com a cabeca de volta (headshot estoura)
     if (r.char.gun?.userData.provisional && arsenalLoaded()) r.loKey = null; // 08/11: arma montada com pacote faltando: remonta a certa
     if (r.loKey !== loKey) { const was = r.wpn; r.loKey = loKey; r.wpn = p.wpn; r.char.setWeapon(p.wpn, lo); warmLater(r.char.gunHolder); if (was && was !== p.wpn && r.char.gun?.userData.saber) { r.char.gun.userData.saber.ignite(); audio.play('saber_on', { pos: r.pos, vol: 0.6, key: 'sbo' + p.id, max: 1 }); } }
   }
@@ -1122,11 +1211,12 @@ function onSnap(s) {
   // casa pelo id: agora tem dirigivel e balao bombardeiro (pela posicao na lista um virava o outro)
   const blIds = new Set(bl.map(b => b.id));
   // 14/11 (pedido dele): o bombardeiro que acaba o tempo tambem cai murchando (antes sumia de uma vez); o resto sai como sempre
-  G.blimpMeshes = G.blimpMeshes.filter(m => { if (blIds.has(m.userData.id)) return true; if (m.userData.bomber && G.state === 'game') (G.wrecks ||= []).push({ m, t: 0, vy: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.5), boomT: 0.15, s0: m.scale.clone() }); else scene.remove(m); return false; });
+  G.blimpMeshes = G.blimpMeshes.filter(m => { if (blIds.has(m.userData.id)) return true; if (m.userData.heli && G.state === 'game') { (G.wrecks ||= []).push({ m, t: 0, leave: true }); return false; } /* 25/11: helicoptero acaba o tempo e vai embora subindo */ if (m.userData.bomber && G.state === 'game') (G.wrecks ||= []).push({ m, t: 0, vy: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.5), boomT: 0.15, s0: m.scale.clone() }); else scene.remove(m); return false; });
   for (const b of bl) {
     let m = G.blimpMeshes.find(x => x.userData.id === b.id);
+    if (m?.userData.heli?.fallback && heliReady()) { const old = m; m = heliMesh(old.userData.team); m.position.copy(old.position); m.rotation.copy(old.rotation); Object.assign(m.userData, { ...old.userData, heli: m.userData.heli, hitR: m.userData.hitR }); scene.remove(old); scene.add(m); G.blimpMeshes[G.blimpMeshes.indexOf(old)] = m; } // 25/11: nasceu antes do helicoptero.glb chegar = troca pelo modelo
     const at = b.k === 'sentry' ? [b.pos[0], b.pos[1] + 1, b.pos[2]] : b.k === 'beacon' ? [b.pos[0], b.pos[1] + 0.4, b.pos[2]] : b.pos; // sentinela: centro do corpo (o tiro mira ali)
-    if (!m) { m = b.k === 'beacon' ? beaconMesh(b.team) : b.k === 'sentry' ? sentryMesh(b.team) : b.k === 'bomber' ? bomberMesh(b.team) : fx.blimpMesh(b.team); m.position.fromArray(at); m.userData.bomber = b.k === 'bomber'; if (b.k === 'sentry') m.rotation.y = b.yaw || 0; scene.add(m); G.blimpMeshes.push(m); }
+    if (!m) { m = b.k === 'beacon' ? beaconMesh(b.team) : b.k === 'sentry' ? sentryMesh(b.team) : b.k === 'bomber' ? bomberMesh(b.team) : b.k === 'heli' ? heliMesh(b.team) : fx.blimpMesh(b.team); if (b.k === 'heli') { m.rotation.order = 'YXZ'; m.rotation.y = b.yaw || 0; } /* 26/11: rumo, depois arfagem e rolagem (inclinacao certa pros dois lados) */ m.position.fromArray(at); m.userData.bomber = b.k === 'bomber'; if (b.k === 'sentry') m.rotation.y = b.yaw || 0; scene.add(m); G.blimpMeshes.push(m); }
     Object.assign(m.userData, { to: at, id: b.id, owner: b.owner, team: b.team, hp: b.hp, yaw: b.yaw, kind: b.k });
   }
   G.strikes?.sync(s, (x, z) => floorAt(G.M, x, z));
@@ -1138,7 +1228,7 @@ function onSnap(s) {
     else G.myCar = null;
   }
   // Roube o Cofre: cofre, van, bolsas e barra; quem esta com a bolsa fica lento e so de pistola (player.js)
-  if (s.heist) { G.heistView ||= new HeistView(scene); if (s.heist.kind === 'train' && G.heistView) G.heistView.trainSt = s.heist.tr?.[0] ?? 2; G.heistView.sync(s.heist, (id) => id === G.myId ? G.player?.pos : G.remotes.get(id)?.pos, G.myId); if (G.player) { const mine = s.heist.bags.some(b => b[1] === 1 && b[2] === G.myId); if (s.heist.kind === 'smuggle') { if (mine && !G.player.crated) hud.message(t('smCarry'), 2.6); G.player.crated = mine; G.player.bagged = false; } else { const jw = mine && s.heist.bags.some(b => b[1] === 1 && b[2] === G.myId && b[5]); if (jw && !G.player.jeweled) hud.message(t('trJewelCarry'), 2.6); G.player.jeweled = jw; G.player.crated = false; G.player.bagged = mine; if (G.player.bagged && G.player.wpn !== 'pistol') G.player.equip('pistol'); } } }
+  if (s.heist) { G.heistView ||= new HeistView(scene); G.heistView.siteOf ||= (i) => (G.M?.lootCars ? carSite(G.M, CAR_IDS[i]) : null); G.heistView.doorsOf ||= (i) => (G.M?.lootCars ? carDoors(G.M, CAR_IDS[i]) : []); /* 26/11: todas as portas */ /* 25/11: ponto da bomba de cada vagao */ if (s.heist.kind === 'train' && G.heistView) G.heistView.trainSt = s.heist.tr?.[0] ?? 2; G.heistView.sync(s.heist, (id) => id === G.myId ? G.player?.pos : G.remotes.get(id)?.pos, G.myId); if (G.player) { const mine = s.heist.bags.some(b => b[1] === 1 && b[2] === G.myId); if (s.heist.kind === 'smuggle') { if (mine && !G.player.crated) hud.message(t('smCarry'), 2.6); G.player.crated = mine; G.player.bagged = false; } else { const jw = mine && s.heist.bags.some(b => b[1] === 1 && b[2] === G.myId && b[5]); if (jw && !G.player.jeweled) hud.message(t('trJewelCarry'), 2.6); G.player.jeweled = jw; G.player.crated = false; G.player.bagged = mine; if (G.player.bagged && G.player.wpn !== 'pistol') G.player.equip('pistol'); } } }
   else if (G.heistView) { G.heistView.dispose(); G.heistView = null; if (G.player) { G.player.bagged = false; G.player.crated = false; G.player.jeweled = false; } }
   // Noite dos Borroes: portas, armas na parede, leite, pocas, bolas de tinta e rolos
   if (s.bor) { if (!G.borView) { G.borView = new BorView(scene, G.M); G.borView.setNames((w) => gunName(G.myId, w), (w) => G.player?.lo(w)); } G.borView.sync(s.bor); }
@@ -1235,10 +1325,11 @@ function onEvent(e) {
       if (e.id !== 'blimp' && !isSilenced(G.remoteLo.get(e.id)?.[e.wpn])) G.seen.set(e.id, G.t + 2.2); // 13/11 (pedido dele): silenciador (posto ou de fabrica) nao acende no minimapa; outro bocal ou sem bocal acende
       else { const bm = G.blimpMeshes.find(m => m.userData.dg && m.position.distanceToSquared(tmpV.fromArray(e.o)) < 900); if (bm) { bm.userData.aim = e.e; bm.userData.dg.aim(e.e, 1); bm.updateMatrixWorld(true); e.o = bm.userData.dg.muzzle.getWorldPosition(new THREE.Vector3()).toArray(); } } // o tiro sai da boca da metralhadora
       const r = G.remotes.get(e.id);
+      r?.char?.fanShot?.(); // 23/11: fanning do revolver com Turbo visto de fora
       if (G.specVm && G.specVm.startsWith(e.id + '|') && !G.player?.alive) vm.fire((WEAPONS[e.wpn]?.kick || 1) * 1.3);
       const rBody = G.remoteBp.get(e.id)?.[e.wpn] ? null : G.remoteLo.get(e.id)?.[e.wpn]?.body, rvBody = e.wpn === 'pistol' && (rBody === 'pistol_10' || rBody === 'pistol_5') /* Bico Longo virou revolver (06/11) */, aaBody = e.wpn === 'shotgun' && rBody === 'shotgun_3', lzBody = e.wpn === 'pistol' && rBody === LASER_BODY;
       const rTr = lzBody ? 'laser' : tracerOf(G.remoteLo.get(e.id)?.[e.wpn]), rSnd = lzBody ? 'laser' : rvBody ? 'revolver' : rBody === 'pistol_13' && e.wpn === 'pistol' ? 'revolver2' : aaBody ? 'aa12' : audio.gunSound(rBody, e.wpn); // som proprio do modelo
-      const rSilOn = isSilenced(G.remoteLo.get(e.id)?.[e.wpn]), rSil = rSilOn && !lzBody ? (INTEGRAL_SIL.includes(rBody) ? audio.gunSound(rBody, null) : null) || audio.silSound(e.wpn) : null; // 13/11: silenciador de fabrica (Psiu, Sussurro) = tiro abafado proprio
+      const rSilOn = isSilenced(G.remoteLo.get(e.id)?.[e.wpn]), rSil = rSilOn && !lzBody ? (INTEGRAL_SIL.includes(rBody) ? audio.gunSound(rBody, null) : null) || audio.silSound(SIL_AS_RIFLE.includes(rBody) ? 'rifle' : e.wpn) : null; /* 25/11: VKS e VSS usam o silenciador dos fuzis */ // 13/11: silenciador de fabrica (Psiu, Sussurro) = tiro abafado proprio
       audio.play(rSil || rSnd, { pos: e.o, vol: inGame ? 0.75 : 0.12, key: 'rgun' + e.id, max: 2, muffle: rSilOn && !rSil, dry: !!rSil });
       const rg = r?.char.gun?.userData; if (rg?.drum) rg.drum.rotation.z += Math.PI / 3; // tambor do revolver gira no boneco tambem
       r?.char?.fired?.(); // 19/11: atirou = sai do idle (olhada na arma)
@@ -1246,6 +1337,7 @@ function onEvent(e) {
         const mz = r?.char.gun?.userData.muzzle;
         const o = mz ? mz.getWorldPosition(new THREE.Vector3()).toArray() : e.o;
         fx.bullet(o, e.e, rTr, e.wpn);
+        if (G.top && G.topView && inGame && !rSilOn) { const a = (TOP.mzA ||= new THREE.Vector3()).fromArray(o), b = (TOP.mzB ||= new THREE.Vector3()).fromArray(e.e).sub(a).normalize(); fx.muzzle(a, b, 0.8); } // 27/11 b: parceiro atirando visto de cima tambem clareia
         if (inGame) replay.shot(performance.now() / 1000, { id: e.id, o, e: e.e, tracer: rTr, wpn: e.wpn, snd: rSnd });
         if (Math.random() < 0.5) fx.impact(e.e, null);
       }
@@ -1274,6 +1366,10 @@ function onEvent(e) {
           const rel = -(Math.atan2(-dx, -dz) - G.player.yaw);
           hud.hurtFrom(rel);
           G.kickR += Math.sin(rel) * kick * 0.9; // tiro da direita tomba pra esquerda
+          // 27/11 (pedido dele, ideia do COD): o tranco tira a MIRA do lugar (nao volta sozinho): sobe e empurra pro lado oposto ao
+          // tiro. Mirando (ADS) tira menos. Granada/explosao pesa mais
+          const fl = (0.012 + Math.min(0.03, e.dmg / 1600)) * (e.am === 'boom' ? 1.6 : 1) * (1 - 0.45 * (G.player.adsK || 0));
+          G.player.pitch = Math.min(1.5, G.player.pitch + fl * (0.6 + Math.random() * 0.4)); G.player.yaw -= Math.sin(rel) * fl * 0.8 + (Math.random() - 0.5) * fl * 0.5;
         }
         G.shake(0.08 + Math.min(0.2, e.dmg / 300) + (e.am === 'boom' ? 0.15 : 0));
         if (e.burn || e.am === 'fire') ammoFx('fire', 2.4);
@@ -1288,7 +1384,7 @@ function onEvent(e) {
       break;
     case 'kill': {
       if (e.wpn === 'trem' && inGame) modeVoice('train_crushed');
-      if (inGame && !G.tutorial && !G.range) { if (e.v === G.myId) statAdd('deaths'); if (e.a === G.myId && e.streak) statMax('bestStreak', e.streak); } // Perfil
+      if (inGame && !G.tutorial && !G.range) { if (e.v === G.myId) { statAdd('deaths'); figEvent({ type: 'death' }); } if (e.a === G.myId && e.streak) statMax('bestStreak', e.streak); } // Perfil; 26/11: Figurinhas (Saco de Pancada, Sem Arranhao)
       if (inGame && G.matchLog && e.a === G.myId && e.v !== G.myId) { const L = G.matchLog; L.best = Math.max(L.best || 0, e.streak || 0); if (e.head) L.headKills = (L.headKills || 0) + 1; }
       if (e.v === G.myId && (G.mode === 'bomb' || G.mode === 'br') && !G.bounceBack) { $('specBar').hidden = false; $('dead').classList.add('spec'); } // sem renascer: assiste
       if (e.v === G.myId) G.inRing = false; // perdeu no ringue: a parede da iris volta pra quem assiste
@@ -1302,6 +1398,16 @@ function onEvent(e) {
         fx.stars([vPos[0], vPos[1] + 1.2, vPos[2]]);
         fx.word(['PLAFT!', 'SPLASH!', 'CATAPLOFT!'][Math.floor(Math.random() * 3)], [vPos[0], vPos[1] + 2, vPos[2]], 2.2, 0.9);
         audio.play('death', { pos: [vPos[0], vPos[1] + 1, vPos[2]], vol: 0.8, key: 'death', max: 3 });
+        // 27/11 b (pedido dele: headshot = a cabeca estoura e voa liquido de borracha, comico, sem pesar): a cabeca some e sai um
+        // chafariz de tinta preta e gotas creme pra cima, 3 pocas em volta e a palavra. So efeitos em lote ja aquecidos (puff/splat/word):
+        // nenhuma malha, material ou shader novo. Volta a cabeca quando ele renasce (snap)
+        if (e.head && e.v !== G.myId) {
+          const r = G.remotes.get(e.v), hy = vPos[1] + 1.65; if (r?.char?.head) { r.char.head.visible = false; r.headGone = true; }
+          fx.puff([vPos[0], hy, vPos[2]], 14, 0.55, 0x141210, 0.85); fx.puff([vPos[0], hy + 0.2, vPos[2]], 8, 0.38, 0xece9e1, 0.7);
+          for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2, d = 0.8 + Math.random() * 1.2; fx.splat([vPos[0] + Math.cos(a) * d, vPos[1], vPos[2] + Math.sin(a) * d], 0.7 + Math.random() * 0.5); }
+          fx.word(['POP!', 'PLOC!', 'BLURP!'][Math.floor(Math.random() * 3)], [vPos[0], hy + 0.9, vPos[2]], 2.0, 0.8);
+          audio.play('head_pop', { pos: [vPos[0], hy, vPos[2]], vol: 0.85, key: 'hpop', max: 2 }); // som da ElevenLabs (scripts/gen-sfx.mjs)
+        }
       }
       const wn = gunName(e.a, e.wpn);
       // 16/11 (pedido dele): killfeed SEM tag de divisao (fica no placar, lobby e etiqueta)
@@ -1311,7 +1417,11 @@ function onEvent(e) {
       if (e.a === G.myId && inGame) {
         if (e.v !== G.myId) hud.hitmark(!!e.head, true); // hitmarker de abate (13/11)
         if (e.v !== G.myId) setTimeout(() => { const w = G.player?.wpn; if (w) vm.kcKills?.(wpnTracked(w, G.player.lo(w)?.body).k || 0); }); // contador de abates na arma (depois do wpnTrack do mesmo evento)
-        chEvent({ type: 'kill', wpn: e.wpn, head: !!e.head, streak: e.streak || 0, body: G.player?.lo(e.wpn)?.body }); // body: desafio de um modelo (gadgets)
+        { // 25/11: mecanica do abate pros desafios de camo (colateral = 2o abate do mesmo tiro, deslizando, no ar, de longe, sem mirar, logo depois de fisgar)
+          const P = G.player, now = performance.now(), col = e.v !== G.myId && G.lastKillT && now - G.lastKillT < 90 && G.lastKillW === e.wpn; if (e.v !== G.myId) { G.lastKillT = now; G.lastKillW = e.wpn; }
+          const far = !!(vPos && P?.pos && Math.hypot(vPos[0] - P.pos[0], vPos[2] - P.pos[2]) > 40);
+          chEvent({ type: 'kill', wpn: e.wpn, head: !!e.head, streak: e.streak || 0, body: P?.lo(e.wpn)?.body, collat: !!col, slide: (P?.slideT || 0) > 0, air: P ? !P.onGround && !P.hook : false, far, hip: (P?.adsK ?? 1) < 0.3, hooked: (P?.hookFoeT || 0) > now - 4000 }); // body: desafio de um modelo (gadgets)
+        }
         G.player?.scavenge?.(); // skill catador
         // multiabate: 3 derrubados em 4 s (desafio de elite)
         const now = performance.now() / 1000;
@@ -1378,6 +1488,7 @@ function onEvent(e) {
     case 'bhGo': if (inGame) { hud.stampText(t('bhGo'), ''); audio.play('ui_click', { ui: true, vol: 0.9 }); } break; // 19/11: saiu da largada = relogio correndo
     case 'bhDone': {
       const tt = fmtRace(e.t);
+      if (e.id === G.myId && inGame && !G.tutorial && !G.range) figEvent({ type: 'bhDone', rec: !!e.rec }); // 26/11: Figurinhas (Gato de Telhado, Cronometro Quebrado)
       if (e.id === G.myId && inGame) { hud.stampText(t(e.rec ? 'bhRecord' : 'bhFinish'), tt); audio.play(e.rec ? 'levelup' : 'unlock', { ui: true, vol: 0.8, jitter: 0 }); }
       else if (inGame) hud.feed(`<span class="${teamCls(e.id)}">${esc(nameOf(e.id))}</span> ${t('bhFeed', { t: tt })}`, false);
       break;
@@ -1394,16 +1505,22 @@ function onEvent(e) {
     case 'flame': // lanca-chamas de outro (o meu desenha na hora em que aperto)
       if (inGame && e.id !== G.myId && e.o && e.d) { fx.flame(e.o, e.d); if (Math.random() < 0.5) audio.play('flamer', { pos: e.o, vol: 0.5, key: 'flamer', max: 2 }); }
       break;
+    case 'projOut': // Especiais (25/11): XM25 / Besta de outro jogador
+      if (inGame && e.id !== G.myId) audio.play(audio.gunSound(G.remoteLo.get(e.id)?.special?.body, 'shotgun'), { pos: e.pos, vol: 0.85, key: 'proj', max: 3 });
+      break;
+    case 'boltHit': // flecha da Besta: faisca e estalo onde bateu
+      if (inGame) { fx.impact(e.pos, null); audio.play('hit', { pos: e.pos, vol: 0.45, key: 'bolt', max: 2 }); }
+      break;
     case 'rocketOut': // Bazuca de outro: o chiado sai de onde ele esta
       if (inGame && e.id !== G.myId) audio.play('rocket', { pos: e.pos, vol: 0.9, key: 'rocket', max: 3 });
       break;
     case 'rocketBoom': { // foguete estourou: explosao grande, KABUM! e, no acerto direto, o boneco voa
       if (!inGame) break;
-      fx.explosion(e.pos); fx.explosion([e.pos[0] + 0.8, e.pos[1] + 0.7, e.pos[2]]); fx.word('KABUM!', [e.pos[0], e.pos[1] + 1.4, e.pos[2]], 2.4, 0.9);
+      fx.explosion(e.pos); if (!e.small) fx.explosion([e.pos[0] + 0.8, e.pos[1] + 0.7, e.pos[2]]); fx.word(e.small ? 'BUM!' : 'KABUM!', [e.pos[0], e.pos[1] + 1.4, e.pos[2]], e.small ? 1.4 : 2.4, 0.9); // small: granada do XM25 (25/11)
       audio.play('explosion', { pos: e.pos, vol: 1, key: 'boom', max: 3 });
       if (G.player && G.player.alive) {
         const p = G.player.pos, c = [p[0], p[1] + 0.9, p[2]], d = Math.hypot(c[0] - e.pos[0], c[1] - e.pos[1], c[2] - e.pos[2]);
-        if (d < 30) G.shake(0.7 * (1 - d / 30));
+        if (d < 34) G.shake(0.95 * Math.pow(1 - d / 34, 1.2)); // 27/11 (pedido dele): Rojao/RPG perto treme forte
         if (d < 5.5) { const k = (1 - d / 5.5) * 9 / Math.max(d, 0.6); G.player.impulse([(c[0] - e.pos[0]) * k, 3 + (1 - d / 5.5) * 5, (c[2] - e.pos[2]) * k]); }
       }
       break;
@@ -1415,7 +1532,7 @@ function onEvent(e) {
       if (G.player && G.player.alive) {
         const p = G.player.pos, c = [p[0], p[1] + 0.9, p[2]];
         const d = Math.hypot(c[0] - e.pos[0], c[1] - e.pos[1], c[2] - e.pos[2]);
-        if (d < 25) G.shake(0.5 * (1 - d / 25));
+        if (d < 28) G.shake(0.8 * Math.pow(1 - d / 28, 1.2)); // 27/11 (pedido dele): granada perto treme forte
         if (d < 6.5) { const k = (1 - d / 6.5) * 9 / Math.max(d, 0.6); G.player.impulse([(c[0] - e.pos[0]) * k, 3 + (1 - d / 6.5) * 5, (c[2] - e.pos[2]) * k]); }
       }
       break;
@@ -1428,7 +1545,7 @@ function onEvent(e) {
         const eye = G.player.eyePos();
         const d = Math.hypot(eye[0] - e.pos[0], eye[1] - e.pos[1], eye[2] - e.pos[2]);
         if (d < 15 && hasLOS(G.M, eye, e.pos)) {
-          const f = new THREE.Vector3(); camera.getWorldDirection(f);
+          const f = aimDirG(new THREE.Vector3()); // Galinheiro: pra onde o boneco olha
           const to = new THREE.Vector3(e.pos[0] - eye[0], e.pos[1] - eye[1], e.pos[2] - eye[2]).normalize();
           const face = Math.max(0, f.dot(to));
           G.flashT = Math.max(G.flashT, (0.8 + face * 2.6) * (1 - d / 15) + 0.3);
@@ -1472,6 +1589,7 @@ function onEvent(e) {
       if (!inGame) break;
       const sm = G.snap?.heist?.kind === 'smuggle';
       if (e.act === 'bank') { const k = teamKey(sm ? 'crate' : 'cash', G.snap?.heist?.atk); if (k) modeVoice(k); } // narrador: "time X roubou o dinheiro"
+      if (e.act === 'bank' && e.id === G.myId && !G.tutorial && !G.range) figEvent({ type: 'bank', jw: !!e.jw }); // 26/11: Figurinhas (Dedos de Seda, Brilho no Bolso)
       if (e.act === 'take') { if (e.id === G.myId) { if (!sm && !e.jw) hud.message(t('hsYouBag'), 2.4); audio.play('pickup', { ui: true, vol: 0.7 }); } else hud.message(t('hsTake', { n: nameOf(e.id) }), 1.8); }
       else if (e.act === 'drop') { hud.message(t('hsDrop'), 1.8); audio.play('land', { pos: e.pos, vol: 0.8 }); }
       else if (e.act === 'return') hud.message(t('hsReturn'), 1.8);
@@ -1482,6 +1600,12 @@ function onEvent(e) {
     case 'trainSoon': if (inGame) { hud.alert(t('trSoonT'), t('trSoonS'), 'enemy'); modeVoice('train_soon', true); audio.play('trainwhistle', { pos: [-40, 3, 0], vol: 0.55 }); } break;
     case 'trainArrive': if (inGame) hud.message(t('trArrive'), 2.4); break;
     case 'trainOpen': if (inGame) { const atk = e.atk === G.myTeam; hud.alert(t('trOpenT'), t(atk ? 'trOpenAtk' : 'trOpenDef'), atk ? (G.myTeam || 'red') : 'enemy'); modeVoice('train_open', true); } break;
+    case 'trBomb': if (inGame) { // 25/11 (pedido dele): bomba na porta dos vagoes de saque
+      const atk = G.myTeam === G.snap?.heist?.atk, car = t('trCar_' + e.car);
+      if (e.act === 'plant') { hud.alert(t('trBombPlantT', { c: car }), t(atk ? 'trBombPlantAtk' : 'trBombPlantDef', { s: e.fuse || 20 }), atk ? (G.myTeam || 'red') : 'enemy'); audio.play('flag', { ui: true, vol: 0.7, rate: 0.8 }); modeVoice('bombplant', true); if (e.id === G.myId) gainXp('plant'); }
+      else if (e.act === 'defuse') { hud.feed(esc(t('trBombDefused', { n: nameOf(e.id), c: car }))); modeVoice('bombdefuse', true); if (e.id === G.myId) gainXp('defuse'); }
+      else if (e.act === 'boom') { audio.play('tr_breach', { ui: true, vol: 0.8, key: 'trbreach', max: 1 }); /* 26/11: aviso de porta arrombada */ fx.explosion(e.pos); fx.explosion([e.pos[0] + 0.9, e.pos[1] + 1.2, e.pos[2] + 1.2]); fx.explosion([e.pos[0] - 0.9, e.pos[1] + 2, e.pos[2] + 1.6]); fx.word('KABUM!', [e.pos[0], e.pos[1] + 3, e.pos[2]], 2.4, 0.9); audio.play('explosion', { pos: e.pos, vol: 1, rate: 0.8, key: 'boom', max: 3 }); G.shake(0.5); hud.message(t('trBombOpen', { c: car }), 2.6); }
+    } break;
     case 'trainClosing': if (inGame) { hud.alert(t('trCloseT'), t('trCloseS'), 'enemy'); modeVoice('train_closing', true); G.shake(0.12); } break;
     case 'trainEject': if (inGame && e.id === G.myId && G.player) { G.player.pos = [...e.pos]; G.player.vel = [0, 0, 0]; G.player.onGround = true; hud.message(t('trEjected'), 2.6); audio.play('whoosh', { ui: true, vol: 0.6 }); G.shake(0.3); } break;
     case 'trainLeave': if (inGame) hud.message(t('trLeave'), 2.2); break;
@@ -1507,12 +1631,12 @@ function onEvent(e) {
     case 'blimpDown': // dirigivel estourado a tiro: explode, some e a sala pode chamar outra sequencia
       if (!inGame) break;
       fx.explosion(e.pos); fx.explosion([e.pos[0] + 2, e.pos[1] - 1, e.pos[2] + 1]); fx.explosion([e.pos[0] - 2, e.pos[1] + 1, e.pos[2] - 2]);
-      if (!e.sentry) wreckBlimp(e.pos); // 10/11 (pedido dele): o dirigivel cai explodindo em vez de sumir
+      if (!e.sentry) wreckBlimp(e.pos, !!e.heli); // 10/11 (pedido dele): o dirigivel cai explodindo em vez de sumir
       fx.word(e.sentry ? 'CRAC!' : 'KABUM!', e.pos, e.sentry ? 1.6 : 3, 0.9);
       if (e.sentry && e.id === G.myId) hud.message(t(e.beacon ? 'beaconDown' : 'sentryDown'), 2.2);
       if (e.beacon && e.owner === G.myId) hud.message(t('beaconLost'), 2.4);
       audio.play('explosion', { pos: e.pos, vol: 0.9, key: 'blimpx', max: 1 });
-      hud.message(t(e.plane ? 'planeDownMsg' : 'blimpDownMsg', { w: nameOf(e.id), o: nameOf(e.owner) }), 2.6);
+      hud.message(t(e.plane ? 'planeDownMsg' : e.heli ? 'heliDownMsg' : 'blimpDownMsg', { w: nameOf(e.id), o: nameOf(e.owner) }), 2.6);
       if (e.id === G.myId) gainXp('blimpDown');
       break;
     case 'streak':
@@ -1520,7 +1644,7 @@ function onEvent(e) {
         const mine = e.id === G.myId, ally = (MODES[G.mode].teams || G.duo) && e.team === G.myTeam;
         if (mine) { gainXp('streak'); vm.callStreak(e.kind); chEvent({ type: 'streak', kind: e.kind }); }
         if (e.kind === 'hand') G.strikes?.paper(); // a tela vira folha de papel pra todo mundo
-        if (e.kind === 'plane' || e.kind === 'bomber') audio.play(e.kind === 'plane' ? 'planefly' : 'bomberdrone', { vol: e.kind === 'bomber' ? 1 : 0.8, ui: true, key: e.kind, max: 1 });
+        if (e.kind === 'heli') audio.play('helirotor', { vol: 0.9, ui: true, key: 'heli', max: 1 }); /* 25/11 */ if (e.kind === 'plane' || e.kind === 'bomber') audio.play(e.kind === 'plane' ? 'planefly' : 'bomberdrone', { vol: e.kind === 'bomber' ? 1 : 0.8, ui: true, key: e.kind, max: 1 });
         // Torta Atomica: aviso grande pra todo mundo, com o nome de quem pediu
         if (e.kind === 'nuke') hud.alert(t(mine ? 'nukeYou' : ally ? 'nukeAlly' : 'nukeEnemy', { n: nameOf(e.id) }), t(mine ? 'nukeYouSub' : ally ? 'nukeAllySub' : 'nukeEnemySub', { t: e.delay || 6 }), mine || ally ? 'blue' : 'red');
         else hud.push(`${bannerHtml(e.bn, { name: nickOf(e.id), lvl: lvlOf(e.id) })}<small>${esc(t(mine || ally || isTouch ? 'streakAlly' : 'streakEnemy', { s: t('s_' + e.kind), n: nameOf(e.id) }))}</small>`, 'ev-bnr' + (mine || ally ? '' : ' foe'), 3200);
@@ -1544,6 +1668,7 @@ function onEvent(e) {
     // ---------- equipamento de campo ----------
     case 'field': {
       const pos = e.id === G.myId ? G.player?.pos : posOf(e.id);
+      if (e.kind === 'hook' && e.foe === G.myId && e.to && inGame && G.player) { G.player.yanked(e.to); hud.message(t('hookYanked', { n: nameOf(e.id) }), 1.8); } // 25/11: fui fisgado
       if (e.kind === 'hook' && e.id !== G.myId && e.at && inGame) G.hookView?.remote(() => { const h = G.remotes.get(e.id)?.char?.handL; if (h?.parent) return h.getWorldPosition(new THREE.Vector3()); const q = posOf(e.id); return q ? new THREE.Vector3(q[0], q[1] + 1.7, q[2]) : null; }, e.at); // 13/11: a corda sai da mao que segura (pose do gancho) // corda de quem lancou
       if (e.id === G.myId) { if (e.kind === 'hole' && G.player) G.player.holeCd = Math.max(G.player.holeCd || 0, 1.1); /* buraco abre e da 1 s pra ver onde ficou, depois puxa quem ficar em cima (08/11) */ G.fieldK = e.kind === 'hook' && e.left > 0 ? 1 : 0; G.fieldUsedT = G.t; if (e.kind === 'umbrella') { G.shieldT = FIELD.umbrella.dur; vm.umbOn = true; } if (e.kind === 'stim') { vm.stim(); G.stimBoostT = FIELD.stim.boostT; if (G.player) G.player.switchT = Math.max(G.player.switchT, 1.1); } /* arma guardada: nao atira nem recarrega ate a injecao acabar */ if (e.kind === 'vest') hud.message(t('vestOn'), 1.4); }
       // estimulante = chiado da bomba de ar; colete = o som de pegar item (sem som proprio ainda)
@@ -1752,7 +1877,7 @@ function onEvent(e) {
     case 'tomaHit': if (inGame) { fx.word('TOC!', e.pos, 1.4, 0.6); audio.play('splat', { pos: e.pos, vol: 0.9 }); } break;
     case 'beacon': if (inGame && e.id === G.myId) hud.message(t('beaconSet'), 2.2); break;
     case 'abxSet': if (inGame && e.id === G.myId) hud.message(t('abxSet'), 2.2); break;
-    case 'abxTake': if (inGame && e.id === G.myId) { G.player.abxGot(); vm.grab(); hud.message(t('abxTaken'), 1.8); } else if (inGame) audio.play('pickup', { pos: e.pos, vol: 0.4 }); break;
+    case 'abxTake': if (inGame && e.id === G.myId) { G.player.abxGot(e.nades); vm.grab(); hud.message(t('abxTaken'), 1.8); } else if (inGame) audio.play('pickup', { pos: e.pos, vol: 0.4 }); break;
     case 'beaconSpawn': if (inGame && e.id === G.myId) hud.message(t('beaconSpawn'), 2); break;
     case 'zoneBonus':
       if (inGame) { hud.alert(t(e.on ? 'zbOnT' : 'zbOffT'), t(e.on ? 'zbOn' : 'zbOff'), e.on ? 'gold' : 'red'); audio.play(e.on ? 'ringbell' : 'ui_back', { vol: 0.7, ui: true }); }
@@ -1837,7 +1962,7 @@ function onEvent(e) {
         if (!G.range && !G.tutorial) setTimeout(() => audio.voice(iWon ? 'win' : e.winner ? 'lose' : 'tie'), 1500); // narrador fecha a partida depois da fanfarra
         chEvent({ type: 'match', map: G.map, mode: G.mode });
         gainXp('match');
-        if (G.snap?.ranked && G.mode !== 'br') rankEnd(iWon);
+        if (G.snap?.ranked) rankEnd(iWon); // 25/11: todo modo PvP vale rank
         // repassa o abate final de cinema e so depois o placar
         G.endInfo = { winner: e.winner, top: e.top || [], lob: !!G.snap?.lob };
         if (document.body.classList.contains('hudedit')) { closeHudEditor(true); $('pause').hidden = true; G.paused = false; } // 08/11: acabou com o editor da HUD aberto: salva o que ajustou e fecha antes do podio
@@ -2048,7 +2173,9 @@ $('podBack').onclick = () => {
   const E = G.endInfo; if (!E) return;
   if (!E.lob) { stopPodium(); showEnd(E.winner); return; } // jogo rapido: vai pro placar (a proxima chega no tempo da sala)
   if (G.podStay) { podLeave(); return; } // a sala ja voltou pro lobby: so sai do podio
-  G.podLeaving = true; G.net?.send({ t: 'toLobby' }); $('podBack').disabled = true; $('podBack').textContent = t('podWait');
+  // 20/11 (pedido dele: "eu mesmo escolho"): avisa o servidor e ja vai pro lobby na hora. Antes esperava o 'restart' da sala, que
+  // nunca chegava quando outro ja tinha levado a sala pro lobby (o servidor ignora o toLobby fora do fim de partida) e travava em "Esperando os outros"
+  G.podLeaving = true; G.net?.send({ t: 'toLobby' }); podLeave();
 };
 // sai do podio/fim pro lobby (restart da sala, botao de quem ficou no podio, ou a proxima comecando: quiet = sem placar)
 function podLeave(quiet = false) {
@@ -2083,6 +2210,7 @@ function showEnd(winner) {
   const unl = [...L.unlocks, ...(L.pass || []).map(n => ({ kind: t('passTitle'), name: passName(PASS[n - 1]), art: passArt(PASS[n - 1]) })), ...(L.passFree || []).map(n => ({ kind: t('passFree'), name: passName(PASS_FREE[n]), art: passArt(PASS_FREE[n]) }))]; // vao pro slide (endslides.js)
   $('endUnlTitle').textContent = t('endNothing'); $('endUnlTitle').hidden = unl.length > 0;
   renderEndPass(L.pass);
+  if (!G.tutorial && !G.range) renderEndFigs(); // 26/11: Figurinhas ganhas nesta partida
   if (!G.tutorial && !G.range) renderEndZp(L);
   G.matchXp = 0;
   if (document.body.classList.contains('game-smith')) { // acabou com o Arsenal aberto: fecha e vale o que montou
@@ -2104,6 +2232,35 @@ function showEnd(winner) {
   const endAt = performance.now() + Math.max(1, (G.snap?.overT ?? 9) - 1) * 1000;
   const tick = () => { if ($('theend').hidden) return; const n = Math.max(0, Math.round((endAt - performance.now()) / 1000)); $('endNext').textContent = t('nextIn', { n }); if (n > 0) setTimeout(tick, 1000); };
   tick();
+}
+
+// Figurinhas (26/11): confere os marcos da conta e mostra as ganhas na partida, uma por uma, com o contador subindo
+function figCtx() {
+  const pi = progressInfo(), dl = dailyToday();
+  return { level: pi.level, prestige: pi.prestige || 0, mastery: wpnMaxCount(), buys: rovexMe?.rrOwned?.length || 0, elite: !!rovexMe?.elite, supporter: !!rovexMe?.supporter,
+    dailyAll: dl.length > 0 && dl.every(c => c.done), day: new Date().toISOString().slice(0, 10), modesAll: Object.keys(MODES).filter(m => !m.startsWith('pnb') && !m.startsWith('blitz') && m !== 'arte'), // playlists (P&B, Blitz) contam pelo modo base
+    ...(unlockAllOn() ? {} : figOwnAll()) };
+}
+// 26/11 (marcos que faltavam): todas as armas (todo modelo de toda categoria aberto), todas as camuflagens (as que se ganham jogando
+// ou comprando com ZP: progresso, desafio, conta e Loja; Elite, Apoiador, Pass, rankeada, prestigio, lendaria, meta e Mercado Negro
+// ficam de fora porque nao dependem so de jogar), todas as skins de personagem da Loja e o Mercado Negro do dia (as 5 da vitrine na conta)
+const FIG_CATS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'melee']; // mesmas do Arsenal (ui.js CATS)
+const FIG_CAMO_OUT = (c) => c.id === 'none' || c.elite || c.supporter || c.pass || c.rank != null || c.prestige || c.legend || c.meta || c.bm;
+function figOwnAll() {
+  const cats = FIG_CATS.filter(c => CATEGORY[c]);
+  const gunsAll = cats.every(c => CATEGORY[c].bodies.every((id, i) => partUnlocked(c, i, id)));
+  const camosAll = CAMOS.filter(c => !FIG_CAMO_OUT(c)).every(cm => cats.some(c => camoUnlocked(c, cm)));
+  const owned = Array.isArray(rovexMe?.rrOwned) && rovexMe.rrOwned.length > 0;
+  const skinsAll = owned && Object.keys(SHOP_ITEMS).filter(id => SHOP_ITEMS[id].kind === 'skin' && !eliteOnly(id)).every(id => (SHOP_ITEMS[id].give || []).every(shopOwned));
+  return { gunsAll, camosAll, skinsAll }; // Limpa-Balcao saiu com o Mercado Negro fechado (26/11 noite)
+}
+function renderEndFigs() {
+  const el = $('endFigs'); if (!el) return;
+  try { figCheck(figCtx()); } catch { /* conta ainda carregando */ }
+  const got = figMatchGot(); el.hidden = !got.length; if (!got.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<small class="ef-t">${esc(t('figTitle'))}</small><b class="ef-n">+0</b><div class="ef-row"></div>`;
+  const row = el.querySelector('.ef-row'), num = el.querySelector('.ef-n');
+  got.forEach((g, i) => setTimeout(() => { if ($('theend').hidden) return; row.insertAdjacentHTML('beforeend', figCard(g.id, g.tier)); num.textContent = '+' + (i + 1); audio.play('ding', { ui: true, vol: 0.4, rate: 1 + i * 0.05, key: 'fig', max: 2 }); }, 700 + i * 380));
 }
 
 // resumo da sua partida (08/11): numeros do servidor (nocautes/quedas/assistencias/pontos) + o que o cliente contou (dano, cabeca, sequencia)
@@ -2252,13 +2409,14 @@ function applyLoadoutLater(quiet) {
 function sendLoadout() {
   if (!G.net) return;
   const los = {};
-  for (const w of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'melee']) { const { saved, ...lo } = G.loadouts[w] || {}; los[w] = lo; } // a memoria por modelo nao vai pro servidor
+  for (const w of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'melee']) { const { saved, ...lo } = G.loadouts[w] || {}; los[w] = lo; } // a memoria por modelo nao vai pro servidor
   // skills passivas equipadas (so as que o nivel ja abriu); o jogador aplica as de mao, o servidor as de regra
   G.streaks = pickStreaks(settings.streaks); G.lethal = LETHALS.includes(settings.lethal) ? settings.lethal : 'frag'; G.tactical = TACTICALS.includes(settings.tactical) && unlockLevel() >= (NADES[settings.tactical].lvl || 0) ? settings.tactical : 'flash'; // aba Granadas (04/11)
     // escolhidas na aba Sequencias do Arsenal (02/11)
   G.skills = (settings.skills || []).filter(s => SKILLS[s] && unlockLevel() >= SKILLS[s].lvl).slice(0, SKILL_SLOTS);
   // equipamento de campo (um so; o nivel tem que ter liberado). O botao de toque mostra o icone dele.
   G.field = G.tutorial?.fieldOverride || (FIELD[settings.field] && unlockLevel() >= FIELD[settings.field].lvl ? settings.field : null); // treino: a Mola emprestada vale
+  if (G.top) { G.skills = []; G.field = null; G.streaks = []; } // 27/11 b: Galinheiro sem skill, campo e sequencia (o servidor tambem zera)
   setFieldHud(G.field);
   G.net.send({ t: 'loadout', dt: myDivTag(), primary: settings.primary, los, lvl: progressInfo().level, ul: unlockLevel(), prest: progressInfo().prestige, tracer: settings.tracer, elite: !!rovexMe?.elite, rk: myTier(), skills: G.skills, field: G.field, bn: myBanner(), streaks: G.streaks, lethal: G.lethal, tactical: G.tactical, now: !!(G.range || G.tutorial) }); // now: campo de treino/tutorial trocam na hora; na partida vale no proximo renascimento
   if (G.tutorial?.fieldOverride) { const me = G.net.core?.players.get(G.myId); if (me) me.field = G.tutorial.fieldOverride; } // o servidor local checa o nivel; no treino passa
@@ -2271,7 +2429,7 @@ function sendLoadout() {
 // mirando num inimigo marca ele; num item do chao marca o item; senao marca o lugar. Marcar de novo
 // perto da sua marcacao apaga.
 function makePing(p) {
-  const o = p.eyePos(), d = camera.getWorldDirection(new THREE.Vector3()).toArray();
+  const o = p.eyePos(), d = aimDirG(new THREE.Vector3()).toArray(); // Galinheiro: marca onde o cursor aponta
   const hit = p.traceTargets(o, d, 150);
   let ping = null;
   if (hit.player) ping = { kind: 'enemy', pos: [...hit.player.pos], label: t('pg_enemy') };
@@ -2317,7 +2475,7 @@ function iris(to, dur = 650) {
 let attract = null;
 function startAttract() {
   if (G.net instanceof WorkerNet) G.net.close(); // 14/11: partida solo que acabou fecha o worker dela (nada de processo esquecido)
-  attract = soloNet({ mode: 'ffa', map: 'vila', bots: 8, difficulty: 0.9, lobby: false }, { endless: true }); // 08/11: a partida de fundo nao acaba; 14/11: bots do menu no worker
+  attract = soloNet({ mode: 'ffa', map: natalOn() ? 'paodemel' : 'vila' /* 27/11 b (pedido dele): no Natal o fundo do menu e a Vila Pao de Mel */, bots: 8, difficulty: 0.9, lobby: false }, { endless: true }); // 08/11: a partida de fundo nao acaba; 14/11: bots do menu no worker
   attract.onmsg = onMsg;
   G.net = attract;
   setMap('vila');
@@ -2363,7 +2521,7 @@ async function startGame(net, name, mpArgs = null) {
   chat.enable(net instanceof WsNet, false); // chat da sala ja no lobby (10/11, pedido dele)
   lobbyPickMode = null;
   lobby.setRoom(mpArgs?.room || null, !!rovexMe);
-  audio.music(true, 'music');
+  audio.music(true, menuTrack());
   iris(150, 800);
 }
 
@@ -2373,6 +2531,13 @@ async function startGame(net, name, mpArgs = null) {
 // 10/11 (pedido dele: carregamento demorando e travando no Firefox): uma etapa por vez com respiro entre elas (a tela de
 // carregamento continua animando), so as skins de quem esta na partida e teto de 8 s no total: passou, entra assim mesmo
 const breathe = () => new Promise(r => setTimeout(r, 0));
+// 27/11 b: Noite dos Borroes sem Arte-Final (Galinheiro/Rascunho): 3 variantes antigas de amostra (parada, animada e lendaria)
+// cobrem os programas da camo parametrica das 122 (o resto muda so numero no uniform)
+function boxWarmList() {
+  if (G.mode !== 'borroes' || G.snap?.bor?.art) return [];
+  const ids = Object.keys(BM_ALL), leg = ids.find(id => BM_ALL[id].rar === 'lendario');
+  return [...new Set([ids[0], ids[2], leg].filter(Boolean))].map(id => [BM_ALL[id].wpn, boxLoadout(BM_ALL[id].wpn, id)]);
+}
 function warmGuns() { return Promise.race([warmGunsNow(), new Promise(r => setTimeout(r, 8000))]); }
 async function warmGunsNow() {
   try {
@@ -2380,6 +2545,7 @@ async function warmGunsNow() {
     const seen = new Set(); // escada com o mesmo modelo repetido: monta uma vez so
     const list = (G.mode === 'gungame' ? G.ladder.map(u => [u.wpn, { ...(G.loadouts[u.wpn] || {}), body: u.body }]).filter(([w, lo]) => { const k = w + ':' + lo.body + ':' + (lo.camo || ''); if (seen.has(k)) return false; seen.add(k); return true; })
       : [...new Set([...PRIMARIES, 'pistol', 'melee'])].map(w => [w, G.loadouts[w]]));
+    for (const [w, lo] of boxWarmList()) list.push([w, lo]); // 27/11 b: variantes antigas da Caixa (camo parametrica) compilam aqui, nao ao abrir a Caixa
     const grp = new THREE.Group(); grp.position.set(0, 0, -1);
     for (const [w, lo] of list) { const gun = buildGun(w, lo); if (gun) grp.add(gun); }
     vm.scene.add(grp);
@@ -2395,18 +2561,25 @@ async function warmGunsNow() {
     for (const id of Object.keys(SKIN_CODE)) if (wornSkins.has(id)) skins.add(new THREE.Mesh(tiny, skinMat(id))); // 10/11: PC tambem so as em uso (eram 29 programas, o grosso da espera)
     skins.position.copy(camera.position); scene.add(skins);
     let fxWarmFrom = fx.list.length, warmSmoke = null; // efeitos disparados so pra compilar (saem no finally)
-    const airs = [fx.blimpMesh('red'), fx.protBubble(), bomberMesh('red'), ...[planeMesh, trainMesh, sentryMesh, beaconMesh].map(f => { try { return f('red'); } catch { return null; } }), ...[handMesh, ammoboxMesh, anvilMesh].map(f => { try { return f(); } catch { return null; } })].filter(Boolean); for (const a of airs) { a.position.copy(camera.position); scene.add(a); } // 08/11: a 1a chamada do dirigivel compilava na hora e travava o celular. 19/11 (medido: 1a chamada do Biplano travava 159 ms; Sentinela, Mao e Trem tambem): todas as sequencias entram aqui
+    const airs = [fx.blimpMesh('red'), fx.protBubble(), bomberMesh('red'), heliMesh('red'), ...[planeMesh, trainMesh, sentryMesh, beaconMesh].map(f => { try { return f('red'); } catch { return null; } }), ...[handMesh, ammoboxMesh, anvilMesh].map(f => { try { return f(); } catch { return null; } })].filter(Boolean); for (const a of airs) { a.position.copy(camera.position); scene.add(a); } // 08/11: a 1a chamada do dirigivel compilava na hora e travava o celular. 19/11 (medido: 1a chamada do Biplano travava 159 ms; Sentinela, Mao e Trem tambem): todas as sequencias entram aqui
     { const c = camera.position, d = camera.getWorldDirection(new THREE.Vector3()), o = c.clone().addScaledVector(d, 3), e = o.clone().addScaledVector(d, 20); // balas em lote (cada estilo), fumaca e bigorna: programas prontos antes do 1o tiro
       for (const st of ['chalk', 'plasma', 'fire', 'laser']) fx.bullet(o.toArray(), e.toArray(), st, 'rifle'); fx.puff(o.toArray(), 1, 0.2); fx.bb?.update(0.001); fx.pb?.update(0.001);
       // 19/11 (log do jogo dele: quique de granada 773 ms, flash 122 ms e +4 shaders no meio do Roubo ao Trem): TODO efeito dispara uma
       // vez aqui, compila junto com o mapa e sai antes da partida abrir
       fxWarmFrom = fx.list.length; const q = o.toArray(), tryFx = (f) => { try { f(); } catch { /* efeito que nao existe neste modo */ } };
-      tryFx(() => fx.explosion(q)); tryFx(() => fx.flashBang(q)); tryFx(() => fx.splat(q)); tryFx(() => fx.stars(q)); tryFx(() => fx.word('PÁ!', q, 1, 0.1)); tryFx(() => fx.gooPool(q));
+      tryFx(() => fx.muzzle(o, d, 1)); /* 27/11 b: clarao do cano do Galinheiro */ tryFx(() => { const r = topRing(); r.position.copy(o); r.visible = true; airs.push(r); scene.add(r); }); /* e o anel do alvo */ tryFx(() => fx.explosion(q)); tryFx(() => fx.flashBang(q)); tryFx(() => fx.splat(q)); tryFx(() => fx.stars(q)); tryFx(() => fx.word('PÁ!', q, 1, 0.1)); for (const w of ['POP!', 'PLOC!', 'BLURP!']) tryFx(() => fx.word(w, q, 1, 0.1)); /* 27/11 b: palavras do headshot */ tryFx(() => fx.gooPool(q));
       tryFx(() => { warmSmoke = smokeCloud(q, 0.1); });
-      for (const k of ['frag', 'smoke', 'flash', 'thermo', 'goo', 'tomahawk', 'rocket']) tryFx(() => { const n = fx.nadeMesh(k); if (n) { n.position.copy(o); airs.push(n); scene.add(n); } }); }
+      tryFx(() => { const dw = deathWarmGroup(); dw.position.copy(o); airs.push(dw); scene.add(dw); }); // 26/11 noite: efeitos das mortes na cena da partida
+      tryFx(() => { const bg = beamGroup(); if (bg.parent !== scene) scene.add(bg); bg.position.copy(o); bg.visible = true; }); // 27/11: feixe da Carga de Laser (fica na cena, escondido)
+      tryFx(() => { const cw = comicWarmGroup(); cw.position.copy(o); airs.push(cw); scene.add(cw); }); // 27/11: texturas de quadrinho do mapa (o .glb pode chegar depois do aquecimento)
+      for (const k of ['frag', 'smoke', 'flash', 'thermo', 'goo', 'tomahawk', 'rocket']) tryFx(() => { const n = fx.nadeMesh(k); if (n) { n.position.copy(o); airs.push(n); scene.add(n); } });
+      if (G.snap?.dk != null) tryFx(() => world?.setNight?.(true)); } // 26/11 noite: clima dinamico vai anoitecer no meio: lampioes, halos e lua compilam aqui (o quadro seguinte volta pro horario certo)
     await breathe();
     // elenco na frente da camera: sobe pra placa e compila junto com o mapa (14/11: a 1a aparicao subia as malhas no meio da partida)
     if (cast) { cast.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(4)); scene.add(cast); }
+    // 27/11 (teste de FPS: 3 programas '|night' no meio da partida): com o clima dinamico a noite chega durante a partida e o boneco
+    // troca pro material noturno ali. Agora o elenco ja compila com ele aqui, e os materiais ficam guardados (WARM_KEEP.night)
+    if (cast && G.snap?.dk != null) nightChar(cast.userData.nightAll = { root: cast }, true); // grupo inteiro: bonecos E armas soltas (a pintura da arma na mao tambem vira noturna)
     const bhHid = []; // pecas das armadilhas escondidas (jato apagado) que entram so pra compilar
     try {
       // 19/11: Pulo do Gato sem lobby (solo) criava armadilhas e chao no 1o quadro da partida (compilava ali): agora entram aqui
@@ -2417,10 +2590,13 @@ async function warmGunsNow() {
     } finally {
       scene.remove(skins); tiny.dispose(); for (const a of airs) scene.remove(a);
       for (const f of fx.list.splice(fxWarmFrom)) { scene.remove(f.obj); try { f.done?.(f.obj); } catch { /* */ } } // efeitos do aquecimento saem (o programa fica: keepPrograms)
-      if (warmSmoke) { scene.remove(warmSmoke.grp); warmSmoke.mat.dispose(); warmSmoke = null; }
+      beamHide();
+      if (warmSmoke) { scene.remove(warmSmoke.grp); WARM_KEEP.smoke = warmSmoke.mat; warmSmoke = null; } // 26/11 noite (teste de FPS): o material fica vivo; descartado, o programa saia e a 1a fumaca da partida recompilava
       for (const o of bhHid) o.visible = false;
       // o elenco SEMPRE sai da cena (mesmo com erro): fica so o compartilhado, ja na placa
-      if (cast) { scene.remove(cast); for (const o of cast.userData.chars) freeChar(o); for (const g of cast.userData.guns) { const k = g.userData.dropKey; if (k && !DROP_TPL.has(k)) { cast.remove(g); DROP_TPL.set(k, g); } else disposeGun(g); } cast.clear(); } // 0.20.2: arma ja montada vira molde da arma largada
+      if (cast) { const keep = []; if (cast.userData.nightAll) { cast.traverse(o => { if (o.userData.dayMat) { keep.push(o.material); o.material = o.userData.dayMat; delete o.userData.dayMat; } }); cast.userData.nightAll = null; } // material noturno fica vivo (o programa nao sai)
+        if (keep.length) { for (const m of WARM_KEEP.night || []) if (!keep.includes(m)) m.dispose(); WARM_KEEP.night = keep; }
+        scene.remove(cast); for (const o of cast.userData.chars) freeChar(o); for (const g of cast.userData.guns) { const k = g.userData.dropKey; if (k && !DROP_TPL.has(k)) { cast.remove(g); DROP_TPL.set(k, g); } else disposeGun(g); } cast.clear(); } // 0.20.2: arma ja montada vira molde da arma largada
     }
   } catch (e) { console.warn('aquecimento das armas falhou', e); }
 }
@@ -2445,6 +2621,7 @@ async function warmCast() {
     const builds = [];
     for (const los of G.remoteLo.values()) for (const [w, lo] of Object.entries(los || {})) if (lo) builds.push([w, lo]); // jogadores da sala primeiro (certeza de uso)
     for (const w of cats) { builds.push([w, null]); for (const body of pool[w]) builds.push([w, { body }]); }
+    for (const x of boxWarmList()) builds.push(x); // 27/11 b: a mesma variante na mao dos outros
     const seen = new Set();
     for (const [w, lo] of builds) { const k = w + JSON.stringify(lo); if (seen.has(k)) continue; seen.add(k); try { const g = buildGun(w, lo); if (g) { if (!lo?.laser) g.userData.dropKey = dropKey(w, lo); cast.userData.guns.push(g); spot(g); } } catch { /* */ } if (await slice()) break; }
     if (G.loadTimes) G.loadTimes.elenco = Math.round(performance.now() - tIni);
@@ -2492,7 +2669,7 @@ async function idleWarmFx() {
     await run(skinIds.map(id => new THREE.Mesh(tiny, skinMat(id))), scene, camera); tiny.dispose();
     const splat = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false })); // mesmo programa da mancha de tinta (fx.splat)
     const mk = (f, a) => { try { return a === undefined ? f() : f(a); } catch { return null; } };
-    await run([fx.protBubble(), splat, mk(fx.blimpMesh.bind(fx), 'red'), mk(bomberMesh, 'red'), mk(planeMesh, 'red'), mk(trainMesh, 'red'), mk(sentryMesh, 'red'), mk(beaconMesh, 'red'), mk(handMesh), mk(ammoboxMesh), mk(anvilMesh)], scene, camera);
+    await run([fx.protBubble(), splat, mk(fx.blimpMesh.bind(fx), 'red'), mk(bomberMesh, 'red'), mk(heliMesh, 'red'), mk(planeMesh, 'red'), mk(trainMesh, 'red'), mk(sentryMesh, 'red'), mk(beaconMesh, 'red'), mk(handMesh), mk(ammoboxMesh), mk(anvilMesh)], scene, camera);
     splat.geometry.dispose(); splat.material.dispose(); // o programa fica (keepPrograms)
     // Pulo do Gato: chao mortal (shader proprio com nevoa) e armadilhas (o jato comeca apagado: liga so pra compilar).
     // NAO descarta: o three apaga o numero do codigo do shader quando o ultimo material com ele e descartado, e o proximo
@@ -2513,7 +2690,7 @@ async function beginMatch(join) {
   if (ui.fromLobby?.()) { $('menu').hidden = true; ui.go('home'); sendLoadout(); } // comecou com o arsenal aberto: vai com o que montou
   lobby.hide();
   const lt0 = performance.now(), LT = G.loadTimes = {}; // tempo de cada etapa da carga (10/11: medir o que demora)
-  await runLoading({ map: G.M.id, mode: G.duo ? 'duo' : G.bounce ? 'bounce' : G.mode, join });
+  await runLoading({ map: G.M.id, mode: G.duo ? 'duo' : G.bounce ? 'bounce' : G.hc || G.mode, join, range: !!G.range, tut: !!G.tutorial, min: G.tutorial ? 3400 : 1600 }); // 25/11: Campo de tiro e Tutorial com o carregamento proprio
   LT.cortina = Math.round(performance.now() - lt0);
   if (G.state !== 'loading') return;
   loadProgress(0.15, 0.45); await preloadMap(G.M.id); LT.mapa = Math.round(performance.now() - lt0); loadProgress(0.45, 0.6); // 06/11 (pedido dele): a partida so abre com o mapa do Blender no lugar (nada de caixa trocando na frente dele)
@@ -2524,7 +2701,7 @@ async function beginMatch(join) {
   G.state = 'game'; PERF.matches++;
   funil('jogou');
   audio.music(true, matchTrack());
-  G.plafts = 0; G.gadgetTold = null; G.gadgetShown = null; G.stimBoostT = 0; G.pings = new Map(); G.brDrops = []; G.matchLog = newMatchLog(); G.matchXp = 0; G.botXpWarned = false; if (weekend() && !G.tutorial) setTimeout(() => hud.message(t('wkndOn'), 3), 2500); setTimeout(() => { if (G.blitz && G.state === 'game') hud.message(t('blitzOn'), 3); }, 5000); G.countEnd = 0; G.spec = { i: 0, map: false };
+  G.plafts = 0; G.gadgetTold = null; G.gadgetShown = null; G.stimBoostT = 0; G.pings = new Map(); G.brDrops = []; G.matchLog = newMatchLog(); figMatchStart(); G.matchXp = 0; G.botXpWarned = false; if (weekend() && !G.tutorial) setTimeout(() => hud.message(t('wkndOn'), 3), 2500); setTimeout(() => { if (G.blitz && G.state === 'game') hud.message(t('blitzOn'), 3); }, 5000); G.countEnd = 0; G.spec = { i: 0, map: false };
   input.mode = G.mode; setFireButton(input); // botoes do modo (usar, inclinar, marcar) valem a partir desta partida
   // avisa o servidor que carregou: quando o ultimo avisar, sai a contagem pra todo mundo
   G.net?.send({ t: 'loaded' });
@@ -2548,7 +2725,7 @@ async function beginMatch(join) {
 // fim de partida: volta pro lobby da mesma sala
 function backToLobby() {
   G.state = 'lobby';
-  audio.music(true, 'music');
+  audio.music(true, menuTrack());
   G.paused = false;
   input.enabled = false;
   document.body.classList.remove('ingame', 'mode-br', 'is-dead', 'stim-rush'); if (!isTouch) document.body.classList.remove('touchmode'); /* 08/11: no celular o visual de toque fica (antes voltava pro layout de PC: cartaz espremido, banners cortados) */ G.stimFx = false; chat.enable(G.net instanceof WsNet, false); /* 10/11: o chat da sala continua no lobby */
@@ -2590,7 +2767,7 @@ function introMeSync(dt, p, show, pose = null) {
   introMe.root.visible = true;
   introMe.root.position.set(p.pos[0], p.pos[1], p.pos[2]);
   introMe.root.rotation.y = pose ? pose.yaw : p.yaw;
-  introMe.update(dt, { anim: pose?.anim || 'idle', pitch: p.pitch, alive: true, speed: 0, t: G.t, steer: pose?.steer, aimOff: pose?.aimOff });
+  introMe.update(dt, { anim: pose?.anim || 'idle', pitch: p.pitch, alive: true, speed: pose?.speed || 0, t: G.t, steer: pose?.steer, aimOff: pose?.aimOff });
 }
 function introCam(dt, p, inp) {
   const I = G.intro;
@@ -2682,7 +2859,7 @@ async function quitGame() {
   input.enabled = false;
   if (document.pointerLockElement) document.exitPointerLock();
   // 03/11 (hotfix, pedido dele): voltar da partida NAO sai da tela cheia (no celular voltava com as barras do navegador)
-  audio.music(true, 'music');
+  audio.music(true, menuTrack());
   startAttract();
   if (fromRange) ui.go('arsenal', false, fromRange.cat); else ui.go('home'); // campo de treino volta pro Arsenal (o que estava bloqueado continua)
   iris(150, 700);
@@ -2771,19 +2948,34 @@ function renderPausePick() {
 const _aimF = new THREE.Vector3(), _aimT = new THREE.Vector3();
 function aimedEnemy() {
   if (G.state !== 'game' || !G.player?.alive) return null;
-  camera.getWorldDirection(_aimF);
+  aimDirG(_aimF); const _aimO = G.top && G.topView ? new THREE.Vector3(...G.player.eyePos()) : camera.position; // Galinheiro: a mira sai do boneco
   let best = null, bd = 1e9;
   for (const r of G.remotes.values()) {
     if (!r.alive || !r.pos || !G.isEnemy(r)) continue;
-    _aimT.set(r.pos[0], r.pos[1] + 1.05, r.pos[2]).sub(camera.position);
+    _aimT.set(r.pos[0], r.pos[1] + 1.05, r.pos[2]).sub(_aimO);
     const d = _aimT.length(); if (d > 120 || d >= bd || _aimT.dot(_aimF) <= 0) continue;
     if (_aimT.cross(_aimF).length() / 1 > Math.max(0.55, d * 0.012)) continue; // distancia da linha da mira ate o corpo, com folga pequena de longe
     best = r; bd = d;
   }
-  if (best && !hasLOS(G.M, camera.position.toArray(), [best.pos[0], best.pos[1] + 1.05, best.pos[2]])) best = null;
+  if (best && !hasLOS(G.M, _aimO.toArray(), [best.pos[0], best.pos[1] + 1.05, best.pos[2]])) best = null;
   if (best) { G.aimFoe = best; G.aimFoeT = G.t + 0.4; }
   return (G.aimFoeT || 0) > G.t && G.aimFoe?.alive ? G.aimFoe : null;
 }
+// 25/11 (pedido dele): inimigo na linha do gancho (o mais perto, com visao); o = olho, d = direcao da mira (unitaria)
+G.hookFoe = (o, d, range) => {
+  if (G.state !== 'game') return null;
+  let best = null, bd = 1e9, bid = null;
+  for (const [id, r] of G.remotes) {
+    if (!r.alive || !r.pos || !G.isEnemy(r)) continue;
+    const cx = r.pos[0] - o[0], cy = r.pos[1] + 1.05 - o[1], cz = r.pos[2] - o[2], k = cx * d[0] + cy * d[1] + cz * d[2];
+    if (k <= 0 || k > range || k >= bd) continue;
+    if (Math.hypot(cx - d[0] * k, cy - d[1] * k, cz - d[2] * k) > Math.max(0.7, k * 0.03)) continue; // fora da linha da mira
+    best = r; bd = k; bid = id;
+  }
+  if (!best) return null;
+  const p = [best.pos[0], best.pos[1] + 1.05, best.pos[2]];
+  return hasLOS(G.M, o, p) ? { id: bid, p, dist: Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) } : null;
+};
 function setPaused(p) {
   if (p && G.endInfo) return; // acabou a partida: sem menu de pausa por cima do podio
   if (G.state !== 'game') return;
@@ -2913,7 +3105,8 @@ const ui = initMenus({
   // fora da malha e o raio errava. Centro so das pecas de verdade e, se errar, procura em espiral em volta ate achar a arma
   smithCenterPick: () => smithCenterPick(),
   retPreview: (cv) => retPreview(cv),
-  onSmith: (gun, cat, charm, extra, key) => { const smithId = (G.smithN = (G.smithN || 0) + 1), fade = !!gun && key !== G.smithKey, t0 = fade ? performance.now() : -1e9; G.smithKey = key; if (fade) smithVeil(true); /* 19/11 (pedido dele): a antiga some num veu da cor do palco, loader no meio, e a nova aparece quando o shader fica pronto */ if (fade) setTimeout(() => { if (smithId !== G.smithN) return; for (const o of smithHolder.children) disposeGun(o); smithHolder.clear(); }, SMITH_FADE); /* a antiga sai da memoria ja no escuro, sem esperar a nova */ const swap = () => { if (smithId !== G.smithN) { disposeGun(gun); return; } const wait = SMITH_FADE - (performance.now() - t0); if (wait > 0) { setTimeout(swap, wait); return; } for (const o of smithHolder.children) disposeGun(o); smithHolder.clear(); if (!gun) { smithVeil(false); return; } const lz = gun.userData.laser; if (lz) lz.beam.scale.z = 0.35; gun.userData.saber?.ignite(); if (gun.userData.sword) gun.rotation.z += Math.PI / 2; /* 07/11 (pedido dele): espada de pe na vitrine, face da lamina pra camera (deitada so se via o fio) */ gun.updateMatrixWorld(true); { const bm = lz?.beam, bp = bm?.parent; bp?.remove(bm); const c = new THREE.Box3().setFromObject(gun).getCenter(new THREE.Vector3()); bp?.add(bm); gun.position.x -= c.x; gun.position.z -= c.z; } /* gira em torno do meio da arma, nao do cabo. 19/11 (bug dele): o feixe do laser (metros) entrava na conta e a arma com laser girava pela ponta */ smithHolder.add(gun); if (cat !== 'melee') { attachCharm(gun, charm ?? wornLook().charm, 1); attachKc(gun, extra?.kc, extra?.kills || 0); applyStickers(gun, extra?.stk); } requestAnimationFrame(() => smithVeil(false)); }; if (!gun) { swap(); return; } compileSafe(gun, smithCam, smithScene, 3000).then(swap, swap); },
+  smithHide: (on) => { smithHolder.visible = !on; }, // 25/11: Granadas/Sequencias escondem a arma do palco
+  onSmith: (gun, cat, charm, extra, key) => { const smithId = (G.smithN = (G.smithN || 0) + 1), fade = !!gun && key !== G.smithKey, t0 = fade ? performance.now() : -1e9; G.smithKey = key; if (fade) smithVeil(true); /* 19/11 (pedido dele): a antiga some num veu da cor do palco, loader no meio, e a nova aparece quando o shader fica pronto */ if (fade) setTimeout(() => { if (smithId !== G.smithN || G.smithShown === smithId) return; /* 22/11 (bug dele: a arma aparecia 1 instante e sumia): os dois timers caem no mesmo ms; se a nova ja entrou, nao apaga ela */ for (const o of smithHolder.children) disposeGun(o); smithHolder.clear(); }, SMITH_FADE); /* a antiga sai da memoria ja no escuro, sem esperar a nova */ const swap = () => { if (smithId !== G.smithN) { disposeGun(gun); return; } const wait = SMITH_FADE - (performance.now() - t0); if (wait > 0) { setTimeout(swap, wait); return; } for (const o of smithHolder.children) disposeGun(o); smithHolder.clear(); G.smithShown = smithId; if (!gun) { smithVeil(false); return; } const lz = gun.userData.laser; if (lz) lz.beam.scale.z = 0.35; gun.userData.saber?.ignite(); if (gun.userData.sword) gun.rotation.z += Math.PI / 2; /* 07/11 (pedido dele): espada de pe na vitrine, face da lamina pra camera (deitada so se via o fio) */ gun.updateMatrixWorld(true); { const bm = lz?.beam, bp = bm?.parent; bp?.remove(bm); const c = new THREE.Box3().setFromObject(gun).getCenter(new THREE.Vector3()); bp?.add(bm); gun.position.x -= c.x; gun.position.z -= c.z; } /* gira em torno do meio da arma, nao do cabo. 19/11 (bug dele): o feixe do laser (metros) entrava na conta e a arma com laser girava pela ponta */ smithHolder.add(gun); if (cat !== 'melee') { attachCharm(gun, charm ?? wornLook().charm, 1); attachKc(gun, extra?.kc, extra?.kills || 0); applyStickers(gun, extra?.stk); } requestAnimationFrame(() => smithVeil(false)); }; if (!gun) { swap(); return; } compileSafe(gun, smithCam, smithScene, 3000).then(swap, swap); },
   onBackFromSettingsInGame: () => { $('menu').hidden = true; $('pause').hidden = false; },
   // arsenal aberto do lobby: aplica a arma montada e volta pra sala (ready = ja marca pronto)
   onBackToLobby: (ready) => closeLobbySmith(ready),
@@ -2944,8 +3137,8 @@ function nadeArc(p) {
   const c = p?.alive && !G.paused && p.cook;
   arcDots.visible = arcRing.visible = !!c;
   if (!c) return;
-  const left = NADES[c.kind].fuse - c.t, d = camera.getWorldDirection(tmpV).toArray();
-  const n = nadeLaunch(p.pos, d, c.kind), dt = 1 / 60;
+  const left = NADES[c.kind].fuse - c.t, d = aimDirG(tmpV); if (G.top && G.topView) { d.y = 0.38; d.normalize(); } const dA = d.toArray(); // Galinheiro: o arco que vai sair (mesmo do player.js)
+  const n = nadeLaunch(p.pos, dA, c.kind), dt = 1 / 60;
   let t = 0, run = -0.9, k = 0, prev = [...n.pos]; // a primeira bolinha so depois de ~1,3 m (colada na camera virava um borrao)
   while (t < left && t < 6) {
     nadeStep(G.M, n, dt); t += dt;
@@ -2963,11 +3156,11 @@ function nadeArc(p) {
 // lentos, travadas (>100 ms), chamadas de desenho do quadro inteiro, shaders, memoria e a placa. O servidor so anota no log
 // 14/11 b (pedido dele: "bem detalhado, TODAS as metricas"): tempo da logica x do desenho, travadas por faixa, tarefas longas do
 // navegador, chamadas de desenho por quadro (media/pico), bateria (notebook fora da tomada economiza), aparelho, ajustes e estado
-const PERF = { ft: [], cpu: [], rnd: [], dr: [], t0: 0, gpu: null, start: performance.now(), lt: 0, ltMs: 0, matches: 0, prog0: -1, bat: null, evMs: {}, evN: {}, snd: 0, fxMax: 0, shotAt: -1e9, slowShot: 0, slow: 0, rShots: 0 };
+const PERF = { fev: [], worst: [], last: null, ft: [], cpu: [], rnd: [], dr: [], t0: 0, gpu: null, start: performance.now(), lt: 0, ltMs: 0, matches: 0, prog0: -1, bat: null, evMs: {}, evN: {}, snd: 0, fxMax: 0, shotAt: -1e9, slowShot: 0, slow: 0, rShots: 0 };
 // 19/11 (fila: "FPS cai quando os OUTROS atiram"): o que roda junto. Tempo de cada tipo de evento do servidor (tiro dos outros,
 // acerto, explosao...), sons tocados, efeitos vivos e quantos quadros lentos (>50 ms) cairam ate 150 ms depois de um tiro dos outros
 const PD = { ev: [], ms: [], dr: [], sp: [], by: {}, t0: 0, prog0: -1, snd: 0, n: 0 }; // log de desempenho do dev (.perf/live.log): antes do perfEv e do audio.play que usam
-function perfEv(m, ms) { const k = m.k || '?'; if (import.meta.env.DEV) PD.ev.push(k); PERF.evMs[k] = (PERF.evMs[k] || 0) + ms; PERF.evN[k] = (PERF.evN[k] || 0) + 1; if (k === 'shot' && m.id !== G.myId) { PERF.shotAt = performance.now(); PERF.rShots++; } }
+function perfEv(m, ms) { const k = m.k || '?'; if (import.meta.env.DEV) PD.ev.push(k); if (PERF.fev.length < 12) PERF.fev.push(k); PERF.evMs[k] = (PERF.evMs[k] || 0) + ms; PERF.evN[k] = (PERF.evN[k] || 0) + 1; if (k === 'shot' && m.id !== G.myId) { PERF.shotAt = performance.now(); PERF.rShots++; } }
 { const play0 = audio.play.bind(audio); audio.play = (...a) => { PERF.snd++; PD.snd++; return play0(...a); }; }
 try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { PERF.lt++; PERF.ltMs += e.duration; } }).observe({ type: 'longtask', buffered: false }); } catch { /* navegador sem longtask */ }
 try { navigator.getBattery?.().then(b => { PERF.bat = b; }).catch(() => {}); } catch { /* */ }
@@ -3014,11 +3207,17 @@ function perfDev(ms, now) {
 function perfTick(ms, now) {
   if (G.state !== 'game' || document.hidden) { PERF.ft.length = PERF.cpu.length = PERF.rnd.length = PERF.dr.length = 0; PERF.t0 = now; PERF.lt = PERF.ltMs = 0; PD.t0 = 0; PD.ev.length = 0; return; }
   if (ms > 0 && ms < 5000) { PERF.ft.push(ms); PERF.dr.push(renderer.info.render.calls); if (ms > 50) { PERF.slow++; if (now - PERF.shotAt < 150) PERF.slowShot++; } }
+  { // 20/11 (hotfix, travadas de ~800 ms no Trem que o headless nao reproduz): os 3 piores quadros da janela com o que nasceu neles
+    const I = renderer.info, cur = [I.programs?.length || 0, I.memory.textures, I.memory.geometries], L = PERF.last || cur; PERF.last = cur;
+    if (ms > 60 && ms < 10000) { PERF.worst.push({ ms, s: `${Math.round(ms)}ms p+${cur[0] - L[0]} t+${cur[1] - L[1]} g+${cur[2] - L[2]} ${PERF.fev.join(',')}`.slice(0, 88) }); PERF.worst.sort((x, y) => y.ms - x.ms); PERF.worst.length = Math.min(3, PERF.worst.length); }
+    PERF.fev.length = 0;
+  }
   PERF.fxMax = Math.max(PERF.fxMax, fx?.list?.length || 0);
   if (import.meta.env.DEV) perfDev(ms, now);
   if (now - PERF.t0 < 10000) return;
   const a = PERF.ft.sort((x, y) => x - y), n = a.length, cpu = PERF.cpu.sort((x, y) => x - y), rnd = PERF.rnd.sort((x, y) => x - y), dr = PERF.dr.sort((x, y) => x - y);
   const lt = PERF.lt, ltMs = PERF.ltMs; PERF.t0 = now; PERF.ft = []; PERF.cpu = []; PERF.rnd = []; PERF.dr = []; PERF.lt = PERF.ltMs = 0;
+  const worst = {}; PERF.worst.forEach((w, i) => { worst['w' + (i + 1)] = w.s; }); PERF.worst = [];
   const evTop = Object.entries(PERF.evMs).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => k + ':' + PERF.evN[k] + ':' + v.toFixed(0)).join(' '), ev = { evTop: evTop.slice(0, 90), snd: PERF.snd, fxMax: PERF.fxMax, rShots: PERF.rShots, slow: PERF.slow, slowShot: PERF.slowShot }; // o servidor so aceita numero e texto curto
   PERF.evMs = {}; PERF.evN = {}; PERF.snd = 0; PERF.fxMax = 0; PERF.rShots = 0; PERF.slow = 0; PERF.slowShot = 0;
   if (n < 10) return;
@@ -3035,6 +3234,7 @@ function perfTick(ms, now) {
   G.net.send({ t: 'perf',
     // 15/11: rede x PC. gap = maior buraco entre estados (normal ~50-70), pmax = pior ping, tq = maior atraso do app pra rodar uma tarefa da fila
     gap, pmax, tq,
+    ...worst, // 20/11: os 3 piores quadros ('802ms p+1 t+0 g+3 kill,shot': shader/textura/geometria novos + eventos do quadro)
     ...ev, // 19/11: eventos da janela [tipo, quantos, ms], sons, efeitos vivos (pico), tiros dos outros, quadros lentos e quantos logo apos tiro dos outros
     // quadro
     fps: Math.round(n * 1000 / sum), p50: pq(a, .5), p95: pq(a, .95), p99: pq(a, .99), max: Math.round(a[n - 1]), f50: a.filter(x => x > 50).length, f100: a.filter(x => x > 100).length, f250: a.filter(x => x > 250).length, frames: n,
@@ -3079,7 +3279,7 @@ function frame() {
   last = now;
   if (!Number.isFinite(G.flashT)) G.flashT = 0;
   G.flashT = Math.max(0, G.flashT - realDt);
-  film.uniforms.flash.value = G.state === 'game' ? Math.min(1, G.flashT) : 0;
+  film.uniforms.flash.value = G.state === 'game' ? Math.min(1, G.flashT) * (settings.flashK ?? 1) : 0; // 27/11: Acessibilidade > clarao
   const jsT0 = performance.now();
   try { frameBody(now, realDt); } catch (e) {
     reportaErro(e, 'frame ' + G.state + '/' + G.mode + '/' + (ui.screen || ''));
@@ -3224,6 +3424,7 @@ function frameBody(now, realDt) {
   if (G.state === 'lobby') lobby.frame();
   lineupFrame(realDt);
   world.update(G.t, dt);
+  world.snow?.update(G.t || 0, camera, innerHeight, { low: 0.35, mid: 0.7, high: 1 }[settings.fxQ] ?? 0.7); // 27/11 b: neve do mapa (so 2 uniforms por quadro)
   world.cull?.(camera.position); // Floresta: miolo do estudio some quando a camera esta na mata
   G.strikes?.update(dt, G.t, G.blimpMeshes);
   if (G.heistView && G.state === 'lobby') { G.heistView.dispose(); G.heistView = null; if (G.player) { G.player.bagged = false; G.player.crated = false; } } // 05/11: voltou pro lobby, o cofre da rodada anterior sai (senao trocar de modo mantinha ele)
@@ -3261,7 +3462,7 @@ function frameBody(now, realDt) {
     // 13/11 (pedido dele): nada do gancho dentro da mira da arma (so fora do ADS); depois de uma ganchada, 3 s de espera com contagem
     const cdLeft = Math.max(0, ((G.player?.hookCd || 0) - performance.now()) / 1000);
     const HA = G.player?.hookAim, show = G.state === 'game' && G.field === 'hook' && (G.fieldK ?? 0) >= 1 && !!HA && !G.player?.hook && G.player?.alive && !G.killcam && !podium.on && !replay.on && (G.player?.adsK ?? 0) < 0.3; // 14/11 (pedido dele): no podio/replay do fim nada do gancho
-    G.hookView.marker(show && !HA.none && cdLeft <= 0, HA?.p, HA?.ok);
+    G.hookView.marker(show && !HA.none && cdLeft <= 0, HA?.foe ? [HA.p[0], HA.p[1] + 1.25, HA.p[2]] : HA?.p, HA?.ok); // 25/11: mirando num inimigo o icone do gancho vai pra cima dele
     const hr = $('hookRet');
     if (hr) {
       const pill = show && cdLeft > 0; // 13/11 b (pedido dele): na mira so o pontinho; a pilula so aparece contando a espera
@@ -3300,7 +3501,7 @@ function frameBody(now, realDt) {
     // arma no chao com as 2 principais ocupadas: avisa que segurando E troca pela da mao
     let pr = null;
     if (Z && P?.alive) {
-      const prims = P.owned.filter(w => ['smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'minigun'].includes(w));
+      const prims = P.owned.filter(w => ['smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'minigun'].includes(w));
       // 14/11 (pedido dele): tambem a MESMA classe com outro modelo (o servidor agora troca, shared/br.js); nome = o modelo do CHAO (it[8])
       const floorName = (l) => l[6] ? t(l[6]) : l[8] ? partName('body', l[8]) : wName(l[2]);
       const near = (l) => l[1] === 'wpn' && l[2] !== 'pistol' && (l[3] - P.pos[0]) ** 2 + (l[5] - P.pos[2]) ** 2 < 2.6;
@@ -3339,15 +3540,26 @@ function frameBody(now, realDt) {
     }
     hud.gadget(gid, gid === 'gd_flame' ? G.player.flameFuel / GADGETS.gd_flame.fuel : G.player.ubShells, { ...settings, padActive: !!G.pad?.active, on: !!G.player.gadgetOn });
   }
-  { const rk = vm.gun?.userData.rocket; if (rk && G.player) rk.visible = (G.player.ammo?.rpg?.mag || 0) > 0 && !(G.player.reloadT > 0); } // Bazuca: foguete na boca
+  { const rk = vm.gun?.userData.rocket; if (rk && G.player) rk.visible = (G.player.ammo?.[G.player.wpn]?.mag || 0) > 0 && !(G.player.reloadT > 0); } // Bazuca: foguete na boca (26/11: tambem a das Especiais)
   for (const [id, g] of G.gunDrops) { const age = G.t - g.userData.born; g.rotation.y += dt * 0.8; g.position.y = g.userData.y + Math.sin(G.t * 3 + id) * 0.04; g.visible = age < 8 || Math.floor(age * 8) % 2 === 0; if (age > 11) { scene.remove(g); disposeGun(g); G.gunDrops.delete(id); } }
   for (const m of G.nadeMeshes.values()) { const to = m.userData.to, moving = to && m.position.distanceToSquared(tmpV.fromArray(to)) > 0.0004; if (moving) { if (m.userData.spin) m.rotation.x -= dt * 16; else m.rotation.z -= dt * 6; } else if (m.userData.spin) m.rotation.x = -Math.PI / 2; } // gira so no ar; no chao fica deitada
   tickNadeFx(dt);
   // noite no banco (07/11): o servidor sorteia (snap.nt); o cenario troca a luz e os bonecos ganham brilho proprio
   // 14/11 (medido no app: menu a 34 FPS depois das 18h): isto rodava em todo quadro e dizia 'dia' fora da partida, o menu dizia
   // 'noite' (relogio) e os bonecos trocavam de material a cada quadro, recompilando shader sem parar. Agora so na partida
-  if (G.state === 'game') { const night = !!G.snap?.nt || !!G.forceNight; /* forceNight: so teste */ world?.setNight?.(night); if (night !== G.nightOn) G.nightOn = night; for (const r of G.remotes.values()) nightChar(r.char, night); }
-  for (const m of G.nadeMeshes.values()) if (m.userData.to) { m.position.lerp(tmpV.fromArray(m.userData.to), Math.min(1, dt * 18)); if (m.userData.rocket) { if (Math.random() < dt * 30) fx.puff(m.position.toArray(), 1, 0.35, 0x8a8478, 0.5); } else m.rotation.x += dt * 8; } // foguete nao gira: solta fumaca
+  if (G.state === 'game') { const night = !!G.snap?.nt || !!G.forceNight; /* forceNight: so teste */ if (G.snap?.dk != null && !G.forceNight) { const tk = G.snap.dk; G.dayK = G.dayK == null || Math.abs(tk - G.dayK) > 0.08 ? tk : G.dayK + Math.max(-0.012 * dt, Math.min(0.012 * dt, tk - G.dayK)); world?.setDayK?.(G.dayK); } /* 26/11 noite: clima dinamico (dia -> entardecer -> noite). 27/11 (pedido dele: fading linear, sem degrau): o cliente anda sozinho ate o valor do servidor, um pouco por quadro (0,012/s, o dobro do mais rapido que a partida anda) */ else world?.setNight?.(night); if (night !== G.nightOn) G.nightOn = night; for (const r of G.remotes.values()) nightChar(r.char, night); }
+  // 27/11: clima do Galinheiro (so nesse modo)
+  if (G.state === 'game' && G.top && G.M?.theme === 'tinteiro') { if (!G.galFX) { G.galFX = makeGalFX(G.M); scene.add(G.galFX.group); } G.galFX.update(G.t || 0, realDt); }
+  else if (G.galFX && !G.top) { scene.remove(G.galFX.group); G.galFX.dispose(); G.galFX = null; }
+  // Q2 (27/11): sombra redonda embaixo dos bonecos, dos itens no pedestal e dos caixotes/itens do battle royale (1 chamada)
+  if (G.state === 'game') {
+    blobBegin();
+    for (const r of G.remotes.values()) { const R = r.char?.root; if (r.alive && R?.visible) blobAdd(R.position.x, R.position.y, R.position.z, 0.5); }
+    for (const p of objectives?.pickups || []) if (p.g.visible) blobAdd(p.g.position.x, p.g.position.y - 0.9 + 0.125, p.g.position.z, 0.5, true);
+    if (brView?.items) for (const it of brView.items.values()) { const g = it.g; if (g?.visible) blobAdd(g.position.x, g.position.y, g.position.z, 0.45); }
+    blobEnd();
+  } else blobClear();
+  for (const m of G.nadeMeshes.values()) if (m.userData.to) { m.position.lerp(tmpV.fromArray(m.userData.to), Math.min(1, dt * 18)); if (m.userData.rocket) { if (!m.userData.noTrail && Math.random() < dt * 30) fx.puff(m.position.toArray(), 1, 0.35, 0x8a8478, 0.5); } else m.rotation.x += dt * 8; } // foguete nao gira: solta fumaca
   for (const m of G.blimpMeshes) if (m.userData.to) {
     if (m.userData.bomber) { // dirigivel bombardeiro (04/11): aparece e vai embora esmaecendo perto da borda do mapa
       if (!m.userData.fadeMats) { m.userData.fadeMats = []; m.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); m.userData.fadeMats.push(o.material); } }); }
@@ -3365,6 +3577,20 @@ function frameBody(now, realDt) {
       dg.rudder.rotation.y = Math.sin(G.t * 0.7) * 0.24;
       if (m.userData.aim) dg.aim(m.userData.aim, Math.min(1, dt * 10));
       if ((m.userData.hp ?? 100) < 50 && Math.random() < dt * 16) fx.puff(dg.props[m.userData.hp < 25 ? 1 : 0].getWorldPosition(tmpV).toArray(), 1, 0.7, 0x2a2622, 0.9);
+    }
+    const hl = m.userData.heli;
+    if (hl) { // Helicoptero (25/11)
+      m.position.lerp(tmpV.fromArray(m.userData.to), Math.min(1, dt * 5));
+      let d = (m.userData.yaw || 0) - m.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.rotation.y += d * Math.min(1, dt * 4);
+      // 26/11 (pedido dele): inclinacao de helicoptero pela fisica do voo: velocidade pra frente embica o nariz, curva rola pra dentro, acelerar embica mais
+      const H = (hl.fl ||= { px: m.position.x, pz: m.position.z, v: 0, yr: 0, py: m.rotation.y }), sdt = Math.max(dt, 1e-3);
+      const v = Math.hypot(m.position.x - H.px, m.position.z - H.pz) / sdt; let dy = m.rotation.y - H.py; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const acc = (v - H.v) / sdt; H.v += (v - H.v) * Math.min(1, dt * 3); H.yr += (dy / sdt - H.yr) * Math.min(1, dt * 3); H.px = m.position.x; H.pz = m.position.z; H.py = m.rotation.y;
+      const roll = THREE.MathUtils.clamp(-H.yr * H.v * 0.09, -0.55, 0.55), pitch = -THREE.MathUtils.clamp(0.04 + H.v * 0.022 + acc * 0.02, -0.1, 0.38);
+      m.rotation.z += (roll - m.rotation.z) * Math.min(1, dt * 2.2); m.rotation.x += (pitch - m.rotation.x) * Math.min(1, dt * 2.2);
+      if (hl.rotor) hl.rotor.rotation.y += dt * 26; if (hl.tail) hl.tail.rotation.x += dt * 34;
+      if ((m.userData.hp ?? 100) < 50 && Math.random() < dt * (m.userData.hp < 25 ? 22 : 10)) fx.puff(m.position.toArray(), 1, 0.8, 0x2a2622, 0.9);
+      continue;
     }
     if (m.userData.sentry) { m.position.fromArray(m.userData.to); let d = (m.userData.yaw || 0) - m.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.rotation.y += d * Math.min(1, dt * 10); continue; } // parada: so gira pra mira
     const prev = m.position.clone();
@@ -3411,7 +3637,7 @@ function frameBody(now, realDt) {
     } else { r.occl = false; r.seenT = G.t; }
     const behind = camD > 9 && G.state === 'game' && !replay.on && frLim < Math.PI && (r.pos[0] - camera.position.x) * camF.x + (r.pos[1] + 1 - camera.position.y) * camF.y + (r.pos[2] - camera.position.z) * camF.z < camD * Math.cos(Math.min(Math.PI, frLim + Math.asin(Math.min(1, 3 / camD))));
     const hideB = !!(r.occl || behind || r.warming); if (r.char.body.visible === hideB) r.char.body.visible = !hideB;
-    const chStep = (!r.occl || !!r.char.draw) && ((camD < 70 && camFr.intersectsSphere(chSph.set(tmpV.set(r.pos[0], r.pos[1] + 1, r.pos[2]), 4))) || r.animAcc >= 0.1 || replay.on); // fora da tela: a vez dele vem 10x por segundo
+    const chStep = (!r.occl || !!r.char.draw) && ((camD < 70 && (!FX_Q.low || camD < 30 || r.animAcc >= 0.033) && camFr.intersectsSphere(chSph.set(tmpV.set(r.pos[0], r.pos[1] + 1, r.pos[2]), 4))) || r.animAcc >= 0.1 || replay.on); // 27/11 b: modo leve, longe = metade das vezes // fora da tela: a vez dele vem 10x por segundo
     if (chStep) { r.animAcc = Math.min(r.animAcc, 0.1); try { r.char.update(r.animAcc, { anim: r.anim, pitch: r.pitch, alive: r.alive, speed: r.speed, t: G.t, airH: r.pos[1], steer: r.steer, aimOff: r.aimOff }); } catch (e) { reportaErro(e, 'boneco ' + G.mode + '/' + (r.wpn || '')); } r.animAcc = 0 } // 15/11: erro num boneco nao para o quadro (travava todo mundo)
     if (chStep === !!r.frozen) { r.frozen = !chStep; if (r.frozen) r.char.root.updateMatrixWorld = NO_MATRIX; else delete r.char.root.updateMatrixWorld; }
     const bh = (G.state === 'game' && EV(G.snap?.mut)?.bigHead) || 1; // evento Cabecao
@@ -3421,7 +3647,7 @@ function frameBody(now, realDt) {
     r.char.tag.visible = !G.hc && r.alive && G.state === 'game' && (r.team && r.team === G.myTeam || r === aimedFoe); // 09/11 (pedido dele): nome do inimigo so com ele na mira; 19/11: Preto no Branco sem nome nenhum
     if (r.team && r.team === G.myTeam) r.char.sharpTag(renderer);
   }
-  flash?.update(camera, G.remotes, G.myTeam, G.state !== 'game' || !!G.player?.alive);
+  { const tp = G.top && G.topView && G.player?.alive ? G.player : null, F = TOP.fl ||= { pos: new THREE.Vector3(), dir: new THREE.Vector3() }; if (tp) { tp.aimDir(F.dir); tp.topMuzzle(F.dir, F.pos).setY(tp.pos[1] + 1.35); } flash?.update(camera, G.remotes, G.myTeam, G.state !== 'game' || !!G.player?.alive, tp ? F : null); } // Galinheiro: lanterna sai do boneco (vetores reaproveitados: nada novo por quadro)
   { const P0 = G.player; gunL?.update(dt, camera, G.remotes, !flash && G.state === 'game' && !!P0?.alive && !!vm.gun?.userData.laser?.light && !P0.sprint && !P0.tac && !replay.on); } // no Tinteiro escuro a lanterna de sempre ja ilumina
 
   let scopeOn = false;
@@ -3449,9 +3675,19 @@ function frameBody(now, realDt) {
     if (H && !carPr && p.alive && !G.down && G.myTeam === H.atk && !(G.player.bagged || G.player.crated)) {
       const K = heistCfg(H), d2 = (q, r) => q && (q[0] - p.pos[0]) ** 2 + (q[2] - p.pos[2]) ** 2 < r * r && Math.abs(q[1] - p.pos[1]) < 2.5;
       const trOk = !H.tr || H.tr[0] === TR.open; // trem: so com ele parado e aberto
-      const jwHere = trOk && H.lux && H.bags.some(b => b[1] === 0 && b[5]) && d2(H.lux, K.takeR); // trem: joias no vagao de luxo (livres desde o comeco)
+      const jwHere = trOk && H.lux && (!H.cars || H.cars[1][0] === 2) && H.bags.some(b => b[1] === 0 && b[5]) && d2(H.lux, K.takeR); // 25/11: com bombas, so depois de explodir o luxo // trem: joias no vagao de luxo (livres desde o comeco)
       if (jwHere) bagPr = t(isTouch ? 'jewelTakeTouch' : 'jewelTake', { k: bindLabel(settings, 'use', G.pad?.active ? 1 : 0) });
-      else if ((trOk && H.open && H.bags.some(b => b[1] === 0 && !b[5]) && d2(H.vault, K.takeR)) || H.bags.some(b => b[1] === 2 && d2(b[3], K.touchR))) bagPr = t(H.kind === 'smuggle' ? (isTouch ? 'crateTakeTouch' : 'crateTake') : (isTouch ? 'bagTakeTouch' : 'bagTake'), { k: bindLabel(settings, 'use', G.pad?.active ? 1 : 0) });
+      else if ((trOk && H.open && H.bags.some(b => b[1] === 0 && !b[5] && !b[6]) && d2(H.vault, K.takeR)) || (trOk && H.mail && H.cars?.[0][0] === 2 && H.bags.some(b => b[1] === 0 && b[6]) && d2(H.mail, K.takeR)) || H.bags.some(b => b[1] === 2 && d2(b[3], K.touchR))) bagPr = t(H.kind === 'smuggle' ? (isTouch ? 'crateTakeTouch' : 'crateTake') : (isTouch ? 'bagTakeTouch' : 'bagTake'), { k: bindLabel(settings, 'use', G.pad?.active ? 1 : 0) });
+    }
+    // 25/11 (pedido dele): bomba nos vagoes. Ataque perto da porta lacrada = segurar pra plantar; defesa perto da bomba = segurar pra desarmar
+    if (H?.cars && !carPr && !bagPr && p.alive && !G.down && H.tr?.[0] === TR.open && G.M?.lootCars && !(G.player.bagged || G.player.crated)) {
+      const K = heistCfg(H), sites = (G.M._bombSites ||= CAR_IDS.map(k => carDoors(G.M, k).map(o => o.site))), key = bindLabel(settings, 'use', G.pad?.active ? 1 : 0);
+      for (let i = 0; i < 3 && !bagPr; i++) {
+        const st = H.cars[i][0], s = st === 1 ? sites[i][Math.max(0, H.cars[i][3] ?? 0)] : sites[i].find(o => (o[0] - p.pos[0]) ** 2 + (o[2] - p.pos[2]) ** 2 <= K.siteR * K.siteR && Math.abs(o[1] - p.pos[1]) <= 2.5); // 26/11: qualquer porta (desarmar: a plantada)
+        if (!s || (s[0] - p.pos[0]) ** 2 + (s[2] - p.pos[2]) ** 2 > K.siteR * K.siteR || Math.abs(s[1] - p.pos[1]) > 2.5) continue;
+        if (st === 0 && G.myTeam === H.atk && H.bags.some(b => b[1] === 0 && (i === 0 ? b[6] : i === 1 ? b[5] : !b[5] && !b[6]))) bagPr = t(isTouch ? 'trPlantTouch' : 'trPlant', { k: key, c: t('trCar_' + CAR_IDS[i]) });
+        else if (st === 1 && G.myTeam !== H.atk) bagPr = t(isTouch ? 'trDefuseTouch' : 'trDefuse', { k: key });
+      }
     }
     if (bagPr) { hud.prompt(bagPr); if (input.useBtn) input.useBtn.hidden = false; }
     else if (G.bagPrompt) { hud.prompt(null); if (input.useBtn) input.useBtn.hidden = true; }
@@ -3470,13 +3706,63 @@ function frameBody(now, realDt) {
     } else if (G.dropPrompt) { hud.prompt(null); G.dropPrompt = false; if (input.useBtn && G.mode !== 'bomb' && G.mode !== 'br' && G.mode !== 'borroes') input.useBtn.hidden = true; }
     G.useWas = !!inp.use;
     if (G.M) G.M.dyn = [...(G.snap?.esc ? [trainBox(G.M, G.snap.esc.d)] : G.snap?.heist ? heistBoxes(G.snap.heist, G.M) : G.snap?.bor ? borDoorBoxes(G.M, G.snap.bor.doors) : []), ...propBoxes(G.snap?.blimps, G.snap?.cars)]; // bonde (01/11), cofre e van (03/11) e portas fechadas da noite solidos: voce nao atravessa e a bala para
-    if (!G.paused) p.update(dt, inp);
+    // NOCLIP (27/11, pedido dele: voar pela partida sem mexer no boneco): o boneco recebe so o olhar (fica parado, sem pulo, tiro
+    // nem animacao de andar); a camera voa solta. F7 liga/desliga (dev e mapa de teste)
+    if (!G.paused) topCamKeys(inp);
+    if (TOP.ring) TOP.ring.visible = false; // anel do alvo: so o bloco da vista de cima acende (caiu, morreu ou 1a pessoa = some)
+    if (G.noclip) {
+      if (!G.paused) p.update(dt, { lookX: inp.lookX, lookY: inp.lookY, touchLookX: inp.touchLookX, touchLookY: inp.touchLookY, padLookX: inp.padLookX, padLookY: inp.padLookY, moveX: 0, moveZ: 0 });
+      const N = G.noclip, K = NC_KEYS, sp = (K.ShiftLeft || K.ShiftRight ? 32 : 11) * realDt, cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), cp = Math.cos(p.pitch);
+      const f = inp.moveZ || 0, r = inp.moveX || 0, u = (K.Space ? 1 : 0) - (K.KeyC || K.ControlLeft ? 1 : 0);
+      N.pos.x += (-sy * cp * f + cy * r) * sp; N.pos.y += (Math.sin(p.pitch) * f + u) * sp; N.pos.z += (-cy * cp * f - sy * r) * sp;
+    } else if (G.top && G.topView && !G.paused && p.alive && !G.intro) {
+      const W = innerWidth || 1, H = innerHeight || 1, sens = settings.sens || 1;
+      // 27/11 (pedido dele: direcionais no controle e no toque): analogico direito do controle ou o dedo do lado direito da tela
+      // = mira twin-stick (a direcao da inclinacao, na tela). O cursor vai pra 6 m nessa direcao (marcador de acerto junto)
+      const pS = G.pad?.active ? Math.hypot(G.pad.sx || 0, G.pad.sy || 0) : 0, tS = Math.hypot(input.touchAimX || 0, input.touchAimY || 0);
+      const ax = pS > 0.25 ? G.pad.sx : tS > 0.15 ? input.touchAimX : 0, az = pS > 0.25 ? G.pad.sy : tS > 0.15 ? input.touchAimY : 0;
+      if (ax || az) { const l = Math.hypot(ax, az); tmpV.set(p.pos[0] + ax / l * 6, p.pos[1] + 1.0, p.pos[2] + az / l * 6).project(camera); TOP.cur.set(Math.max(-0.98, Math.min(0.98, tmpV.x)), Math.max(-0.95, Math.min(0.95, tmpV.y))); }
+      else { // mouse: so a parte do mouse (a do controle e a do toque tem o caminho de cima)
+        const mx = (inp.lookX || 0) - (inp.padLookX || 0) - (inp.touchLookX || 0), my = (inp.lookY || 0) - (inp.padLookY || 0) - (inp.touchLookY || 0);
+        if (Math.abs(mx) + Math.abs(my) > 2) TOP.mT = G.t || 0; // mexeu o mouse = esta mirando (regra da corrida abaixo)
+        TOP.cur.x = Math.max(-0.98, Math.min(0.98, TOP.cur.x + mx * 2 / W * sens));
+        TOP.cur.y = Math.max(-0.95, Math.min(0.95, TOP.cur.y - my * 2 / H * sens));
+      }
+      TOP.plane.constant = -(p.pos[1] + 1.0); TOP.ray.setFromCamera(TOP.cur, camera); // ponto no chao, na altura do peito
+      // 27/11 b (pedido dele: 'mirar no inimigo da uma leve destacada, sem sugar FPS'): o inimigo mais perto do raio do cursor ganha
+      // um anel no pe. Conta de distancia ponto-raio (sem raycast em malha) e um anel so, aquecido no warmGuns
+      { let tg = null, best = 1.2 * 1.2; for (const r of G.remotes.values()) { if (!r.alive || r.dn > 0 || !G.isEnemy(r)) continue; const q = r.char?.root?.position, d2 = TOP.ray.ray.distanceSqToPoint(q ? tmpV2.set(q.x, q.y + 1, q.z) : tmpV2.set(r.pos[0], r.pos[1] + 1, r.pos[2])); if (d2 < best) { best = d2; tg = r; } }
+        const R = topRing(); R.visible = !!tg; if (tg) { if (R.parent !== scene) scene.add(R); const q = tg.char?.root?.position; R.position.set(q ? q.x : tg.pos[0], (q ? q.y : tg.pos[1]) + 0.07, q ? q.z : tg.pos[2]); const s = 1 + Math.sin((G.t || 0) * 9) * 0.07; R.scale.set(s, 1, s); } }
+      let aimYaw = p.yaw, aimPitch = p.pitch;
+      if (TOP.ray.ray.intersectPlane(TOP.plane, TOP.hit)) {
+        const dx = TOP.hit.x - p.pos[0], dz = TOP.hit.z - p.pos[2], hd = Math.hypot(dx, dz);
+        if (hd > 0.4) { aimYaw = Math.atan2(-dx, -dz); aimPitch = Math.atan2(p.pos[1] + 1.0 - (p.pos[1] + p.eye), Math.max(1, hd)); }
+      }
+      { const cx = (TOP.cur.x + 1) / 2 * W, cyy = (1 - TOP.cur.y) / 2 * H; if (TOP.el) TOP.el.style.transform = 'translate(' + cx + 'px,' + cyy + 'px)'; document.body.style.setProperty('--tcx', cx + 'px'); document.body.style.setProperty('--tcy', cyy + 'px'); } // marcador de acerto vai junto (CSS)
+      // 27/11 b (pedido dele: 'mira livre com o mouse; so correndo vira pra direcao, e linear, sem prender nas 8 direcoes'):
+      // andando/parado = o corpo olha pro cursor (anda pra qualquer lado sem virar); correndo (Shift) = gira pra direcao da corrida
+      // em velocidade constante (16 rad/s, ~0,2 s pra meia volta); atirando = vira na hora pro cursor (o tiro sai onde voce aponta)
+      const wx = inp.moveX || 0, wz = -(inp.moveZ || 0), mv = Math.hypot(wx, wz) > 0.15, shoot = !!(inp.fire || inp.firePressed);
+      // 27/11 b (pedido dele): correndo e MIRANDO pra fora da frente da corrida = a corrida cai e o boneco vira pra mira; mirando pra frente
+      // (ate ~55 graus da direcao da corrida) segue correndo. Mirando = botao de mira, analogico direito (controle/toque) ou mouse mexido ha pouco
+      const aiming = !!(inp.ads || inp.adsHeld) || pS > 0.25 || tS > 0.15 || (G.t || 0) - (TOP.mT ?? -9) < 0.35;
+      const runYaw = Math.atan2(-wx, -wz), offRun = Math.abs(Math.atan2(Math.sin(aimYaw - runYaw), Math.cos(aimYaw - runYaw))) > 0.95;
+      const run = mv && !!inp.sprint && !shoot && !(aiming && offRun);
+      if (TOP.yaw == null) TOP.yaw = p.yaw;
+      if (shoot || !run && Math.abs(Math.atan2(Math.sin(aimYaw - TOP.yaw), Math.cos(aimYaw - TOP.yaw))) < 0.02) TOP.yaw = aimYaw;
+      else { const tg = run ? Math.atan2(-wx, -wz) : aimYaw; let d = tg - TOP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const st = (run ? 16 : 28) * dt; TOP.yaw += Math.abs(d) <= st ? d : Math.sign(d) * st; }
+      p.yaw = TOP.yaw; p.pitch = run ? 0 : aimPitch;
+      const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), I = TOP.inp ||= {};
+      Object.assign(I, inp); I.lookX = I.lookY = I.padLookX = I.padLookY = I.touchLookX = I.touchLookY = 0; I.moveZ = wx * -sy + wz * -cy; I.moveX = wx * cy + wz * -sy;
+      if (run) I.ads = I.adsHeld = false; else if (mv && inp.sprint && !shoot) I.sprint = false; // mira pra frente nao derruba a corrida; mira pra tras derruba (a corrida volta quando a mira voltar pra frente)
+      p.update(dt, I);
+    } else if (!G.paused) p.update(dt, inp);
     ctxHint(realDt, p);
     modeTipsTick(realDt, G, p, inp, p.alive && !G.paused && !G.intro && !replay.on && !G.tutorial && !G.range && !(G.snap?.freeze > 0) && !G.over); // dicas do modo (07/11)
     nadeArc(p);
     if (G.range && !G.paused) { if (p.alive && !(G.snap?.freeze > 0)) { G.range.begin(); if (!G.range.armed) { G.range.armed = true; rangeEquip(G.range.cat, G.range.body); } } G.range.update(realDt); }
     if (G.tutorial && !G.paused) { if (p.alive && !(G.snap?.freeze > 0)) G.tutorial.begin(); G.tutorial.update(dt, inp); }
-    hud.heat(p.wpn === 'lmg' && p.alive ? p.heat : 0, p.hot);
+    hud.heat(p.wpn === 'lmg' && p.alive && p.heatable ? p.heat : 0, p.hot);
     if (G.net?.ws && (G.latT = (G.latT || 0) - dt) <= 0) { G.latT = 2; G.net.send({ t: 'lat', c: performance.now(), ms: G.myPing || 0 }); } // ping no Tab: mede a cada 2 s
     hud.board(inp.board, G.snap, G.snap?.players || [], G.myId, inp.board && !G.tutorial ? ui.chRows() : null);
     const W = WEAPONS[p.wpn];
@@ -3491,7 +3777,11 @@ function frameBody(now, realDt) {
     const stimOn = G.stimBoostT > 0 && p.alive;
     // escala de FOV igual a do Black Ops 2 (04/11, pedido dele): multiplica o FOV do mundo parado e mirando, entao a mira fecha menos a imagem. Luneta cheia segue com o zoom dela
     const fovS = 1 + ((settings.fovScale || 1) - 1) * (vm.sight()?.big ? 1 - p.adsK : 1);
-    const fovT = Math.min(125, (settings.fov + (p.tac ? 12 : p.sprint ? 6 : 0)) * (stimOn ? 1.05 : 1) / (1 + (outer - 1) * p.adsK) * fovS);
+    // deslize (Q9, pedido dele 27/11): o FOV abre um pouquinho em rampa LINEAR (entra em ~0,18 s, volta em ~0,35 s), sem estalo; mirando nao abre
+    const slideOn = p.alive && p.slideT > 0;
+    G.slideFovK = Math.min(1, Math.max(0, (G.slideFovK || 0) + (slideOn ? realDt / 0.18 : -realDt / 0.35)));
+    const slideFov = 5 * G.slideFovK * (1 - p.adsK);
+    const fovT = Math.min(125, (settings.fov + (p.tac ? 12 : p.sprint ? 6 : 0) + slideFov) * (stimOn ? 1.05 : 1) / (1 + (outer - 1) * p.adsK) * fovS);
     if (stimOn !== !!G.stimFx) { G.stimFx = stimOn; document.body.classList.toggle('stim-rush', stimOn); }
     // distancia de desenho: Curta/Media/Longa nos Ajustes (07/11). Luneta (zoom grande mirando) enxerga longe e a nevoa abre junto
     const longEye = (big || zoom >= 3) && p.adsK > 0.5;
@@ -3510,8 +3800,9 @@ function frameBody(now, realDt) {
     const sh = G.shakeAmt;
     if (p.alive) {
       // balanco de cabeca curto e so na vertical (o grosso do balanco e' da arma, como no COD)
-      const bob = p.onGround && Math.hypot(p.vel[0], p.vel[2]) > 2 ? Math.abs(Math.sin(p.stepPhase)) * (p.sprint ? 0.03 : 0.016) * (1 - p.adsK) : 0;
+      const bob = (p.onGround && Math.hypot(p.vel[0], p.vel[2]) > 2 ? Math.abs(Math.sin(p.stepPhase)) * (p.sprint ? 0.03 : 0.016) * (1 - p.adsK) : 0) * (settings.bobK ?? 1); // 27/11: Acessibilidade > balanco
       camera.position.set(p.pos[0], p.pos[1] + p.eye - bob, p.pos[2]);
+      if (G.noclip) camera.position.copy(G.noclip.pos); // noclip: a camera esta solta
       // inclinar: a cabeca sai de lado ate 0,5 m (menos se tiver parede ali) e a camera tomba junto
       if (Math.abs(p.lean || 0) > 0.01) {
         const s = Math.sign(p.lean), rx = Math.cos(p.yaw) * s, rz = -Math.sin(p.yaw) * s;
@@ -3520,7 +3811,14 @@ function frameBody(now, realDt) {
         camera.position.x += rx * off; camera.position.z += rz * off;
       }
       G.kickP = (G.kickP || 0) * Math.exp(-11 * realDt); G.kickR = (G.kickR || 0) * Math.exp(-9 * realDt);
-      camera.rotation.set(p.pitch + G.kickP + (Math.random() - 0.5) * sh * 0.05, p.yaw + (Math.random() - 0.5) * sh * 0.05, p.roll + G.kickR - (p.lean || 0) * 0.16);
+      // 27/11 (pedido dele): tremor de explosao CONTINUO (soma de senos, nao pula de quadro em quadro), forte perto e
+      // suave longe (quadrado do impacto), com um tico de deslocamento; tremor do tiro = vaivem reto e curto na vertical.
+      // Os dois escalam pela aba Acessibilidade (0 = desligado)
+      G.shT = (G.shT || 0) + realDt; G.fireAmt = (G.fireAmt || 0) * Math.exp(-24 * realDt);
+      const T = G.shT, A = sh * sh * (settings.shakeK ?? 1), F = G.fireAmt * (settings.fireShakeK ?? 1);
+      const nP = Math.sin(T * 31) * 0.6 + Math.sin(T * 17.3 + 1.7) * 0.4, nY = Math.sin(T * 27.1 + 3.1) * 0.6 + Math.sin(T * 13.7) * 0.4, nR = Math.sin(T * 23.3 + 0.6) * 0.7 + Math.sin(T * 41) * 0.3;
+      camera.position.y += A * 0.05 * nY; camera.position.x += A * 0.035 * nR;
+      camera.rotation.set(p.pitch + G.kickP + A * 0.045 * nP + F * 0.014 * Math.sin(T * 62), p.yaw + A * 0.04 * nY, p.roll + G.kickR - (p.lean || 0) * 0.16 + A * 0.06 * nR);
     } else if ((G.mode === 'bomb' || G.mode === 'br') && !G.bounceBack) { // bate-volta voltando do ceu: tela de morte normal com a contagem
       // fora da rodada: assiste um colega em primeira pessoa ou o mapa de cima (battle royale: qualquer um vivo)
       const list = [...G.remotes.values()].filter(r => r.alive && (G.mode === 'br' || !G.isEnemy(r)));
@@ -3608,12 +3906,28 @@ function frameBody(now, realDt) {
       vmPass.enabled = false;
       let off = p.yaw - seatV.yaw; off = Math.atan2(Math.sin(off), Math.cos(off));
       introMeSync(realDt, p, true, { anim: seatV.i === 0 ? 'drive' : 'seat', yaw: seatV.yaw, steer: seatV.steer, aimOff: off });
+    } else if (G.top && G.topView && p.alive && !G.intro && !replay.on && !G.cineCam) {
+      const port = camera.aspect < 1, up = port ? 21 : 15.5, back = port ? 13.5 : 10.5; // 27/11 (pedido dele: mais angulado): a mesma inclinacao da Arena (~56 graus)
+      TOP.cam ||= new THREE.Vector3(p.pos[0], p.pos[1], p.pos[2]); TOP.cam.lerp(tmpV.set(p.pos[0], p.pos[1], p.pos[2] - 0.8), 1 - Math.pow(0.002, realDt));
+      camera.position.set(TOP.cam.x, TOP.cam.y + up, TOP.cam.z + back); camera.lookAt(TOP.cam.x, TOP.cam.y, TOP.cam.z);
+      if (G.shakeAmt > 0.01) { camera.position.x += (Math.random() - 0.5) * G.shakeAmt * 0.4; camera.position.z += (Math.random() - 0.5) * G.shakeAmt * 0.4; }
+      // 27/11 b (pedido dele: 'mais shake de tiro, mais frenetico'): cada tiro da um tranco pra tras (contra a mira) e um tremido
+      // rapido de lado; rajada continua vira vibracao. Escala pela Acessibilidade (tremor do tiro); sem nada novo por quadro
+      { const F = (G.fireAmt || 0) * (settings.fireShakeK ?? 1); if (F > 0.002) { const T = G.shT || 0, fx0 = -Math.sin(p.yaw), fz0 = -Math.cos(p.yaw), j = Math.sin(T * 71) * 0.6 + Math.sin(T * 43 + 1.3) * 0.4, k = Math.sin(T * 59 + 0.7);
+        camera.position.x += -fx0 * F * 3.2 + fz0 * j * F * 2.6; camera.position.z += -fz0 * F * 3.2 - fx0 * j * F * 2.6; camera.position.y += k * F * 1.6; } }
+      if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
+      // nevoa medida do boneco (a camera fica a ~19 m: a nevoa do Tinteiro, 3 a 30 m, escurecia ate voce): em volta nitido, o resto some no escuro
+      if (scene.fog) { const cd = camera.position.distanceTo(tmpV.set(p.pos[0], p.pos[1], p.pos[2])); scene.fog.near = cd - 2; scene.fog.far = cd + 24; }
+      vmPass.enabled = false;
+      const hs = Math.hypot(p.vel[0], p.vel[2]), anim = G.down ? 'down' /* 27/11 b (pedido dele): caido deita e rasteja */ : !p.onGround ? 'jump' : p.slideT > 0 ? 'slide' : p.reloadT > 0 ? 'reload' : p.crouch ? 'crouch' : hs > 1 ? 'run' : 'idle'; // 27/11 b (pedido dele): de cima, correr = corrida normal (sem a pose de disparada)
+      introMeSync(realDt, p, true, { anim, yaw: p.yaw, speed: hs, aimOff: 0 });
     } else if (!G.intro && introMe?.root.visible) introMeSync(0, p, false);
     if (replay.on) { replay.camera(camera, realDt, G, vm); vmPass.enabled = replay.fpVm; }
+    { const ci = replay.on && replay.introT > 0; if (ci !== G.cineIntro) { G.cineIntro = ci; document.body.classList.toggle('cine-intro', ci); } } // 26/11: abertura BO4
     for (const gg of [vm.gun, vm.gun2]) { const ru = gg?.userData.mat?.userData?.u?.uReact; if (ru) ru.value = G.reactStage || 0; } // 14/11 (pedido dele): akimbo reagia so na direita; a esquerda (gun2) tem pintura propria
     // ponto do laser no mundo: onde o centro da mira bate
-    if (g?.laser && !g.laser.light && p.alive && !p.sprint && !p.tac && !replay.on) { // lanterna nao faz ponto
-      const d = camera.getWorldDirection(tmpV2), o = p.eyePos();
+    if (g?.laser && !g.laser.light && p.alive && !replay.on) { // lanterna nao faz ponto
+      const d = G.top && G.topView ? aimDirG(tmpV2) : vm.laserDir ? tmpV2.copy(vm.laserDir).applyQuaternion(camera.quaternion) : camera.getWorldDirection(tmpV2), o = p.eyePos(); /* Galinheiro: o ponto do laser vai pro cursor */ // 26/11: correndo, na direcao do cano
       const hit = p.traceTargets(o, d.toArray(), 120);
       laserDot.position.set(hit.point[0] - d.x * 0.04, hit.point[1] - d.y * 0.04, hit.point[2] - d.z * 0.04);
       laserDot.material.color.setHex(g.laser.color);
@@ -3644,8 +3958,9 @@ function frameBody(now, realDt) {
       const mode = p.stats(p.wpn).st.mode || (WEAPONS[p.wpn]?.auto ? 'auto' : 'semi'), xk = p.wpn + mode;
       if (xk !== G.xhKey) { G.xhKey = xk; applyCrosshair($('cross'), settings, { wpn: p.wpn, mode }); }
     } else G.xhKey = null;
+    { const run = !!(p.alive && (p.sprint || p.tac) && !(p.adsK > 0.05)); if (run !== G.xhRun || G.xhKey !== G.xhRunKey) { G.xhRun = run; G.xhRunKey = G.xhKey; $('cross').classList.toggle('run', run); } } // 25/11: correndo = setinha pra cima (so escreve quando muda)
     hud.countIn(G.snap);
-    hud.threat(G, settings.threatRing !== false && G.mode !== 'bomb'); // plantar a bomba: sem anel de passos e tiros (regra dele)
+    hud.threat(G, settings.threatRing !== false && G.mode !== 'bomb' && G.mode !== 'borroes'); // plantar a bomba: sem anel de passos e tiros (regra dele). 27/11 b (pedido dele): indicador de inimigo so no PvP (Noite dos Borroes, Arte-Final e Galinheiro sem)
     hud.bomb(G);
     // bomba no chao ou plantada: aparece; plantada pisca e apita cada vez mais rapido
     const BS = G.snap?.bomb;
@@ -3735,7 +4050,7 @@ function frameBody(now, realDt) {
 const _kv = new THREE.Vector3(), _kw = new THREE.Vector3();
 function keepStreaksInView() {
   const back = []; if (!scene.fog || G.state !== 'game') return back;
-  const lim = scene.fog.near * 0.95, list = [...G.blimpMeshes.filter(m => m.visible && (m.userData.kind === 'blimp' || m.userData.kind === 'bomber' || !m.userData.kind)), ...(G.strikes?.root.visible ? G.strikes.root.children.filter(o => o.visible) : [])];
+  const lim = scene.fog.near * 0.95, list = [...G.blimpMeshes.filter(m => m.visible && (m.userData.kind === 'blimp' || m.userData.kind === 'bomber' || m.userData.kind === 'heli' || !m.userData.kind)), ...(G.strikes?.root.visible ? G.strikes.root.children.filter(o => o.visible) : [])];
   for (const o of list) {
     o.getWorldPosition(_kw); const d = _kw.distanceTo(camera.position); if (d <= lim) continue;
     back.push([o, o.position.clone(), o.scale.clone()]);
@@ -3956,7 +4271,7 @@ const BOOT_T = performance.now();
   funil('carregou');
   // primeira vez no jogo: tour do cartaz mostrando o que cada botao faz (convite direto pra sala pula)
   if (!homeTourSeen() && !inviteRoom) setTimeout(() => { if (G.state === 'menu' && ui.screen === 'home' && !$('menu').hidden) startHomeTour({ touch: isTouch }); }, 900);
-  const wake = () => { audio.init(); audio.music(true, 'music'); removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); };
+  const wake = () => { audio.init(); audio.music(true, menuTrack()); removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); };
   addEventListener('pointerdown', wake); addEventListener('keydown', wake);
 })();
 
@@ -4017,25 +4332,36 @@ function nightChar(c, on) {
 }
 // dirigivel/biplano derrubado (10/11, pedido dele: "deve ter a animacao de explosao"): a malha sai da lista do snapshot
 // (senao some no proximo quadro) e cai: desinfla, embica de nariz, gira, solta explosoes pelo casco e estoura no chao
-function wreckBlimp(pos) {
+function wreckBlimp(pos, heli) {
   let best = null, bd = 18 * 18;
-  for (const m of G.blimpMeshes) { const d = m.position.distanceToSquared(tmpV.fromArray(pos)); if (d < bd) { bd = d; best = m; } }
+  for (const m of G.blimpMeshes) { if (heli && !m.userData.heli) continue; const d = m.position.distanceToSquared(tmpV.fromArray(pos)); if (d < bd) { bd = d; best = m; } }
   if (!best) return;
   G.blimpMeshes = G.blimpMeshes.filter(m => m !== best);
-  (G.wrecks ||= []).push({ m: best, t: 0, vy: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.5), boomT: 0.15, s0: best.scale.clone() });
+  (G.wrecks ||= []).push({ m: best, t: 0, vy: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (best.userData.heli ? 4.2 : 0.6 + Math.random() * 0.5), boomT: 0.15, s0: best.scale.clone(), heli: !!best.userData.heli });
 }
 function tickWrecks(dt) {
   if (!G.wrecks?.length) return;
   for (const w of G.wrecks) {
+    if (w.leave) { // helicoptero que acabou o tempo: sobe, acelera pra fora do mapa e some (25/11)
+      const m = w.m, hl = m.userData.heli; w.t += dt; const out = tmpV.set(m.position.x, 0, m.position.z).normalize();
+      m.position.addScaledVector(out, dt * (6 + w.t * 14)); m.position.y += dt * (3 + w.t * 4); m.rotation.x += (-0.3 - m.rotation.x) * Math.min(1, dt * 2);
+      if (hl?.rotor) hl.rotor.rotation.y += dt * 30; if (hl?.tail) hl.tail.rotation.x += dt * 36;
+      if (w.t > 4) { w.done = true; scene.remove(m); }
+      continue;
+    }
+    if (w.heli) { // derrubado (25/11): rotor ainda gira, o corpo roda em volta de si caindo e fumacando, explode no chao
+      const hl = w.m.userData.heli; if (hl?.rotor) hl.rotor.rotation.y += dt * 14; if (hl?.tail) hl.tail.rotation.x += dt * 6;
+      if (Math.random() < dt * 30) fx.puff(w.m.position.toArray(), 1, 1, PAL.dark, 0.9);
+    }
     const m = w.m; w.t += dt; w.vy -= 9 * dt;
     m.position.y += w.vy * dt;
     m.rotation.x += dt * 0.55 * Math.min(1, w.t); m.rotation.y += w.spin * dt; m.rotation.z += w.spin * 0.4 * dt;
     const k = Math.min(1, w.t / 1.6);
-    if (m.userData.morphs?.length) { // 14/11: bombardeiro do Blender murcha DE VERDADE (forma 'murcho'); o contorno nao tem a forma e some
+    if (w.heli) m.rotation.x = Math.min(0.5, m.rotation.x); /* 25/11: helicoptero roda sem embicar */ else if (m.userData.morphs?.length) { // 14/11: bombardeiro do Blender murcha DE VERDADE (forma 'murcho'); o contorno nao tem a forma e some
       const km = k * k * (3 - 2 * k); for (const b of m.userData.morphs) b.morphTargetInfluences[0] = km;
       if (!w.noLines) { w.noLines = true; for (const l of m.userData.lines || []) l.visible = false; }
     } else m.scale.set(w.s0.x * (1 - 0.25 * k), w.s0.y * (1 - 0.55 * k), w.s0.z * (1 - 0.15 * k)); // desinflando
-    if ((w.boomT -= dt) <= 0) { w.boomT = 0.22 + Math.random() * 0.12; const p = m.position, r = 3 * m.scale.x; fx.explosion([p.x + (Math.random() - 0.5) * r, p.y + (Math.random() - 0.5) * 1.5, p.z + (Math.random() - 0.5) * r]); fx.puff([p.x, p.y, p.z], 3, 1.4, PAL.dark, 0.9); }
+    if ((w.boomT -= dt) <= 0) { w.boomT = (w.heli ? 0.45 : 0.22) + Math.random() * 0.12; const p = m.position, r = (w.heli ? 1.2 : 3) * m.scale.x; fx.explosion([p.x + (Math.random() - 0.5) * r, p.y + (Math.random() - 0.5) * 1.5, p.z + (Math.random() - 0.5) * r]); fx.puff([p.x, p.y, p.z], 3, 1.4, PAL.dark, 0.9); }
     const down = raycast(G.M, [m.position.x, m.position.y, m.position.z], [0, -1, 0], 300).dist, floor = Number.isFinite(down) ? m.position.y - down : 0;
     if (m.position.y <= floor + 0.8 || w.t > 6) {
       w.done = true; const p = [m.position.x, floor + 0.5, m.position.z];

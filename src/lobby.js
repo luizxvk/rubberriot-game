@@ -1,4 +1,5 @@
 // Lobby antes da partida (o mapa gira atras) e a tela de carregamento com dicas.
+import { rotFilter, rotLeft, rotResting, weeklyModes, weekendModes, isWeekend } from '../shared/rotation.js'; // 25/11: rotacao semanal de mapas
 import { divChip } from './divview.js'; // divisoes (16/11)
 import { t, modeName, modeDesc, eliteTag } from './i18n.js';
 import { badgeSvg } from './rank.js';
@@ -6,36 +7,48 @@ import { audio } from './audio.js';
 import * as rovex from './rovex.js';
 import { TEAM_MAX, TEAM_MAX_BLITZ, MODES, BR } from '../shared/weapons.js';
 import { LIMIT_MODES, TIME_MODES, MAP_IDS, RANKED_MODES } from '../shared/core.js';
-import { HEIST_ONLY, PVE_ONLY, BIG_OBJ_ONLY, BIG_OBJ_MODES, mapAllows, mapFitsMode, SMUGGLE_MAPS } from '../shared/map.js';
+import { HEIST_ONLY, PVE_ONLY, BIG_OBJ_ONLY, BIG_OBJ_MODES, mapAllows, mapFitsMode, SMUGGLE_MAPS, TRAIN_MAPS, DEV_MAPS } from '../shared/map.js';
 import { HEIST_MAPS } from '../shared/heist.js';
 import { BLITZ_BASE, BLITZ_MAPS, SOON_MODES } from '../shared/weapons.js';
 import { currentEvent } from '../shared/events.js';
 import { modeSvg } from './modeicons.js';
+import { natalOn } from './lookglb.js';
+import { NATAL_MAPS } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TIPS = 12;
+const TIPS = 18; // 25/11: +6 dicas das novidades
 // categorias da tela de modos (03/11, pedido dele): ordem das abas e dos cartoes dentro de cada uma
 const MODE_CATS = [
-  ['especial', ['pnb', 'blitz', 'blitz_ctf', 'blitz_dom']], // primeiro (pedido dele 03/11); Preto no Branco (hardcore) 19/11
-  ['casual', ['tdm', 'ffa', 'gungame', 'infect', 'bhop']],
+  ['especial', ['pnb', 'bhop']], // 27/11 b (pedido dele): Preto no Branco = UM cartao; a variante escolhe na linha 'Variante' da partida // 25/11 (pedido dele): playlist Hardcore (P&B, XP em dobro) + Pulo do Gato (XP em dobro)
+  ['blitz', ['blitz', 'blitz_ctf', 'blitz_dom']], // 25/11 (pedido dele): categoria propria
+  ['casual', ['tdm', 'ffa', 'gungame', 'infect']],
   ['competitivo', ['escort', 'heist', 'trem', 'smuggle', 'ctf', 'dom', 'bomb']],
   ['br', ['br', 'bounce', 'duo']],
-  ['pve', ['borroes', 'arte']],
+  ['pve', ['galinheiro']], // 27/11 (pedido dele): so o Galinheiro no PvE (Rascunho e Arte-Final sairam da lista)
 ];
+// Preto no Branco (27/11 b): as 4 variantes viram uma linha da partida; o nome de cada uma e o do modo base
+// 27/11 b: fotos de Natal (neve, pisca-pisca) dos mapas que viram de neve em dezembro (tools/fotos-*.mjs com NATAL=1)
+const photoDir = (id) => natalOn() && NATAL_MAPS.includes(id) ? 'maps/natal/' : 'maps/';
+export const PNB_V = ['pnb', 'pnb_ffa', 'pnb_ctf', 'pnb_dom'];
+const PNB_BASE = { pnb: 'tdm', pnb_ffa: 'ffa', pnb_ctf: 'ctf', pnb_dom: 'dom' };
+// selo do rodizio embaixo do nome (o do canto sobrepunha): especial da semana ou do fim de semana
+const rotPillOf = (k) => weeklyModes().includes(k) ? `<i class="blitz-pill rot-pill">${esc(t('rotPill'))}</i>` : (k === 'pnb' ? PNB_V.some(v => weekendModes().includes(v)) : weekendModes().includes(k)) && isWeekend() ? `<i class="blitz-pill rot-pill wk">${esc(t('rotPillWk'))}</i>` : '';
 const HOT_MODES = ['ctf']; // selo "HOT" no cartao
 
 // linhas de opcao da partida: as mesmas no lobby e no "Alterar partida" (matchvote.js)
 export function cfgRows(c, mapNow = c.map) {
-    const raw = c.mode === 'duo' ? 'br' : c.mode, br = raw === 'br' || raw === 'bounce', night = raw === 'borroes' || raw === 'arte', bh = raw === 'bhop'; // 19/11: Pulo do Gato sem bot (sem linha de jogadores/dificuldade)
+    const raw = c.mode === 'duo' ? 'br' : c.mode, br = raw === 'br' || raw === 'bounce', night = raw === 'borroes' || raw === 'arte' || raw === 'galinheiro', bh = raw === 'bhop'; // 19/11: Pulo do Gato sem bot (sem linha de jogadores/dificuldade)
     const mins = (s) => t('cfgMin', { n: Math.round(s / 60) });
+    const pnb = PNB_V.includes(raw);
     const limits = [0, ...[0.5, 0.75, 1.5, 2, 3].map(k => Math.max(1, Math.round(c.defLimit * k / (c.defLimit >= 20 ? 5 : 1)) * (c.defLimit >= 20 ? 5 : 1)))].filter((v, i, a) => a.indexOf(v) === i).sort((x, y) => x - y);
     return [
       ['mode', Object.keys(MODES).filter(k => !SOON_MODES.includes(k)), c.mode, (v) => modeName(v)],
-      ['map', br ? ['ilha'] : night ? ['tinteiro'] : raw === 'escort' ? ['auto', 'bonde', 'apito', 'cortejo'] : raw === 'heist' ? ['auto', ...HEIST_MAPS] : raw === 'smuggle' ? ['auto', ...SMUGGLE_MAPS] : BLITZ_BASE[raw] ? ['auto', ...BLITZ_MAPS.filter(x => !BIG_OBJ_ONLY.includes(x) || BIG_OBJ_MODES.includes(BLITZ_BASE[raw]))] : ['auto', ...MAP_IDS.filter(x => mapFitsMode(x, MODES[raw]?.base || raw))], br ? 'ilha' : raw === 'heist' ? (HEIST_MAPS.includes(c.map) ? c.map : 'auto') : raw === 'smuggle' ? (SMUGGLE_MAPS.includes(c.map) ? c.map : 'auto') /* 13/11: marcava o Cais mesmo com o Trapiche escolhido */ : raw === 'escort' ? (['bonde', 'apito', 'cortejo'].includes(c.map) ? c.map : 'auto') : c.map, (v) => v === 'auto' ? `${esc(t('map_' + mapNow))} <small>${esc(t('cfgAutoTag'))}</small>` : esc(t('map_' + v)), true],
+      ...(pnb ? [['pnbv', PNB_V, raw, (v) => modeName(PNB_BASE[v])]] : []), // 27/11 b: variante do Preto no Branco
+      ['map', br ? ['ilha'] : night ? ['tinteiro'] : raw === 'escort' ? ['auto', 'bonde', 'apito', 'cortejo'] : raw === 'heist' ? ['auto', ...HEIST_MAPS] : raw === 'smuggle' ? ['auto', ...SMUGGLE_MAPS] : raw === 'trem' ? ['auto', ...TRAIN_MAPS] /* 26/11 (pedido dele J5): Roubo ao Trem escolhe o mapa */ : BLITZ_BASE[raw] ? ['auto', ...BLITZ_MAPS.filter(x => !BIG_OBJ_ONLY.includes(x) || BIG_OBJ_MODES.includes(BLITZ_BASE[raw]))] : ['auto', ...rotFilter(MAP_IDS.filter(x => mapFitsMode(x, MODES[raw]?.base || raw))), ...(import.meta.env.DEV ? DEV_MAPS : [])] /* 25/11: rotacao da semana. 27/11: laboratorio so no dev */, br ? 'ilha' : raw === 'heist' ? (HEIST_MAPS.includes(c.map) ? c.map : 'auto') : raw === 'trem' ? (TRAIN_MAPS.includes(c.map) ? c.map : 'auto') : raw === 'smuggle' ? (SMUGGLE_MAPS.includes(c.map) ? c.map : 'auto') /* 13/11: marcava o Cais mesmo com o Trapiche escolhido */ : raw === 'escort' ? (['bonde', 'apito', 'cortejo'].includes(c.map) ? c.map : 'auto') : c.map, (v) => v === 'auto' ? `${esc(t('map_' + mapNow))} <small>${esc(t('cfgAutoTag'))}</small>` : esc(t('map_' + v)), true],
       // battle royale (os 3): sempre BR.field na ilha, travado (bots saem conforme entra gente)
       // horario (07/11, pedido dele): Roubo ao Cofre de dia ou de noite
-      ...(!night ? [['tod', ['day', 'night'], c.tod || 'day', (v) => t(v === 'night' ? 'todNight' : 'todDay')]] : []),
+      ...(!night && raw !== 'infect' ? [['tod', ['dyn', 'day', 'night'], c.tod || 'dyn', (v) => t(v === 'night' ? 'todNight' : v === 'dyn' ? 'todDyn' : 'todDay')]] : []), // 26/11 noite: Dinamico (padrao); Infectado e sempre noite
       ...(bh ? [] : [br ? ['players', [BR.field], BR.field, (v) => String(v)] : ['players', Array.from({ length: (c.cap || 16) - 1 }, (_, i) => i + 2), c.bots + 1, (v) => String(v)]]), // blitz: ate 24
       ...(LIMIT_MODES.includes(raw) ? [['limit', limits, c.limit || 0, (v) => v ? String(v) : t('cfgDef', { n: c.defLimit })]] : []),
       // Arte-Final: onda que vence a noite (10 a 50)
@@ -45,7 +58,7 @@ export function cfgRows(c, mapNow = c.map) {
       // rankeada na sala de amigos (02/11): linha SEMPRE a vista; nos modos sem rankeada fica travada e diz onde vale
       RANKED_MODES.includes(raw) ? ['ranked', [false, true], !!c.ranked, (v) => t(v ? 'cfgRkOn' : 'cfgRkOff')] : ['ranked', [false], false, () => t('cfgRkNo')],
       // evento de fim de semana: o host liga/desliga (so aparece quando tem evento no ar ou a sala ja esta nele)
-      ...(currentEvent() || c.mut ? [['mut', ['', currentEvent() || c.mut], c.mut || '', (v) => v ? t('ev_' + v) : t('evOff')]] : []),
+      ...((currentEvent() || c.mut) && !night ? [['mut', ['', currentEvent() || c.mut], c.mut || '', (v) => v ? t('ev_' + v) : t('evOff')]] : []),
     ];
 }
 
@@ -189,8 +202,10 @@ export class Lobby {
       $('lbModes').dataset.cat = cat;
       $('lbModesSub').textContent = t('mcatd_' + cat);
       const list = MODE_CATS.find(([k]) => k === cat)[1].filter(k => MODES[k]);
-      g.innerHTML = list.map(k => `<button role="radio" aria-checked="${k === c.mode}" data-m="${k}"${SOON_MODES.includes(k) ? ' class="soon" aria-disabled="true"' : ''}>${SOON_MODES.includes(k) ? `<i class="soon-pill">${esc(t('soonPill'))}</i>` : ''}${HOT_MODES.includes(k) ? `<i class="hot-pill">${esc(t('hotPill'))}</i>` : ''}<span class="md-head"><svg class="md-ico" viewBox="0 0 48 48" aria-hidden="true">${modeSvg(k)}</svg><span class="md-t"><b>${esc(modeName(k))}</b><em>${t(MODES[k].teams ? 'teams' : 'solo')}</em></span></span>${BLITZ_BASE[k] ? `<i class="blitz-pill">${esc(t('blitzPill'))}</i>` : ''}<small class="md-desc">${esc(modeDesc(k))}</small></button>`).join('');
+      g.innerHTML = list.map(k => `<button role="radio" aria-checked="${k === c.mode || (k === 'pnb' && PNB_V.includes(c.mode))}" data-m="${k}"${SOON_MODES.includes(k) ? ' class="soon" aria-disabled="true"' : ''}>${SOON_MODES.includes(k) ? `<i class="soon-pill">${esc(t('soonPill'))}</i>` : ''}${HOT_MODES.includes(k) ? `<i class="hot-pill">${esc(t('hotPill'))}</i>` : ''}<span class="md-head"><svg class="md-ico" viewBox="0 0 48 48" aria-hidden="true">${modeSvg(k)}</svg><span class="md-t"><b>${esc(modeName(k))}</b><em>${t(MODES[k].teams ? 'teams' : 'solo')}</em></span></span>${BLITZ_BASE[k] ? `<i class="blitz-pill">${esc(t('blitzPill'))}</i>` : ''}${rotPillOf(k)}<small class="md-desc">${esc(modeDesc(k))}</small></button>`).join('');
       this.autoDesc(g);
+      // 27/11 b (pedido dele): quantos estao jogando cada modo agora (so humanos). Sem resposta da Rovex = cartao sem numero
+      rovex.playingNow().then(P => { if (cur !== cat || !g.isConnected) return; for (const b of g.querySelectorAll('[data-m]')) { const n = P?.[b.dataset.m] | 0; b.querySelector('.md-live')?.remove(); if (n > 0) b.querySelector('.md-t')?.insertAdjacentHTML('beforeend', '<small class="md-live">' + esc(t('mdLive', { n })) + '</small>'); } });
       for (const b of g.querySelectorAll('[data-m]')) b.onclick = () => {
         if (b.classList.contains('soon')) { audio.play('empty', { ui: true, vol: 0.4 }); return; } // PvE em breve
         const v = b.dataset.m; this.closeModes();
@@ -240,14 +255,14 @@ export class Lobby {
     const [, list, cur] = row;
     let el = $('lbMaps');
     if (!el) { el = document.createElement('div'); el.id = 'lbMaps'; el.className = 'lb-maps'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'lbMapsT'); document.body.appendChild(el); el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeMaps(true); return; } if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; /* 09/11 (pedido dele): teclado anda pelos cartoes; o controle ja anda pelo foco do gamepad.js */ const cards = [...el.querySelectorAll('.lm-card')], i = cards.indexOf(document.activeElement), n = e.key === 'Home' ? 0 : e.key === 'End' ? cards.length - 1 : i < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))); e.preventDefault(); e.stopPropagation(); if (n === i) return; cards[n].focus({ preventScroll: true }); cards[n].scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); audio.play('ui_hover', { ui: true, vol: 0.5 }); }); el.addEventListener('click', (e) => { if (e.target === el) this.closeMaps(true); }); }
-    el.innerHTML = `<div class="lm-box"><header><h3 id="lbMapsT">${t('cfgPickMap')}</h3><button class="lb-x" id="lbMapsClose" aria-label="${t('close')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></header><div class="lm-track" role="radiogroup" aria-labelledby="lbMapsT">${list.map(v => `<button role="radio" class="lm-card" aria-checked="${v === cur}" data-v="${v}">${v === 'auto' ? `<span class="lm-ph lm-auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></span>` : `<img class="lm-ph" src="${import.meta.env.BASE_URL}maps/${v}.jpg" alt="" width="640" height="360" loading="lazy">`}<b>${v === 'auto' ? esc(t('cfgAutoTag')) : esc(t('map_' + v))}</b></button>`).join('')}</div></div>`;
+    el.innerHTML = `<div class="lm-box"><header><h3 id="lbMapsT">${t('cfgPickMap')}</h3><p class="lm-rot">${esc(t('rotNote', { d: Math.max(1, Math.ceil(rotLeft() / 864e5)), m: rotResting().map(id => t('map_' + id)).join(', ') }))}</p><button class="lb-x" id="lbMapsClose" aria-label="${t('close')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></header><div class="lm-track" role="radiogroup" aria-labelledby="lbMapsT">${list.map(v => `<button role="radio" class="lm-card" aria-checked="${v === cur}" data-v="${v}">${v === 'auto' ? `<span class="lm-ph lm-auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></span>` : `<img class="lm-ph" src="${import.meta.env.BASE_URL}${photoDir(v)}${v}.jpg" alt="" width="640" height="360" loading="lazy">`}<b>${v === 'auto' ? esc(t('cfgAutoTag')) : esc(t('map_' + v))}</b></button>`).join('')}</div></div>`;
     el.hidden = false;
     $('lbMapsClose').onclick = () => this.closeMaps(true);
     for (const b of el.querySelectorAll('.lm-card')) b.onclick = () => {
       const v = b.dataset.v; this.closeMaps(); $('lbMapBtn')?.focus();
       if (v === c.map) return;
       audio.play('ui_click', { ui: true, vol: 0.6 });
-      this.onCfg?.({ mode: c.mode, map: v, bots: c.bots, difficulty: c.difficulty, limit: c.limit || 0, time: c.time || 0, mut: c.mut || '', ranked: !!c.ranked, tod: c.tod || 'day' });
+      this.onCfg?.({ mode: c.mode, map: v, bots: c.bots, difficulty: c.difficulty, limit: c.limit || 0, time: c.time || 0, mut: c.mut || '', ranked: !!c.ranked, tod: c.tod || 'dyn' });
     };
     const on = el.querySelector('.lm-card[aria-checked="true"]') || el.querySelector('.lm-card');
     const tr = el.querySelector('.lm-track'); tr.scrollLeft = on.offsetLeft - (tr.clientWidth - on.offsetWidth) / 2; on.focus({ preventScroll: true });
@@ -292,8 +307,8 @@ export class Lobby {
     for (const b of $('lbCfgList').querySelectorAll('.ar')) b.onclick = () => {
       const k = b.closest('li').dataset.k, row = rows.find(r => r[0] === k), list = row[1];
       const v = list[(Math.max(0, list.indexOf(row[2])) + Number(b.dataset.d) + list.length) % list.length];
-      const next = { mode: c.mode, map: c.map, bots: c.bots, difficulty: c.difficulty, limit: c.limit || 0, time: c.time || 0, mut: c.mut || '', ranked: !!c.ranked, tod: c.tod || 'day' };
-      if (k === 'players') next.bots = v - 1; else if (k === 'wave') next.limit = v; else next[k] = v;
+      const next = { mode: c.mode, map: c.map, bots: c.bots, difficulty: c.difficulty, limit: c.limit || 0, time: c.time || 0, mut: c.mut || '', ranked: !!c.ranked, tod: c.tod || 'dyn' };
+      if (k === 'players') next.bots = v - 1; else if (k === 'wave') next.limit = v; else if (k === 'pnbv') { next.mode = v; next.limit = 0; next.time = 0; } else next[k] = v;
       if (k === 'mode') { next.limit = 0; next.time = 0; if (v === 'br' || v === 'duo') next.map = 'auto'; } // meta e tempo de outro modo nao servem
       audio.play('ui_click', { ui: true, vol: 0.6 });
       this.onCfg?.(next);
@@ -309,7 +324,7 @@ export class Lobby {
     this.renderCfg(m, m.host === myId);
     $('lbMap').textContent = t('map_' + m.map);
     $('lbMode').textContent = modeName(m.duo ? 'duo' : m.bounce ? 'bounce' : m.blitz || m.mode);
-    $('lbBlitz').hidden = !m.blitz; // blitz = evento fixo com XP em dobro: selo ao lado do modo
+    $('lbBlitz').hidden = !(m.blitz || m.hc || m.mode === 'bhop'); // 25/11: P&B e Pulo do Gato tambem dao XP em dobro; // blitz = evento fixo com XP em dobro: selo ao lado do modo
     // evento de fim de semana ligado na sala: etiqueta propria ao lado do modo (toda a sala ve)
     const mut = m.cfg?.mut; $('lbEv').hidden = !mut; if (mut) $('lbEv').textContent = t('ev_' + mut);
     const host = m.host === myId;
@@ -376,10 +391,39 @@ export class Lobby {
 // sem chegar nela; so enche de vez no hideLoading
 let ldGoal = 0, ldNext = 0, ldShown = 0, ldRaf = 0;
 export function loadProgress(k, next = k) { ldGoal = Math.max(ldGoal, k); ldNext = Math.max(ldNext, next, ldGoal); }
-export function runLoading({ map, mode, join = false, min = 1600 }) {
-  $('ldMap').textContent = t('map_' + map);
-  $('ldMode').textContent = join ? t('lbJoin') : modeName(mode);
-  $('ldTip').textContent = t('tip' + (1 + Math.floor(Math.random() * TIPS)));
+// 25/11 (pedido dele): foto do mapa ao fundo andando devagar (zoom e deslize, como camera de cinema), dicas trocando sozinhas e
+// carregamento proprio do Campo de tiro e do Tutorial (o Tutorial mostra os passos do treino no lugar das dicas)
+const PHOTO_OF = { tutorial: 'vila' }; // 25/11: o Estande tem as fotos dele (antes caia na Vila)
+// 25/11 b (pedido dele: "foto em baixa, varios takes de cada mapa, do chao; trocar de tela trava"): tomadas 1920x1080 de
+// tools/fotos-loading.mjs (maps/load/<id>_<n>.jpg + index.json). Cada foto e DECODIFICADA antes de entrar (decode()) e anda so
+// com transform na placa de video (sem filter animado): a troca pra tela de carregamento nao engasga mais
+let shotIdx = null;
+const shotIndex = () => (shotIdx ||= fetch('maps/load/index.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+let natIdx = null; const natIndex = () => (natIdx ||= fetch('maps/natal/load/index.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+async function shotList(map) { const id = PHOTO_OF[map] || map; if (photoDir(id) !== 'maps/') { const k = (await natIndex())[id] || 0; if (k) return Array.from({ length: k }, (_, i) => 'maps/natal/load/' + id + '_' + i + '.jpg'); } const n = (await shotIndex())[id] || 0; return n ? Array.from({ length: n }, (_, i) => 'maps/load/' + id + '_' + i + '.jpg') : ['maps/' + id + '.jpg']; }
+export function preloadShots(map) { shotList(map).then(L => L.forEach(u => { const im = new Image(); im.src = u; im.decode?.().catch(() => {}); })).catch(() => {}); } // lobby chama com o mapa ja escolhido
+let shotTimer = 0;
+function runShots(map) {
+  clearInterval(shotTimer);
+  const box = $('ldPhoto'), imgs = box.querySelectorAll('img'); let layer = 0, i = 0, list = [];
+  for (const im of imgs) { im.classList.remove('on', 'pan'); im.removeAttribute('src'); }
+  const show = async (u) => {
+    const im = imgs[layer]; im.src = u;
+    try { await im.decode(); } catch { return; }
+    if ($('loading').hidden) return;
+    im.classList.remove('pan'); void im.offsetWidth; im.classList.add('on', 'pan');
+    imgs[1 - layer].classList.remove('on'); layer = 1 - layer;
+  };
+  shotList(map).then(L => { list = L; show(list[0]); if (list.length > 1) shotTimer = setInterval(() => { if ($('loading').hidden) { clearInterval(shotTimer); return; } i = (i + 1) % list.length; show(list[i]); }, 3200); });
+}
+export function runLoading({ map, mode, join = false, min = 1600, range = false, tut = false }) {
+  $('ldMap').textContent = tut ? t('ldTutTitle') : t('map_' + map);
+  $('ldMode').textContent = tut ? t('ldTutMode') : range ? t('ldRangeMode') : join ? t('lbJoin') : modeName(mode);
+  runShots(map);
+  const tips = tut ? [1, 2, 3, 4, 5].map(i => t('ldTut' + i)) : range ? [1, 2, 3].map(i => t('ldRange' + i)) : Array.from({ length: TIPS }, (_, i) => t('tip' + (i + 1)));
+  let tipI = tut ? 0 : Math.floor(Math.random() * tips.length), tipAt = 0;
+  const showTip = () => { const el = $('ldTip'); el.classList.remove('in'); void el.offsetWidth; el.textContent = tips[tipI % tips.length]; el.classList.add('in'); $('ldTipN').textContent = (tipI % tips.length + 1) + ' / ' + tips.length; };
+  showTip();
   const bar = $('ldBar');
   bar.style.width = '0%'; ldGoal = 0; ldNext = 0.15; ldShown = 0;
   $('loading').hidden = false;
@@ -389,6 +433,7 @@ export function runLoading({ map, mode, join = false, min = 1600 }) {
     if ($('loading').hidden) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (now - t0 < min) loadProgress(0.15 * Math.min(1, (now - t0) / min), 0.45); // a cortina e a 1a etapa
+    if ((tipAt += dt) > (tut ? 3.2 : 4.5)) { tipAt = 0; tipI++; showTip(); } // dica nova (so mexe no DOM quando troca)
     const cap = ldGoal + (ldNext - ldGoal) * 0.85; // ate a proxima etapa chegar, para antes dela
     const want = Math.max(ldGoal, Math.min(cap, ldShown + dt * 0.06));
     ldShown += (want - ldShown) * Math.min(1, dt * 8);

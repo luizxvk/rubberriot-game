@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // telefone-banana (13/11, pedido dele): toda chamada de sequencia e uma banana no ouvido (tools/blender/banana.py), cada
 // sequencia com a cor da casca dela. Carrega uma vez so (malha de 140 faces) e reaproveita.
 export const BANANA_COL = { milk: 0xfff6c8, uav: 0x6fc4ff, talc: 0xd9d4c8, anvil: 0x7a7f86, blimp: 0xff8fb0, anvline: 0x4a5058, sentry: 0x47b04b,
-  rpg: 0xff7a1a, plane: 0xc9a34a, train: 0x8a4b22, bomber: 0x6b3fb3, hand: 0xfaf8f2, nuke: 0xe0301e };
+  rpg: 0xff7a1a, plane: 0xc9a34a, train: 0x8a4b22, bomber: 0x6b3fb3, heli: 0x3f7a8a, hand: 0xfaf8f2, nuke: 0xe0301e };
 let BANANA = null;
 new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/src/banana.glb').then((gl) => {
   gl.scene.updateMatrixWorld(true); const peel = [], tip = [];
@@ -38,6 +38,17 @@ import { measureHands, buildWrap, wristPose } from './handwrap.js';
 const VM_SCALE = 0.8;
 // luva em volta do cabo: X da luva = lamina, Z = pro ombro (o braco sai reto do pulso), Y fecha a base
 const SHOULDER_R = new THREE.Vector3(0.38, -0.55, 0.15), SHOULDER_L = new THREE.Vector3(-0.38, -0.6, 0.05);
+const FAN_BODIES = ['pistol_10', 'pistol_5']; // revolveres: Bang-Bang e Bico Longo (20/11, pedido dele)
+// pose de repouso: f = direcao dos dedos, u = dorso, k = posicao em relacao a mao direita no cabo (espaco da arma/camera)
+const FAN_DEF = { f: [0, -0.3, 0], u: [0, 1, 0.2], k: [-0.03, 0.05, 0.02], sh: [-0.75, -0.5, -0.05], md: [-0.38, -0.16, -0.42] }; // f aqui = desvio dos dedos sobre a linha do antebraco // sh/md = ombro e cotovelo do braco esquerdo no fanning
+const LZ_FROM = new THREE.Vector3(), LZ_DIR = new THREE.Vector3(), LZ_TO = new THREE.Vector3(), LZ_S = new THREE.Vector3(); // laser (27/11): sem alocar por quadro
+const FAN_V1 = new THREE.Vector3(), FAN_V2 = new THREE.Vector3(); // onde fica o cão em relacao a mao direita no cabo (m, espaco da arma; Bico Longo nao tem cão separado)
+// 22/11 (pesquisa de fanning): a BASE da palma bate no cão varrendo de frente pra tras e volta por cima. Curva depois do tiro:
+// [tempo s, frente/tras (+ = tras), cima, arfagem do pulso]. Repouso = 5 cm acima e 2,5 cm a frente do cão (escala da 1a pessoa ~0,8)
+const FAN_S = 0.8, FAN_DUR = 0.26, FAN_KEYS = [[0, -0.025, 0.05, 0], [0.04, 0.01, 0.015, 0.25], [0.09, 0.045, 0.02, 0.4], [0.15, 0.03, 0.06, 0.15], [0.26, -0.025, 0.05, 0]];
+const fanPose = (t) => { const K = FAN_KEYS; if (t >= FAN_DUR) return K[K.length - 1]; let i = 1; while (i < K.length - 1 && K[i][0] < t) i++; const a = K[i - 1], b = K[i], u = (t - a[0]) / (b[0] - a[0]), e = u * u * (3 - 2 * u); return [t, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; };
+const FAN_F = new THREE.Vector3(), FAN_U = new THREE.Vector3(), FAN_X = new THREE.Vector3(), FAN_Z = new THREE.Vector3(), FAN_M = new THREE.Matrix4();
+const FAN_P = new THREE.Vector3(), FAN_O = new THREE.Vector3(), FAN_Q = new THREE.Quaternion(), FAN_E = new THREE.Euler(0, 0, 0, 'YXZ');
 const ID_Q = new THREE.Quaternion(), hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hQ = new THREE.Quaternion(), hM = new THREE.Matrix4();
 function holdHilt(glove, gun, shoulder) {
   gun.getWorldQuaternion(hQ); hX.set(0, 0, -1).applyQuaternion(hQ);
@@ -405,6 +416,18 @@ export class ViewModel {
     this.gloveR = glove(); this.gloveL = glove();
     this.gloveR.scale.setScalar(0.72); this.gloveL.scale.setScalar(0.72);
     this.scene.add(this.gloveR, this.gloveL);
+    // 26/11 noite (pedido dele: "no slide deve aparecer a perna esquerda e direita deslizando"): pernas de borracha embaixo da
+    // tela so no carrinho. Mesmo material dos bracos e das luvas (nenhum shader novo); 6 chamadas de desenho so durante o slide
+    this.legL = new Hose(0.058, PAL.ink, 0.011); this.legR = new Hose(0.058, PAL.ink, 0.011);
+    this.legs = bundleHoses([this.legL, this.legR]); this.legs.visible = false; this.scene.add(this.legs);
+    const shoe = () => {
+      const g = new THREE.Group(), b = ink(new THREE.SphereGeometry(0.07, 12, 10), 0x2a2622, 0.009);
+      b.scale.set(0.9, 0.62, 1.45); g.add(b);
+      const sole = ink(new THREE.CylinderGeometry(0.066, 0.066, 0.022, 14), PAL.paper, 0.006); sole.scale.set(0.95, 1, 1.5); sole.position.y = -0.04; g.add(sole);
+      g.visible = false; this.scene.add(g); return g;
+    };
+    this.shoeL = shoe(); this.shoeR = shoe(); this.legK = 0;
+    this.lgA = new THREE.Vector3(); this.lgC = new THREE.Vector3(); this.lgB = new THREE.Vector3();
 
     // clarao respeita a profundidade: nunca passa por cima da propria arma
     const flashMat = new THREE.SpriteMaterial({ map: wordTexture('', { burst: true }), transparent: true, depthTest: true, depthWrite: false });
@@ -446,6 +469,10 @@ export class ViewModel {
     // espada (04/11): pegada normal, lamina pra cima e pra frente (estilo BO3)
     if (id === 'melee') { if (this.gun.userData.flipVm) this.gun.userData.inner.rotation.z = Math.PI; /* katana: fio pra frente na 1a pessoa (04/11) */ if (this.gun.userData.sword) this.gun.rotation.set(1.05, 0.1, -0.22); else this.gun.rotation.set(-0.75, 0, -1.35, 'ZXY'); }
     this.holder.add(this.gun);
+    // fanning (20/11): ponto em cima do cao no espaco da arma = em cima do cabo (gripR), na altura do topo da arma. O Bang-Bang usa o cao de verdade
+    // 20/11 b (print dele: a caixa da arma pega chaveiro/contador/mira e a mao foi parar no meio da tela): ancora = a mao direita no cabo
+    // 23/11 (pedido dele): o fanning so vem com o Gatilho Turbo (ele e que dobra a cadencia); sem ele, pegada normal
+    this.fanLocal = FAN_BODIES.includes(loadout?.body) && loadout?.handle !== 'akimbo' && loadout?.trigger === 'tg_turbo';
     if (!instant) this.gun.userData.saber?.ignite(); // sabre: a lamina sobe do cabo ao equipar
     // akimbo: segunda pistola na mao esquerda, espelhando a pose da direita
     if (this.akimbo) { this.scene.remove(this.akimbo); this.akimbo = null; this.gun2 = null; }
@@ -470,6 +497,7 @@ export class ViewModel {
     // revolver: o tambor da 1/6 de volta e o cao bate (na mao da vez, no akimbo)
     const rv = (this.akimbo && next ? this.gun2 : this.gun)?.userData;
     if (rv?.drum) { rv.drumA = (rv.drumA || 0) + Math.PI / 3; rv.hamT = 1; }
+    if (!this.akimbo) this.fanT = 0; // fanning: a esquerda bate no cao
     if (this.akimbo) { this.akSide = next; if (next) { this.kick2 += kick * 1.6; this.flashT = 0.05; return; } }
     this.kick += kick * 1.6;
     this.kickR += kick * 3.2 + Math.random() * kick;
@@ -523,7 +551,7 @@ export class ViewModel {
   // uav = luneta de pirata, anvil = detonador de TNT, blimp = campainha de balcao
   callStreak(kind) {
     if (this.prop) this.scene.remove(this.prop);
-    this.prop = BANANA ? makeBanana(kind) : makeProp(kind === 'anvline' || kind === 'train' ? 'anvil' : kind === 'plane' || kind === 'bomber' || kind === 'hand' ? 'blimp' : kind); this.propKind = kind; // banana pra todas (13/11); sem a malha ainda, o objeto antigo
+    this.prop = BANANA ? makeBanana(kind) : makeProp(kind === 'anvline' || kind === 'train' ? 'anvil' : kind === 'plane' || kind === 'bomber' || kind === 'heli' || kind === 'hand' ? 'blimp' : kind); this.propKind = kind; // banana pra todas (13/11); sem a malha ainda, o objeto antigo
     this.scene.add(this.prop);
     this.streakT = STREAK_DUR; this.inspectT = 0;
   }
@@ -567,11 +595,30 @@ export class ViewModel {
     }
   }
 
+  // pernas do carrinho: entram de baixo da tela; esquerda esticada pra frente (sapato a vista), direita dobrada (joelho a vista).
+  // Tremidinha do chao enquanto escorrega. Espaco da camera da arma (olho na origem, olhando -Z)
+  slideLegs(dt, on) {
+    this.legK += ((on ? 1 : 0) - this.legK) * Math.min(1, dt * (on ? 14 : 9));
+    const vis = this.legK > 0.02;
+    this.legs.visible = this.shoeL.visible = this.shoeR.visible = vis;
+    if (!vis) return;
+    const k = this.legK, dy = (1 - k) * -0.34, j = on ? Math.sin(performance.now() * 0.055) * 0.004 : 0, A = this.lgA, C = this.lgC, B = this.lgB;
+    // esquerda: quadril embaixo da camera -> pe la na frente, pouco abaixo do meio
+    A.set(-0.15, -0.66 + dy, 0.04); C.set(-0.15, -0.5 + dy, -0.36); B.set(-0.11, -0.37 + dy + j, -0.74);
+    this.legL.set(A, C, B);
+    this.shoeL.position.set(-0.105, -0.355 + dy + j, -0.8); this.shoeL.rotation.set(0.55, 0.06, 0);
+    // direita: joelho sobe e o pe fica dobrado mais perto (sola quase sumindo embaixo da tela)
+    A.set(0.15, -0.66 + dy, 0.04); C.set(0.25, -0.13 + dy, -0.42); B.set(0.2, -0.43 + dy - j, -0.6);
+    this.legR.set(A, C, B);
+    this.shoeR.position.set(0.205, -0.44 + dy - j, -0.66); this.shoeR.rotation.set(0.9, -0.1, 0);
+  }
+
   // st: { dt, moving, speed, sprint, tac, ads(0..1 alvo), crouch, slide, air, lookDX, lookDY, firing }
   update(st) {
     if (this.gun) tickCharm(this.gun, arguments[0]?.dt ?? 0);
     const dt = st.dt, s = this.s, g = this.gun?.userData || {};
     this.ads = st.ads;
+    this.slideLegs(dt, !!st.slide);
     { const kc = this.gun?.userData.kc; if (kc) kc.visible = !(this.kcBigScope && this.ads > 0.55); } // 13/11: some so mirando de luneta grande (parecia solto no canto)
     if (this.gun) this.gun.userData.fxHidden = st.ads > 0.3; // efeito da camo lendaria some mirando
     // pose alvo
@@ -641,11 +688,15 @@ export class ViewModel {
         const I = this.inspectDef();
         const ip = 1 - Math.max(0, this.inspectT) / I.dur;
         insp = inspectPose(I.keys, ip);
-        tx += insp[0]; ty += insp[1]; tz += insp[2]; trx += insp[3]; tryy += insp[4]; trz += insp[5];
         if (this.akimbo) { akL = insp.slice(6, 12); insp = [...insp.slice(0, 6), 0, 0, 0]; spinR = spinAt(ip, I.spinR); spinL = spinAt(ip, I.spinL); }
         else if (I === REV_INSPECT || I === SAWED_INSPECT) spinR = spinAt(ip, I.spinR); // serrada tambem da cambalhota
       }
     }
+    // 26/11 (pedido dele: a mao saia da arma com tranco): a pose do inspecionar desliza ate o alvo e volta pro zero ao cancelar/acabar,
+    // em vez de pular no mesmo quadro (atirar/mirar/correr no meio do giro zerava tudo de uma vez)
+    { const S = (this.inspS ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]), k = 1 - Math.exp(-(insp ? 22 : 14) * dt);
+      for (let i = 0; i < 9; i++) S[i] += ((insp ? insp[i] || 0 : 0) - S[i]) * k; // 0-5 = arma, 6-8 = mao esquerda
+      tx += S[0]; ty += S[1]; tz += S[2]; trx += S[3]; tryy += S[4]; trz += S[5]; }
     // revolver: tambor gira ate o proximo furo, cao volta armado; no inspect o tambor da 3 voltas rapidas
     for (const gg of [this.gun, this.gun2]) {
       const u = gg?.userData; if (!u?.drum) continue;
@@ -773,7 +824,7 @@ export class ViewModel {
       this.kick2 = damp(this.kick2 || 0, 0, 12, dt);
       const a = this.akL || [0, 0, 0, 0, 0, 0], r = this.rig;
       // a pose de inspect da direita sai do espelho (cada mao tem a sua); o giro no dedo e por cima
-      const ri = insp ? [insp[0], insp[1], insp[2], insp[3], insp[4], insp[5]] : [0, 0, 0, 0, 0, 0];
+      const ri = this.inspS || [0, 0, 0, 0, 0, 0]; // 26/11: a mesma pose suavizada
       this.akimbo.position.set(-(r.position.x - ri[0]) + a[0], r.position.y - ri[1] + a[1] - akRun * 2, r.position.z - ri[2] + a[2] + this.kick2);
       this.akimbo.rotation.set(r.rotation.x + (this.akSpinR || 0) - ri[3] + a[3] + this.kick2 * 0.5 - (this.akSpinL || 0) - akRun * 3.2, -(r.rotation.y - ri[4]) + a[4], -(r.rotation.z - ri[5]) + a[5], 'YXZ');
     }
@@ -817,7 +868,7 @@ export class ViewModel {
     if (st.sprint && pistol) pL.set(-0.24 + Math.sin(this.bobT) * 0.04, -0.4 + Math.cos(this.bobT) * 0.06, -0.3 + Math.sin(this.bobT) * 0.08);
     const bpHold = this.isBp && ['rifle', 'sniper', 'lmg'].includes(this.wpn); // 09/11 (pedido dele, foto do soldado): variante de fuzil, sniper e LMG corre com a mao de apoio segurando embaixo da arma
     if (!bpHold && (st.tac || (st.sprint && this.isBp && this.wpn !== 'melee' && this.wpn !== 'fists'))) pL.set(-0.2 + Math.sin(this.bobT) * 0.05, -0.2 + Math.cos(this.bobT) * 0.08, -0.35 + Math.sin(this.bobT) * 0.1);
-    if (insp) pL.add(new THREE.Vector3(insp[6], insp[7], insp[8]).applyQuaternion(this.rig.quaternion));
+    { const S = this.inspS; if (S && (S[6] || S[7] || S[8])) pL.add((this.inspV ||= new THREE.Vector3()).set(S[6], S[7], S[8]).applyQuaternion(this.rig.quaternion)); } // 26/11: mao esquerda tambem desliza (antes pulava pra fora da arma)
     if (rl > 0) pL.lerp(new THREE.Vector3(pR.x - 0.02, pR.y - 0.12, pR.z + 0.02), rl);
     if (th > 0) pL.lerp(new THREE.Vector3(-0.12, -0.05 + th * 0.1, -0.5), th);
     // faca na mao: a esquerda fica fora da tela (baixa, de lado)
@@ -825,6 +876,26 @@ export class ViewModel {
     if (two) { g.gripL.getWorldPosition(pL); if (th > 0) pL.lerp(new THREE.Vector3(-0.12, -0.05 + th * 0.1, -0.5), th); }
     else if (this.wpn === 'melee') pL.set(-0.34, -0.62, -0.25);
     if (this.akimbo && this.gun2?.userData.gripR) { this.akimbo.updateMatrixWorld(true); this.gun2.userData.gripR.getWorldPosition(pL); } // akimbo: a esquerda segura a 2a pistola
+    // 20/11 (pedido dele, foto do caubói): revólver = "fanning". A esquerda fica espalmada EM CIMA do cão (dedos atravessando a arma) e a
+    // cada tiro varre o cão pra trás e volta, na mesma curva da batida do cão (hamT 1 -> 0 em 0,2 s). Entra/sai suave; mirando recolhe
+    // (em cima do cão ela tampava a alça de mira). Recarga, corrida, inspeção, granada, escalada e gancho usam a mão normal
+    {
+      const fan = !!this.fanLocal && !this.akimbo && this.wpn !== 'melee' && this.wpn !== 'fists';
+      const want = fan && !st.sprint && !st.tac && !insp && rl <= 0 && th <= 0 && !(this.fSlide > 0.001) && !(this.mantleT > 0) && !(this.hkK > 0) && !(this.stimT > 0) && !(this.grabT > 0) && !(this.streakT > 0) ? Math.max(0, 1 - st.ads * 1.6) : 0;
+      this.fanK = damp(this.fanK || 0, want, 10, st.dt);
+      this.fanT = (this.fanT ?? 9) + st.dt; // tempo desde o ultimo tiro (curva FAN_KEYS)
+      this.fanPz = fanPose(this.fanT); this.fanSw = fan ? this.fanPz[3] : 0;
+      if (this.fanK > 0.001) {
+        const sw = this.fanSw;
+        // o cão fica logo acima e um tico atras da mao direita no cabo (espaco da arma = rig). Repouso: palma uns 3 cm acima do cão;
+        // no tiro a palma desce raspando no cão e vai pra trás (+z = pro rosto), e volta
+        FAN_P.copy(pR);
+        const P = this.fanPz;
+        const KK = (import.meta.env.DEV && globalThis.__fan?.k) || FAN_DEF.k;
+        FAN_O.set(KK[0], KK[1] + P[2] * FAN_S, KK[2] + P[1] * FAN_S).applyQuaternion(this.rig.quaternion);
+        pL.lerp(FAN_P.add(FAN_O), this.fanK);
+      }
+    }
     // punhos: guarda de boxe balancando no ritmo; cada soco e um jab da mao da vez (alterna)
     const fists = this.wpn === 'fists';
     if (fists) {
@@ -1036,10 +1107,26 @@ export class ViewModel {
       hZ.set(0, 0, 1).applyQuaternion(gl.quaternion); hX.copy(sh).sub(gl.position).normalize();
       gl.quaternion.premultiply(hQ.setFromUnitVectors(hZ, hX).slerp(ID_Q, 0.15));
     }
+    // 22/11 (print dele: a mao ficava de pe, dorso pra tela): o fanning vira a luva DEPOIS do ajuste do punho pro ombro (antes ele desfazia)
+    if (this.fanK > 0.001) { // fanning: dorso pra cima, dedos atravessando a arma pra direita; no tiro o pulso dobra e a palma bate no cão
+      const sw = this.fanSw || 0;
+      // 22/11 b (print dele: dedos e polegar pra cima): orientacao montada pelos eixos da luva (dedos = -z, dorso = +y, polegar = +x).
+      // Dedos pra direita atravessando a arma e CAINDO pra baixo, palma pra baixo em cima do cão; no golpe o pulso dobra (dedos descem mais)
+      // 22/11 c (print dele: polegar em pe; 'gira pra apontar pra baixo'): dedos caindo sobre o cão, dorso virado pra camera
+      const FD = (import.meta.env.DEV && globalThis.__fan) || FAN_DEF; // dev: __fan = { f:[x,y,z], u:[x,y,z], k:[x,y,z] } pra ajustar ao vivo
+      // 23/11 (print dele: o punho apontava pra um lado e o braco chegava por outro): os dedos saem da linha cotovelo -> mao, entao o punho
+      // da luva fica sempre virado pro braco (luva e rigida, nao dobra no pulso). f = so o quanto os dedos caem/viram por cima disso
+      const MDf = FD.md || FAN_DEF.md; FAN_F.set(this.gloveL.position.x - MDf[0], this.gloveL.position.y - MDf[1], this.gloveL.position.z - MDf[2]).normalize();
+      FAN_F.x += FD.f[0]; FAN_F.y += FD.f[1] - sw * 0.35; FAN_F.z += FD.f[2] + sw * 0.4; FAN_F.normalize(); FAN_U.set(FD.u[0], FD.u[1], FD.u[2]);
+      FAN_Z.copy(FAN_F).negate(); FAN_U.addScaledVector(FAN_Z, -FAN_U.dot(FAN_Z)).normalize(); FAN_X.crossVectors(FAN_U, FAN_Z);
+      FAN_Q.setFromRotationMatrix(FAN_M.makeBasis(FAN_X, FAN_U, FAN_Z)).premultiply(this.rig.quaternion);
+      this.gloveL.quaternion.slerp(FAN_Q, this.fanK);
+    }
     // o antebraco sai do punho da luva na direcao dela: inclina junto com a arma (disparada, inspect, akimbo, soco)
-    const arm = (glove, p, sh, mid0) => {
+    const arm = (glove, p, sh, mid0, deep = 0) => {
       const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(glove.quaternion);
-      const wrist = p.clone().addScaledVector(dir, 0.05).add(new THREE.Vector3(0, -0.01, 0));
+      // deep (22/11, print dele: a ponta aberta do tubo vazava pra fora do punho): a ponta entra mais na luva e some dentro dela
+      const wrist = p.clone().addScaledVector(dir, 0.05 - deep).add(new THREE.Vector3(0, -0.01 * (1 - deep * 30), 0));
       const elbow = wrist.clone().addScaledVector(dir, 0.22).lerp(mid0.clone().lerp(p, 0.3), 0.35);
       return [sh, elbow, wrist];
     };
@@ -1048,20 +1135,30 @@ export class ViewModel {
     this.bpArmK = damp(this.bpArmK || 0, this.isBp && ['rifle', 'sniper', 'lmg'].includes(this.wpn) && (st.tac || st.sprint) && st.ads < 0.05 ? 1 : 0, 12, st.dt);
     if (this.bpArmK > 0.001) { rArm[0] = rArm[0].clone().lerp(new THREE.Vector3(0.2, -1.05, 0), this.bpArmK); rArm[1] = rArm[1].clone().lerp(rArm[2].clone().add(new THREE.Vector3(-0.1, -0.3, 0.02)), this.bpArmK); }
     this.armR.set(...rArm);
-    this.armL.set(...arm(this.gloveL, pL, new THREE.Vector3(-0.38, -0.6, 0.05), new THREE.Vector3(-0.3, -0.35, -0.1)));
+    // fanning (22/11, pedido dele: "abaixa o braco, e ele que atrapalha"): ombro e cotovelo bem mais baixos e pra esquerda, fora da frente da arma
+    const fk = this.fanK || 0, FS = (import.meta.env.DEV && globalThis.__fan) || FAN_DEF, SH = FS.sh || FAN_DEF.sh, MD = FS.md || FAN_DEF.md;
+    const shL = new THREE.Vector3(-0.38, -0.6, 0.05).lerp(FAN_V1.set(SH[0], SH[1], SH[2]), fk), midL = new THREE.Vector3(-0.3, -0.35, -0.1).lerp(FAN_V2.set(MD[0], MD[1], MD[2]), fk);
+    this.armL.tip = 0.25 * fk; // 22/11 b (print dele: ponta cortada ao lado da luva): no fanning o antebraco afina e a ponta entra no meio da mao
+    this.armL.set(...arm(this.gloveL, pL, shL, midL, 0.02 * fk));
     this.rig.visible = !hideHands;
     for (const o of [this.gloveR, this.gloveL, this.arms]) o.visible = !hideHands;
 
     // laser: feixe longo na primeira pessoa (o ponto no mundo e' do main); correndo desliga
-    if (g.laser && !g.laser.light) {
-      const u = g.laser.beam.material.uniforms.uOn, b = g.laser.beam;
+    // 27/11 (pedido dele, print: no akimbo so um lado acendia): as DUAS armas passam por aqui (antes a 2a ficava com o feixe parado
+    // sempre aceso e a principal apagava na inspecao). Inspecionando, os dois lasers ficam acesos seguindo o cano de cada arma
+    for (const L of [g.laser, this.akimbo ? this.gun2?.userData.laser : null]) {
+      if (!L || L.light) continue;
+      const u = L.beam.material.uniforms.uOn, b = L.beam;
       // mirando some (o ponto no mundo continua); no quadril o feixe converge pro centro da mira
-      u.value = damp(u.value, st.sprint || st.tac || this.inspectT > 0 || st.ads > 0.3 ? 0 : 1, 14, dt);
+      const run = st.sprint || st.tac || this.inspectT > 0; // 26/11 (pedido dele): correndo o laser segue o CANO (antes desligava e o ponto ficava no centro)
+      u.value = damp(u.value, st.ads > 0.3 && this.inspectT <= 0 ? 0 : 1, 14, dt);
       b.parent.updateWorldMatrix(true, false);
-      const from = b.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(0, 0, -6);
+      const from = b.getWorldPosition(LZ_FROM), dir = LZ_DIR.set(0, 0, -1).transformDirection(b.parent.matrixWorld);
+      if (L === g.laser) { if (run) (this.laserDir ||= new THREE.Vector3()).copy(dir); else this.laserDir = null; } // o ponto no mundo (main.js) segue a principal
+      const to = run ? LZ_TO.copy(from).addScaledVector(dir, 6) : LZ_TO.set(0, 0, -6);
       b.scale.z = 1;
       b.lookAt(to); b.rotateY(Math.PI); // a geometria aponta pra -z
-      b.scale.z = from.distanceTo(to) / b.parent.getWorldScale(new THREE.Vector3()).z * 0.9; // quase ate o centro da mira: ajuda a precisao (pedido dele 30/10)
+      b.scale.z = from.distanceTo(to) / b.parent.getWorldScale(LZ_S).z * 0.9; // quase ate o centro da mira: ajuda a precisao (pedido dele 30/10)
     }
     if (g.spin) {
       this.spinV = damp(this.spinV || 0, st.firing ? 40 : 0, 4, dt);

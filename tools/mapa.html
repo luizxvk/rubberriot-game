@@ -3,20 +3,29 @@
 // Print do mapa do jogo (06/11): ?m=vila&c=x,y,z&t=x,y,z&w=segundos de espera (o .glb chega assincrono)
 import * as THREE from 'three';
 import { getMap } from '../shared/map.js';
-import { buildWorld } from '../src/world.js';
+import { buildWorld, FX_Q } from '../src/world.js';
+import { preloadLookGlb } from '../src/lookglb.js'; preloadLookGlb(); // 27/11 b: arvore, bengalas (Natal) entram na foto
 import { BhFloor } from '../src/bhfloor.js';
 import { BhTrapView } from '../src/bhtrapview.js';
+import { makePipeline } from '../src/post.js'; // 26/11: &film=1 passa pelo filme do jogo (grao e riscos)
 const q = new URLSearchParams(location.search), M = getMap(q.get('m') || 'vila');
-const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
+globalThis.__NATAL = q.get('natal') === '1'; // 27/11 b: Natal so na foto que pedir (&natal=1); o resto sai como o ano todo
+if (q.get('ultra')) FX_Q.k = 1.4; // efeitos no maximo (Ultra)
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(+(q.get('fov') || 70), innerWidth / innerHeight, 0.1, 600); // &fov=90: o padrao do jogo
 if (q.get('old')) globalThis.__NO_MAP_GLB = true; // ?old=1: desenho de caixas de antes do Blender
-buildWorld(scene, M);
+const WD = buildWorld(scene, M);
+if (q.get('noite')) WD.ready.then(() => WD.setNight?.(true)); // 27/11 (fotos de divulgacao): noite com postes, fachos de luz e janelas acesas
+if (q.get('sombra')) WD.ready.then(() => { try { WD.bakeShadow(r); } catch (e) { console.warn('[sombra]', e); } }); // 27/11 (fotos de divulgacao): sombra do sol gravada, igual a partida (main.js)
 // bunny hop (19/11): chao tematico e armadilhas tambem saem na foto (num instante em que elas aparecem armadas)
 if (M.bh) { const fl = new BhFloor(scene, M), tr = new BhTrapView(scene, M); fl.update(0.016, 3); tr.update(0.016, +(q.get('ts') || 1.6), null); }
 const v = (s, d) => (s || d).split(',').map(Number);
 cam.position.set(...v(q.get('c'), '0,30,60')); cam.lookAt(...v(q.get('t'), '0,0,0'));
 // &dd=75|110|160: distancia de desenho do jogo (07/11), com a nevoa do mesmo jeito que o main.js faz
 if (q.get('dd')) { const dd = +q.get('dd'), b = [scene.fog.near, scene.fog.far], ff = Math.min(b[1], dd * 0.94); scene.fog.far = ff; scene.fog.near = Math.min(b[0], ff * 0.45); cam.far = dd; cam.updateProjectionMatrix(); }
-if (q.get('b')) r.domElement.style.filter = `brightness(${q.get('b')})`; // &b=4: mapa escuro (foto do seletor)
-setTimeout(() => { r.render(scene, cam); document.title = 'pronto'; }, +(q.get('w') || 6) * 1000);
+if (q.get('b') && !q.get('film')) r.domElement.style.filter = `brightness(${q.get('b')})`; // com filme: clareia as LUZES (antes do grao), senao o grao clareava junto (26/11) // &b=4: mapa escuro (foto do seletor)
+// &film=1 (26/11, pedido dele: TODAS as fotos com o filtro de grao e riscos do jogo): mesmo pipeline da partida, grao padrao 0,6, filme colorido
+const P = q.get('film') ? makePipeline(r, scene, cam, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), ads: 0 }) : null;
+if (P) { P.setAA?.(4); const U = P.film.uniforms; U.grain.value = +(q.get('grain') || 0.6); U.mode.value = 1; U.aspect.value = innerWidth / innerHeight; U.time.value = +(q.get('tm') || 7.3); if (q.get('b')) { const k = +q.get('b'); scene.traverse(o => { if (o.isLight) o.intensity *= k; }); } } // tm: risco do filme muda de lugar por foto
+setTimeout(() => { WD.snow?.update(4.2, cam, innerHeight); /* neve no lugar certo em volta da camera */ if (P) P.composer.render(); else r.render(scene, cam); document.title = 'pronto'; }, +(q.get('w') || 6) * 1000);
 </script>

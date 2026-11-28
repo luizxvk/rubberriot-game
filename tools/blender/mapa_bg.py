@@ -8,6 +8,7 @@ src = safe(src)
 # o draco.py e lido e executado no fim do mapa.py: mesma troca
 src = src.replace("exec(open(os.path.join(HERE, 'draco.py'), encoding='utf-8').read(), _g)", "exec(SAFE(open(os.path.join(HERE, 'draco.py'), encoding='utf-8').read()), _g)")
 g = {'MAP': MAP, '__name__': 'mapa', 'SAFE': safe}
+if 'trem' in sys.argv[sys.argv.index('--') + 2:]: g['TRAIN'] = 1  # 26/11: ... -- expresso trem = so o trem (expresso_trem.glb)
 try:
     exec(compile(src, 'mapa.py', 'exec'), g)
     print('RESULTADO', json.dumps(g.get('result'), default=str)[:1500])

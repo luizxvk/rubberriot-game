@@ -39,7 +39,11 @@ TH = {
   'caixotes': {'walls': ['e9c9a4'], 'wood': '9d8263', 'woodd': '5e4630', 'woodl': 'c4a57a', 'stone': 'b9b2a4', 'stoned': '8b8478', 'slate': '5f4a3e', 'rock': '8a857c', 'sky': 'b9d3dc'},
   'montagem': {'walls': ['c9c4b8'], 'wood': '9a7a52', 'woodd': '5e4630', 'woodl': 'c4a57a', 'stone': 'c9c4b8', 'stoned': '8e8a80', 'slate': '3e3a36', 'rock': '8a857c', 'sky': 'bdb8ae'},
   'nanquim': {'walls': ['2a2632'], 'wood': '3a3440', 'woodd': '1d1a22', 'woodl': '4a4452', 'stone': '2e2a34', 'stoned': '1a171e', 'slate': '121014', 'rock': '2a2630', 'sky': '2a2632'},
+  'patio': {'walls': ['b9a27e', 'a8907a', 'c4ad8c'], 'wood': '7a5a3a', 'woodd': '4a3626', 'woodl': 'a88a64', 'stone': 'a89c8a', 'stoned': '7a6f62', 'slate': '3a3330', 'rock': '8a7a66', 'sky': 'e7b98c'},  # 26/11: Patio de Manobras (ferrugem, cascalho)
+  'serra': {'walls': ['e8dcc4', 'd9b9a0', 'c9cdb4', 'e8d69a', 'e3c3a6'], 'wood': '8a6a4a', 'woodd': '54402c', 'woodl': 'b89a74', 'stone': 'b4b0a4', 'stoned': '7f7b70', 'slate': '3e4a52', 'rock': '8c8a80', 'sky': 'cfe0e3'},  # 26/11: Estacao da Serra (pedra cinza, telhado de ardosia azul)
   'expresso': {'walls': ['e3cfae'], 'wood': '8a6a4a', 'woodd': '54402c', 'woodl': 'b89a74', 'stone': 'cfc6b2', 'stoned': '9a917e', 'slate': '3a3632', 'rock': '9a8b74', 'sky': 'e9cfa3'},  # Expresso Dourado (19/11): patio de trem
+  # 27/11 b (Natal N1): Vila Pao de Mel = biscoito de gengibre (paredes caramelo), madeira de chocolate, pedra de glace e telhado de glace branco
+  'paodemel': {'walls': ['b8794a', 'a96b3c', 'c48a56', 'b07040'], 'wood': '6b3e22', 'woodd': '4a2a16', 'woodl': 'f4efe6', 'stone': 'f1ece2', 'stoned': 'd9cfc0', 'slate': 'f7f4ec', 'rock': 'c9bfb0', 'sky': 'dde6ec'},
   'fronteira': {'walls': ['e3cfae', 'd9b48f', 'e8dcc0', 'cfa98a', 'ddc59a'], 'wood': '94704a', 'woodd': '5e4128', 'woodl': 'bf9c70', 'stone': 'c2b49a', 'stoned': '948670', 'slate': '7a4a34', 'rock': '9a8b74', 'sky': 'dcd8cc'},
 }[MAP]
 EAVE = 0.35
@@ -411,6 +415,18 @@ def gantry(b):
     box(HAZ, [tx - 0.35, mn[1] - 2.95, tz - 0.25], [tx + 0.35, mn[1] - 2.6, tz + 0.25])  # moitao
     cyl(METAL, (tx, tz), 0.06, mn[1] - 3.25, mn[1] - 2.95, 8)
     obox(METAL, (tx + 0.12, mn[1] - 3.35, tz), (0.34, 0.08, 0.08), rz=-30)  # gancho
+    # 27/11 (pedido dele: "janela acesa na cabine do guindaste"): cabine do operador pendurada na viga, do outro lado do carrinho.
+    # Vidro = material 'glass' (o jogo acende a noite pelo nome). So desenho, no alto (9 m): ninguem alcanca
+    if L >= 20:
+        cx_ = c[0] - (L * 0.28 if alongX else 0); cz_ = c[2] - (0 if alongX else L * 0.28); y1 = mn[1] - 0.04; y0 = y1 - 1.7
+        box(YELD, [cx_ - 0.85, y0, cz_ - 0.85], [cx_ + 0.85, y1, cz_ + 0.85])                              # caixa da cabine
+        box(METAL, [cx_ - 0.95, y1 - 0.12, cz_ - 0.95], [cx_ + 0.95, y1 + 0.02, cz_ + 0.95])               # aba do teto
+        box(METAL, [cx_ - 0.9, y0 - 0.1, cz_ - 0.9], [cx_ + 0.9, y0 + 0.02, cz_ + 0.9])                    # piso
+        for s in (-1, 1):  # janelas nas duas faces compridas e na de baixo-frente (vidro 3 cm pra fora: nada no mesmo plano)
+            if alongX: box(GLASS, [cx_ - 0.6, y0 + 0.55, cz_ + s * 0.85 - (0.03 if s < 0 else 0)], [cx_ + 0.6, y1 - 0.3, cz_ + s * 0.85 + (0.03 if s > 0 else 0)])
+            else: box(GLASS, [cx_ + s * 0.85 - (0.03 if s < 0 else 0), y0 + 0.55, cz_ - 0.6], [cx_ + s * 0.85 + (0.03 if s > 0 else 0), y1 - 0.3, cz_ + 0.6])
+        if alongX: box(GLASS, [cx_ - 0.88, y0 + 0.55, cz_ - 0.5], [cx_ - 0.85, y1 - 0.3, cz_ + 0.5])
+        else: box(GLASS, [cx_ - 0.5, y0 + 0.55, cz_ - 0.88], [cx_ + 0.5, y1 - 0.3, cz_ - 0.85])
 def seawall(b):
     """muro do cais: concreto na medida, pilastras e faixa de seguranca do lado de dentro, capa em cima, boias e holofotes"""
     mn, mx = b['min'], b['max']; (w, h, d), c = dims(b); along = w > d; Lg = w if along else d
@@ -516,6 +532,15 @@ def ibeam(b):
     box(STEELD, mn, mx)
     box(STEEL, [mn[0] - 0.04, mn[1] + 0.2, mn[2] + 0.12], [mx[0] + 0.04, mx[1] - 0.02, mx[2] - 0.12])
     box(STEELL, [mn[0] - 0.2, mn[1], mn[2] - 0.2], [mx[0] + 0.2, mn[1] + 0.2, mx[2] + 0.2])
+def skyroof(b):
+    """27/11: chapa do teto do galpao da Fabrica (claraboia de 2 m depois dela): chapa ondulada na medida, nervuras 2 cm acima,
+    caibro de perfil I embaixo das duas bordas compridas (o vao da claraboia fica aberto: o sol entra)"""
+    mn, mx = b['min'], b['max']; (w, h, d), c = dims(b)
+    box(STEEL, mn, mx)
+    k = mn[0] + 0.25
+    while k < mx[0] - 0.2: box(STEELL, [k, mx[1], mn[2] + 0.02], [k + 0.12, mx[1] + 0.06, mx[2] - 0.02]); k += 0.6  # nervuras da chapa
+    for zz in (mn[2], mx[2] - 0.22): box(STEELD, [mn[0], mn[1] - 0.45, zz], [mx[0], mn[1] - 0.02, zz + 0.22])  # caibros embaixo das bordas
+DRAW_EXTRA = {'skyroof': skyroof}
 def pipe(b):
     """cano deitado inscrito na caixa, flanges a cada 6 m e maos-francesas pro muro mais perto"""
     mn, mx = b['min'], b['max']; (w, h, d), c = dims(b); alongX = w > d; r = min(w, d, h) / 2 * 0.98
@@ -1429,7 +1454,7 @@ def canyonwall(b):
     box(CLD, [mn[0] - 0.1, mx[1] - 0.25, mn[2] - 0.1], [mx[0] + 0.1, mx[1] + 0.015, mx[2] + 0.1])
 
 SAND = mat('sandbag', 'b7a37c')
-wallfn = border if MAP in ('vila', 'becos', 'feira', 'largo', 'cortejo') else seawall if MAP == 'estaleiro' else brickwall if MAP in ('fabrica', 'ferradura', 'moeda', 'bonde') else (lambda b: concrete(b) if min(b['max'][0] - b['min'][0], b['max'][2] - b['min'][2]) < 0.7 else brickwall(b)) if MAP == 'apito' else tinfence if MAP == 'refinaria' else (lambda b: palisade(b) if b['max'][1] - b['min'][1] >= 5 else mureta(b))
+wallfn = border if MAP in ('vila', 'paodemel', 'becos', 'feira', 'largo', 'cortejo') else seawall if MAP == 'estaleiro' else brickwall if MAP in ('fabrica', 'ferradura', 'moeda', 'bonde') else (lambda b: concrete(b) if min(b['max'][0] - b['min'][0], b['max'][2] - b['min'][2]) < 0.7 else brickwall(b)) if MAP == 'apito' else tinfence if MAP == 'refinaria' else (lambda b: palisade(b) if b['max'][1] - b['min'][1] >= 5 else mureta(b))
 pillarfn = gantry_leg if MAP == 'estaleiro' else ibeam if MAP == 'fabrica' else derrick_leg if MAP == 'refinaria' else concrete if MAP == 'apito' else post
 
 # ---------- Xilindro (13/11, pedido dele): presidio de concreto pintado, grades, beliches, armarios, balcao e alambrado ----------
@@ -1701,7 +1726,7 @@ def bhcloud(b):  # nuvem de nanquim: bolas embaixo da tampa larga
         cyl(M['inkg'], (cx + math.cos(a) * rr * 0.7, cz + math.sin(a) * rr * 0.7), rr * 0.55, y - 1.25 - (k % 2) * 0.1, y - 0.31, seg=12, r2=rr * 0.7)
     bhcap(b, M['paper'], M['ink'], th=0.3)
 
-DRAW = {'house': house, 'rock': rock, 'tower': tower, 'roof': lambda b: None, 'crate': crate, 'post': slimpost if MAP in ('ferradura', 'moeda') else post, 'pillar': pillarfn, 'vat': vat, 'machine': machine, 'pipe': lowpipe if MAP == 'refinaria' else pipe, 'concrete': concrete, 'silo': silo, 'derrick': derrick, 'marble': marble, 'column': column, 'rail': rail, 'counter': counter, 'bankroof': bankroof, 'duct': duct, 'coreto': coreto, 'coretoroof': coretoroof, 'bench': bench, 'hedge': hedge, 'lamp': lamp, 'dumpster': dumpster, 'car': lambda b: None, 'container': container, 'contshell': contshell, 'contdoor': contdoor, 'gantry': gantry, 'platform': deck, 'bridge': catwalk if MAP == 'fabrica' else concrete if MAP == 'apito' else deck, 'step': step, 'tank': tank,
+DRAW = {**DRAW_EXTRA, 'house': house, 'rock': rock, 'tower': tower, 'roof': lambda b: None, 'crate': crate, 'post': slimpost if MAP in ('ferradura', 'moeda') else post, 'pillar': pillarfn, 'vat': vat, 'machine': machine, 'pipe': lowpipe if MAP == 'refinaria' else pipe, 'concrete': concrete, 'silo': silo, 'derrick': derrick, 'marble': marble, 'column': column, 'rail': rail, 'counter': counter, 'bankroof': bankroof, 'duct': duct, 'coreto': coreto, 'coretoroof': coretoroof, 'bench': bench, 'hedge': hedge, 'lamp': lamp, 'dumpster': dumpster, 'car': lambda b: None, 'container': container, 'contshell': contshell, 'contdoor': contdoor, 'gantry': gantry, 'platform': deck, 'bridge': catwalk if MAP == 'fabrica' else concrete if MAP == 'apito' else deck, 'step': step, 'tank': tank,
         'wall': wallfn, 'hwall': hwall, 'hfloor': lambda b: box(WOODL, [b['min'][0] + 0.02, b['min'][1] + 0.005, b['min'][2] + 0.02], [b['max'][0] - 0.02, b['max'][1] - 0.005, b['max'][2] - 0.02]), 'hroof': lambda b: box(STONE, b['min'], b['max']), 'table': table,
         'quayedge': lambda b: None, 'boat': boat, 'boatcabin': boatcabin, 'boatstack': boatstack, 'plank': plank, 'shed': shed, 'shedroof': shedroof, 'cratepile': cratepile, 'forklift': forklift, 'barrel': barrel, 'bollard': bollard, 'railcar': railcar, 'crane': crane_leg, 'cranebeam': gantry,
         'studiowall': studiowall, 'studioext': studioext, 'desk': desk, 'easel': easel, 'shelf': shelf, 'booth': booth, 'roofdeck': roofdeck, 'chimney': chimney, 'forestedge': lambda b: None, 'granite': granite, 'copperroof': copperroof, 'goldtrim': goldtrim, 'mintsign': lambda b: None, 'tree': lambda b: None, 'log': lambda b: None}
@@ -1709,6 +1734,9 @@ DRAW.update({'bhroof': bhroof, 'bhdrum': bhdrum, 'bhcrate': bhcrate, 'bhbeam': b
 DRAW.update({k: globals()[k] for k in ('bhchimney', 'bhtank', 'bhplank', 'bhpole', 'bhball', 'bhseesaw', 'bhbarrel', 'bhpiling', 'bhgang', 'bhgear', 'bhmachine', 'bhpipe', 'bhdrop', 'bhnib', 'bhcloud')})  # 19/11 b: plataformas variadas  # Pulo do Gato (19/11)
 if MAP == 'deserto': DRAW.update({'cliff': cliff, 'mesa': mesa, 'rockstep': rockstep, 'dune': dune, 'cactus': cactus, 'adobe': adobe, 'adobewall': adobewall, 'truck': lambda b: None, 'wall': canyonwall})  # caminhao = modelo do Tripo no jogo (MAP_KEEP)
 if MAP == 'ilha': DRAW.update({'gantry': gantry_leg, 'derrick': lambda b: gantry_leg(b, RUST, RUSTD), 'pillar': snag, 'ringfloor': lambda b: None, 'rope': lambda b: None, 'post': lambda b: None, 'pipe': pipe, 'wall': border})  # ringue fica o do jogo (MAP_KEEP)
+if MAP == 'paodemel':  # lago congelado no meio (o jogo escorrega em M.ice r 8,2): disco de gelo com borda de neve
+    ICE, SNOWE = mat('ice', 'cfe6f2'), mat('snow_edge', 'f7f4ec')
+    cyl(SNOWE, (0, 0), 8.9, 0.0, 0.05, 40); cyl(ICE, (0, 0), 8.2, 0.05, 0.08, 40)
 if MAP == 'tinteiro': DRAW.update({'vat': paintcan, 'rock': lambda b: None})  # floresta (pedra, tronco, arvore) fica a do jogo
 
 # ---------- moveis e props novos (08/11, pedido dele): tudo na medida da caixa de colisao; detalhe sempre em plano proprio ----------
@@ -1870,7 +1898,8 @@ if MAP == 'estande':
     DRAW.update({'gallwall': gallwall, 'shootcounter': shootcounter, 'lanediv': lanediv, 'distpost': distpost, 'backdrop': backdrop, 'haybale': haybale})
 # ---------- Expresso Dourado (19/11, Roubo ao Trem): vagoes, locomotiva, plataforma e trilhos ----------
 # Cada peca na medida da caixa de colisao (shared/map.js expresso); detalhe sempre fora do plano da face (anti-pisca).
-if MAP == 'expresso':
+TRAIN_MAPS = ('expresso', 'patio', 'serra')  # 26/11: mesmo trem (shared/map.js trainKit)
+if MAP in TRAIN_MAPS:
     FY, WH = 1.0, 4.6
     GOLD, FABG, FABR, COAL = mat('gold', 'd8a93a'), mat('fab_green', '3f6a4a'), mat('fab_red', '8a2a3a'), mat('coal', '24211e')
     ROOFT, IRONT, LOCOR, BRASS2 = mat('car_roof', '3a3632'), mat('iron_t', '2a2724'), mat('loco_red', '9a3226'), mat('brass_t', 'c9a04a')
@@ -2019,11 +2048,12 @@ if MAP == 'expresso':
         while x < mx[0]: box(TRIM, [x - 0.12, mn[1] - 0.5, mn[2] - 0.03], [x + 0.12, mn[1] - 0.35, mn[2] + 0.03]); x += 0.6  # lambrequim (franja da cobertura)
     def tflat(b):
         mn, mx = b['min'], b['max']; (w, h, d), c = dims(b)
-        box(WOOD, [mn[0], mx[1] - 0.18, mn[2]], mx); box(IRONT, [mn[0] + 0.2, 0.6, mn[2] + 0.15], [mx[0] - 0.2, mx[1] - 0.18, mx[2] - 0.15])
+        y0 = mn[1]  # 26/11 noite: vagao-plataforma em cima do patio elevado (Patio de Manobras)
+        box(WOOD, [mn[0], mx[1] - 0.18, mn[2]], mx); box(IRONT, [mn[0] + 0.2, y0 + 0.6, mn[2] + 0.15], [mx[0] - 0.2, mx[1] - 0.18, mx[2] - 0.15])
         for x in (mn[0] + 2.0, mx[0] - 2.0):
-            box(IRONT, [x - 1.15, 0.45, c[2] - 1.05], [x + 1.15, 0.7, c[2] + 1.05])
+            box(IRONT, [x - 1.15, y0 + 0.45, c[2] - 1.05], [x + 1.15, y0 + 0.7, c[2] + 1.05])
             for dx in (-0.75, 0.75):
-                for zz in (-0.82, 0.82): wheel(x + dx, c[2] + zz)
+                for zz in (-0.82, 0.82): wheel(x + dx, c[2] + zz, y=y0 + 0.6)
     def tsleepers(b):
         mn, mx = b['min'], b['max']; (w, h, d), c = dims(b); n = int(h / 0.25)
         for r in range(n):
@@ -2045,6 +2075,7 @@ if MAP == 'expresso':
     DRAW.update({'ttunnel': ttunnel, 'tchassis': tchassis, 'twall': twall, 'troof': troof, 'troofc': troofc, 'tgang': tgang, 'tseat': tseat, 'tseatb': tseatb, 'tsofa': tsofa, 'tsofab': tsofab,
                  'tcase': tcase, 'tbar': tbar, 'tsafe': tsafe, 'tshelf': tshelf, 'tgold': tgold, 'ttender': ttender, 'tboiler': tboiler, 'tstack': tstack, 'tdome': tdome,
                  'tcow': tcow, 'tcupola': tcupola, 'tstove': tstove, 'tplat': tplat, 'tcanopy': tcanopy, 'tflat': tflat, 'tsleepers': tsleepers, 'tstep': step, 'truck': lambda b: None})
+    if TRAIN: exec(open(os.path.join(HERE, 'trem.py'), encoding='utf-8').read(), globals())  # 26/11 (item 38): trem remodelado
     def railway(zc, x0, x1):  # leito de brita, dormentes a cada 0,7 m e os dois trilhos (so desenho: 18 cm, o pe passa)
         box(BALLAST, [x0, 0, zc - 1.5], [x1, 0.03, zc + 1.5])
         x = x0 + 0.3
@@ -2072,8 +2103,9 @@ if MAP == 'bonde':
         for p, q in ((T[2], T[0]), (T[-3], T[-1])):
             nx, nz = q[2] - p[2], -(q[0] - p[0]); n = math.hypot(nx, nz) or 1
             signal(p[0] + nx / n * 3.0, p[2] + nz / n * 3.0, p[1], '+z')
-if MAP == 'expresso':
-    if not TRAIN: railway(0, -41.5, 41.5); railway(-14, -41.5, 41.5)
+if MAP in TRAIN_MAPS:
+    if not TRAIN: railway(L.get('trainZ', 0), -41.5, 41.5)  # 26/11: trilho no Z de cada mapa
+    if not TRAIN and MAP == 'expresso': railway(-14, -41.5, 41.5)  # 2o trilho (vagao-plataforma) so no Expresso
 if MAP == 'docas':
     lighthouse(-34, -96); rowboat(22, -53, 15); rowboat(-21, -52, -160); rowboat(30, -57, 80)
 if MAP == 'tinteiro':
@@ -2121,7 +2153,7 @@ def coplanar_report():
 BAD = coplanar_report()
 if BAD:
     from collections import Counter
-    raise RuntimeError('%d faces piscando (mesmo plano, mesmo sentido): nao exporto. Pares: %s. Exemplos: %s' % (len(BAD), Counter(tuple(sorted((x[1], x[2]))) for x in BAD).most_common(12), BAD[:6]))  # regra dele 06/11
+    raise RuntimeError('%d faces piscando (mesmo plano, mesmo sentido): nao exporto. Pares: %s. Exemplos: %s' % (len(BAD), Counter(tuple(sorted((x[1], x[2]))) for x in BAD).most_common(12), list({tuple(sorted((x[1], x[2]))): x for x in BAD}.values())[:14]))  # regra dele 06/11 (um exemplo por par)
 
 # ---------- uma malha por material ----------
 objs = []
@@ -2145,6 +2177,7 @@ scn.render.resolution_x, scn.render.resolution_y = 1400, 900
 cd = bpy.data.cameras.new(MAP + '_cam'); cd.lens = 35; cam = bpy.data.objects.new(MAP + '_cam', cd); scn.collection.objects.link(cam); scn.camera = cam
 renders = []
 CAMS = {'vila': (('alto', (52, -52, 48), (0, 0, 0)), ('rua', (0, -30, 2.2), (0, 10, 3)), ('casas', (-34, 6, 5), (-22, 20, 4))),
+        'paodemel': (('alto', (52, -52, 48), (0, 0, 0)), ('rua', (0, -30, 2.2), (0, 10, 3)), ('lago', (-14, -14, 4), (0, 0, 2))),  # 27/11 b: Natal
         'estaleiro': (('alto', (30, -30, 26), (0, 0, 2)), ('chao', (3, 19, 1.7), (0, 0, 2.5)), ('meio', (-17, -2, 1.7), (6, 4, 2.5))),
         'fabrica': (('alto', (44, -44, 34), (0, 0, 2)), ('chao', (-6, 26, 1.7), (2, 0, 3)), ('passarela', (-24, -13, 5.8), (10, -6, 3.5))),
         'refinaria': (('alto', (46, -46, 36), (0, 0, 3)), ('chao', (-6, 22, 1.7), (2, 0, 5)), ('silos', (12, 12, 1.7), (-24, 24, 3))),
@@ -2161,8 +2194,11 @@ CAMS = {'vila': (('alto', (52, -52, 48), (0, 0, 0)), ('rua', (0, -30, 2.2), (0, 
         'trapiche': (('alto', (40, -40, 34), (0, 0, 0)), ('rua', (0, -24, 1.7), (0, 10, 2)), ('casarao', (0, 8, 1.7), (0, 24, 3)), ('quintal', (-28, -26, 1.7), (-24, 10, 2))),
         'estande': (('baia', (0, -29, 1.7), (0, 10, 1.5)), ('fundo', (-9, 18, 2.5), (4, 40, 2.2)), ('lado', (12, -31, 2.6), (-6, -12, 1.4))),
         **{m: (('alto', (70, -70, 58), (0, 0, 4)),) for m in ('telhados', 'picadeiro', 'caixotes', 'montagem', 'nanquim')},
+        'patio': (('alto', (58, -58, 46), (0, 0, 1)), ('valas', (0, -36, 1.7), (0, -12, 0.8)), ('passarela', (26.5, -6, 8.2), (26.5, 22, 6.5))),  # 26/11 noite: refeito
+        'serra': (('alto', (58, -58, 46), (0, 0, 1)), ('barranco', (12, -6, 1.7), (12, 24, 1.5)), ('vila', (-8, -8, 3.2), (-8, 30, 5.5))),  # 26/11 noite: refeito
         'expresso': (('alto', (58, -58, 46), (0, 0, 1)), ('patio', (-1, 31, 1.8), (4, 0, 2.6)), ('luxo', (-13.6, 0.6, 2.7), (-2, 0.2, 2.2)), ('forte', (2.2, 0.8, 2.7), (8, -1.5, 2.0)), ('plataforma', (-24, -6.5, 2.7), (12, -5.5, 2.4))),
         'fronteira': (('alto', (72, -72, 62), (0, 0, 0)), ('forte', (14, 50, 2.2), (0, 70, 5)), ('meio', (-30, 12, 2.2), (30, -4, 3)), ('casas', (-44, -6, 6), (-58, -22, 3)))}[MAP]
+if TRAIN: CAMS = tuple(CAMS) + (('loco', (45, -10, 3.4), (31, 0, 2.4)), ('lado', (-10, -12, 1.2), (-6, 0, 2.0)), ('cabine', (25.5, 0, 2.6), (28, 0, 2.3)))  # 26/11: trem de perto
 for nm, loc, tgt in CAMS:
     cam.location = Vector(loc); cam.rotation_euler = (Vector(tgt) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     scn.render.filepath = os.path.join(HERE, 'out', OUT + '-' + nm + '.png'); bpy.ops.render.render(write_still=True, scene=scn.name); renders.append(scn.render.filepath)

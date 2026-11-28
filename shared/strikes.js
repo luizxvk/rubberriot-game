@@ -44,7 +44,8 @@ export function abxTake(c, p, id) {
   if ((p.abxAt ?? -1e9) + A.cd > now) return;
   if (Math.hypot(p.pos[0] - b.pos[0], p.pos[2] - b.pos[2]) > A.radius + 0.8 || Math.abs(p.pos[1] - b.pos[1]) > 2.5) return; // folga do atraso da rede
   p.abxAt = now; b.uses--;
-  c.event({ k: 'abxTake', id: p.id, pos: b.pos });
+  { const mx = 1 + (p.skills?.includes('bolso') ? 1 : 0); if (p.nades) for (const k of ['frag', 'flash']) p.nades[k] = Math.max(p.nades[k] || 0, Math.min(mx, (p.nades[k] || 0) + 1)); } // 25/11: devolve 1 granada de cada
+  c.event({ k: 'abxTake', id: p.id, pos: b.pos, nades: p.nades ? { ...p.nades } : undefined });
   if (b.uses <= 0) abxBoom(c, b);
 }
 function abxTick(c, dt) {

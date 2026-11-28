@@ -11,9 +11,10 @@ import { raycast } from '../shared/map.js';
 
 const KEEP = 14, STEP = 1 / 20; // 14 s: da pra repassar o ultimo abate do jogador no clipe
 const BEFORE = 5, AFTER = 1.6; // segundos de partida antes e depois do abate
+const INTRO = 2.2, INTRO_OUT = 0.7, BO4_BEFORE = 3.2, BO4_SPEED = 0.55; // 26/11 (pedido dele): abertura de frente (s), entrada no olho (s), quanto replay mostra e o ritmo lento ate a queda
 const DIVE0 = -2.6, DIVE1 = -1.1; // o mergulho pra primeira pessoa: comeca e termina (segundos antes do abate)
 const BLADE = new Set(['melee', 'fists']);
-const HELD = new Set(['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'melee', 'fists', 'minigun', 'rpg', 'ubshot']); // abate com arma na mao
+const HELD = new Set(['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'melee', 'fists', 'minigun', 'rpg', 'ubshot']); // abate com arma na mao
 const EYE = (anim) => (anim === 'crouch' || anim === 'slide' ? 1.05 : 1.55);
 const SLOW = 0.28, SLOW_W = 0.3; // camera lenta em volta do instante da queda
 const CLIP_BEFORE = 6, CLIP_AFTER = 2.5; // clipe da jogada: repasse mais longo (~10 s com a camera lenta)
@@ -97,6 +98,9 @@ export class Replay {
     const last = H[H.length - 1].t;
     if (last - K.t > KEEP - (clip ? CLIP_BEFORE : BEFORE)) return false;
     this.t0 = Math.max(H[0].t, K.t - (clip ? CLIP_BEFORE : BEFORE)); this.t1 = K.t + (clip ? CLIP_AFTER : AFTER); // nunca pela gravacao: o fim do replay e sempre depois do abate
+    // 26/11: abate com arma na mao de outro jogador = abertura BO4 (clipe pra compartilhar continua como era)
+    this.bo4 = !clip && !!K.a && K.a !== K.v && HELD.has(K.wpn); this.introT = this.bo4 ? INTRO : 0; this.outT = 0;
+    if (this.bo4) this.t0 = Math.max(H[0].t, K.t - BO4_BEFORE);
     this.rt = this.t0; this.done = done; this.on = true; this.fx = fx; this.audio = audio; this.G = G;
     // abate de lamina sem golpe gravado (o meu e' local, o do bot pode nao ter evento): o golpe acerta no instante da queda
     if (BLADE.has(K.wpn) && K.a && !this.swings.some(s => s.id === K.a && s.t > K.t - 0.6 && s.t <= K.t + 0.1)) { this.swings.push({ t: K.t - 0.2, id: K.a }); this.swings.sort((a, b) => a.t - b.t); }
@@ -123,7 +127,9 @@ export class Replay {
   tick(realDt, scene) {
     if (!this.on) return 0;
     const K = this.kill, near = Math.abs(this.rt - K.t) < SLOW_W;
-    this.speed = near ? SLOW : this.rt > K.t ? 0.7 : 1;
+    if (this.introT > 0) { this.introT -= realDt; this.dt = 0; return 0; } // abertura: tudo parado no primeiro quadro
+    if (this.bo4) this.outT += realDt;
+    this.speed = near ? SLOW : this.rt > K.t ? 0.7 : this.bo4 ? BO4_SPEED : 1;
     this.dt = realDt * this.speed;
     this.rt += this.dt;
     // tiros gravados de quem matou: tracer e som de novo
@@ -205,7 +211,13 @@ export class Replay {
     const want = new THREE.Vector3(), look = new THREE.Vector3();
     let k = 1 - Math.exp(-5 * realDt);
     const fpOk = !!a && HELD.has(K.wpn);
-    if (a && (d < 0 || fpOk)) {
+    if (a && this.bo4 && this.introT > 0) { // abertura: de frente pro rosto do matador, chegando devagar
+      const f = [-Math.sin(a.yaw), -Math.cos(a.yaw)], q = 1 - Math.max(0, this.introT) / INTRO, dist = 2.5 - 0.6 * q * q * (3 - 2 * q);
+      want.set(a.pos[0] + f[0] * dist - f[1] * 0.35, a.pos[1] + 1.62, a.pos[2] + f[1] * dist + f[0] * 0.35);
+      look.set(a.pos[0] - f[1] * 0.55, a.pos[1] + 1.42, a.pos[2] + f[0] * 0.55); // o rosto fica um pouco pro lado: o cartao entra do outro
+      unclip(G.M, [a.pos[0], a.pos[1] + 1.5, a.pos[2]], want);
+      k = 1;
+    } else if (a && (d < 0 || fpOk)) {
       // por cima do ombro do matador, olhando a vitima
       let ux = v[0] - a.pos[0], uz = v[2] - a.pos[2];
       const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;
@@ -233,7 +245,7 @@ export class Replay {
     camera.lookAt(this.look);
     let fov = 48;
     if (fpOk) { // mergulho: da posicao de cinema pro olho, sem corte. Em w = 1 a camera E o olho gravado
-      const u = Math.min(1, Math.max(0, (d - DIVE0) / (DIVE1 - DIVE0))), w = u * u * u * (u * (u * 6 - 15) + 10), e = w > 0 ? this.sampleEye(this.rt, K.a) : null;
+      const u = this.bo4 ? (this.introT > 0 ? 0 : Math.min(1, this.outT / INTRO_OUT)) : Math.min(1, Math.max(0, (d - DIVE0) / (DIVE1 - DIVE0))), w = u * u * u * (u * (u * 6 - 15) + 10), e = w > 0 ? this.sampleEye(this.rt, K.a) : null; // BO4: do rosto direto pro olho
       if (e) {
         camera.position.lerp(tmpP.set(e.pos[0], e.pos[1] + e.eye, e.pos[2]), w);
         camera.quaternion.slerp(tmpQ.setFromEuler(tmpE.set(e.pitch, e.yaw, 0, 'YXZ')), w);

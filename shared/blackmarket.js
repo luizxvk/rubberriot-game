@@ -95,10 +95,10 @@ const ARCH = [
   { id: 'pesada', mods: { dmg: 1.04, move: 0.95 } },   { id: 'pena', mods: { move: 1.04, dmg: 0.96 } },
   { id: 'estavel', mods: { kick: 0.9, adsTime: 1.06 } }, { id: 'fina', mods: { spread: 0.9, reload: 1.08 } },
 ];
-// raridade -> preco da vitrine em Zions Points (15 a 30 mil) e peso no bau (o comum sai mais)
-export const BM_RARITY = { comum: { zp: 15000, w: 34 }, incomum: { zp: 18500, w: 27 }, raro: { zp: 22000, w: 20 }, epico: { zp: 26000, w: 13 }, lendario: { zp: 30000, w: 6 } };
+// raridade -> preco da vitrine em Zions Points (5,5 a 12 mil desde 25/11) e peso no bau (o comum sai mais)
+export const BM_RARITY = { comum: { zp: 5500, w: 34 }, incomum: { zp: 7000, w: 27 }, raro: { zp: 8500, w: 20 }, epico: { zp: 10000, w: 13 }, lendario: { zp: 12000, w: 6 } }; // 25/11 (pedido dele: 'ta muito caro'): era 15 a 30 mil
 const RAR = ['comum', 'incomum', 'raro', 'epico', 'lendario'];
-export const BM_CHEST = { zp: 7500, loot: [500, 1500], pieceZp: 1000 }; // bau comprado; peca repetida = espolio sorteado nessa faixa
+export const BM_CHEST = { zp: 3000, loot: [250, 700], pieceZp: 450 }; // bau comprado; peca repetida = espolio sorteado nessa faixa
 // 08/11 (decisao dele): comprou na vitrine uma variante da qual ja tinha pecas = cada peca guardada vira pieceZp Zions Points
 export const bmRefund = (pecas, id) => (pecas?.[id] || []).filter(Boolean).length * BM_CHEST.pieceZp;
 export const BM_PIECES = 5; // pecas que fecham uma variante
@@ -140,6 +140,13 @@ BM_BODIES.forEach((body, i) => {
       lo: { body, camo, paint: T[3], accent: T[5], tracer: null }, mods };
   }
 });
+// 26/11 noite (pedido dele): Mercado Negro FECHADO ("Em breve", volta com conteudo mais chamativo). As variantes personalizadas saem
+// do jogo; o servidor da Rovex tira elas de todas as contas e paga 5000 Zions Points a quem tinha (rubberRiot.ts migrarVariantesBm).
+// A geracao acima fica guardada pra reabertura; as camos BM_CAMOS ficam definidas (nomes/estampas) mas nao abrem sem variante
+export const BM_OPEN = false;
+// 27/11 b (pedido dele): as variantes antigas voltam so pela Caixa da Noite dos Borroes (Galinheiro/Rascunho), na partida e sem posse
+export const BM_ALL = { ...BM_VARIANTS };
+if (!BM_OPEN) for (const k of Object.keys(BM_VARIANTS)) delete BM_VARIANTS[k];
 export const BM_IDS = Object.keys(BM_VARIANTS);
 export const bmPrice = (id) => BM_RARITY[BM_VARIANTS[id]?.rar]?.zp;
 

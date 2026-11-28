@@ -19,7 +19,7 @@ export const PRICE = {
   kc: { raro: 700, epico: 1000, lendario: 1400 }, // contador de abates na arma (13/11): modelos do Blender, so a sua arma mostra
   stk: { raro: 400, epico: 700, lendario: 1100 }, // adesivo de arma (13/11); 14/11 (pedido dele): mais caros, os animados sao lendarios
 };
-export const RANGE = { kc: [600, 1600], stk: [300, 1200], stamp: [300, 900], wpack: [8000, 12000], camo: [600, 1200], skin: [1000, 2000], hat: [1000, 2000], bundle: [1600, 2400], wskin: [1200, 2400], ret: [200, 600], dance: [800, 2000], banner: [800, 1400], charm: [400, 700], face: [500, 900], death: [1000, 1800] };
+export const RANGE = { kc: [600, 1600], stk: [300, 1200], stamp: [300, 900], wpack: [8000, 12000], camo: [600, 1200], skin: [1000, 2000], hat: [1000, 2000], bundle: [1600, 3500] /* 27/11: pacotes de 4 camos animadas a 3.500 */, wskin: [1200, 2400], ret: [200, 600], dance: [800, 2000], banner: [800, 1400], charm: [400, 700], face: [500, 900], death: [1000, 1800] };
 export const RARITY = { raro: 1, epico: 1, lendario: 1, pacote: 1 }; // raridades validas (cor do cartao)
 // Itens de verdade (03/11): give = o que libera ('camo:<id>' em src/camos.js com shop: true; 'skin:<id>' em
 // shared/looks.js LOOKS.skin com shop: true). Nome: item de um so usa o nome da camo/skin; pacote usa si_/sid_ no i18n.
@@ -94,9 +94,13 @@ export const SHOP_ITEMS = {
   kDado: { kind: 'charm', r: 'raro', give: ['charm:dado'] }, kPato: { kind: 'charm', r: 'raro', give: ['charm:pato'] },
   // 19/11 (pedido dele: 4 por secao na Loja): 2 chaveiros e 2 mortes novas, exclusivos da Loja
   kLocomotiva: { kind: 'charm', r: 'raro', give: ['charm:locomotiva'] }, kRelogio: { kind: 'charm', r: 'raro', give: ['charm:relogio'] },
-  mFoguete: { kind: 'death', r: 'lendario', give: ['death:foguete'] }, mApagado: { kind: 'death', r: 'lendario', give: ['death:apagado'] },
+  mFoguete: { kind: 'death', r: 'lendario', give: ['death:foguete'] }, mApagado: { kind: 'death', r: 'lendario', give: ['death:apagado'] }, mCortina: { kind: 'death', r: 'lendario', give: ['death:cortina'] }, mAlcapao: { kind: 'death', r: 'lendario', give: ['death:alcapao'] }, mPiao: { kind: 'death', r: 'lendario', give: ['death:piao'] }, fChiclete: { kind: 'face', r: 'raro', give: ['face:chiclete'] }, fCicatriz: { kind: 'face', r: 'raro', give: ['face:cicatriz'] }, fSuor: { kind: 'face', r: 'raro', give: ['face:suor'] }, // 26/11 noite: Fim de Ato, Alcapao, Piao
   fGargalhada: { kind: 'face', r: 'raro', give: ['face:gargalhada'] }, fLingua: { kind: 'face', r: 'raro', give: ['face:lingua'] }, fFantasma: { kind: 'face', r: 'lendario', give: ['face:fantasma'] }, fBandido: { kind: 'face', r: 'raro', give: ['face:bandido'] }, fMocinho: { kind: 'face', r: 'raro', give: ['face:mocinho'] }, fPalhaco: { kind: 'face', r: 'raro', give: ['face:palhaco'] }, fGas: { kind: 'face', r: 'lendario', give: ['face:gas'] }, fLuchador: { kind: 'face', r: 'lendario', give: ['face:luchador'] }, mBalao: { kind: 'death', r: 'lendario', give: ['death:balao'] }, mMola: { kind: 'death', r: 'lendario', give: ['death:mola'] },
+  // 25/11 (pedido dele): camo exclusiva do Elite, resgatada na secao Exclusivos Elite
+  cElCoroa: { kind: 'camo', r: 'lendario', give: ['camo:elitecoroa'], price: 1200, elite: 1, react: 1 },
   // estampas de pintura (09/11, pedido dele): abstratas e radiais, valem na Pintura e no Destaque
+  // 25/11 (pedido dele): pinturas de destaque coloridas da Loja (as outras abrem pelo nivel da arma)
+  pCafe: { kind: 'stamp', r: 'raro', give: ['stamp:pf_cafe'] }, pPied: { kind: 'stamp', r: 'raro', give: ['stamp:pf_pied'] }, pAnos70: { kind: 'stamp', r: 'raro', give: ['stamp:pf_anos70'] }, pGibi: { kind: 'stamp', r: 'raro', give: ['stamp:pf_gibi'] }, pLona: { kind: 'stamp', r: 'raro', give: ['stamp:pf_lona'] }, pCaleido: { kind: 'stamp', r: 'epico', give: ['stamp:pf_caleido'] }, pGelatina: { kind: 'stamp', r: 'epico', give: ['stamp:pf_gelatina'] }, pGradeneon: { kind: 'stamp', r: 'epico', give: ['stamp:pf_gradeneon'] }, pPiscina: { kind: 'stamp', r: 'epico', give: ['stamp:pf_piscina'] }, pHolograma: { kind: 'stamp', r: 'epico', give: ['stamp:pf_holograma'] }, pChuvavidro: { kind: 'stamp', r: 'epico', give: ['stamp:pf_chuvavidro'] }, pSolda: { kind: 'stamp', r: 'epico', give: ['stamp:pf_solda'] }, pPipoca: { kind: 'stamp', r: 'epico', give: ['stamp:pf_pipoca'] }, pNevasca: { kind: 'stamp', r: 'epico', give: ['stamp:pf_nevasca'] }, pOndas8: { kind: 'stamp', r: 'epico', give: ['stamp:pf_ondas8'] },
   eAgulhas: { kind: 'stamp', r: 'raro', give: ['stamp:agulhas'] }, eGota: { kind: 'stamp', r: 'raro', give: ['stamp:gota'] }, eRosacea: { kind: 'stamp', r: 'raro', give: ['stamp:rosacea'] }, eDardos: { kind: 'stamp', r: 'raro', give: ['stamp:dardos'] }, eTabuleiro: { kind: 'stamp', r: 'raro', give: ['stamp:tabuleiro'] }, eXadrez: { kind: 'stamp', r: 'raro', give: ['stamp:xadrez'] }, eBandeirolas: { kind: 'stamp', r: 'raro', give: ['stamp:bandeirolas'] }, ePinceladas: { kind: 'stamp', r: 'raro', give: ['stamp:pinceladas'] },
   eEstouro: { kind: 'stamp', r: 'epico', give: ['stamp:estouro'] }, eRedemoinho: { kind: 'stamp', r: 'epico', give: ['stamp:redemoinho'] }, eCarrossel: { kind: 'stamp', r: 'epico', give: ['stamp:carrossel'] }, eSolpartido: { kind: 'stamp', r: 'epico', give: ['stamp:solpartido'] }, eCacos: { kind: 'stamp', r: 'epico', give: ['stamp:cacos'] }, eLabirinto: { kind: 'stamp', r: 'epico', give: ['stamp:labirinto'] },
   // pacotes: skin + a camo que combina, mais barato que separado (8k a 12k)
@@ -127,6 +131,12 @@ export const SHOP_ITEMS = {
   // Futuristic Weapon Pack (04/11): as duas skins de modelo juntas (so vende o pack); Agulha e Relampago futuristas
   // elite: 1 (05/11, pedido dele): quem assina o Elite resgata de graca (POST /loja/resgatar); e a unica excecao a regra de cima
   pFuturo: { kind: 'bundle', r: 'pacote', give: ['wskin:pulse', 'wskin:fiction'], price: 10000, feat: 1, weapon: 1, elite: 1, until: Date.UTC(2026, 10, 16) }, // lancamento: pacote da semana fixo ate 16/11 (segunda)
+  // 27/11 (pedido dele): pacotes tematicos completos: 4 camos animadas + 2 pinturas, 2 adesivos, 2 reticulas, 2 chaveiros e 2 contadores (so vendem aqui), 3.500 Zions. novo = fica na secao
+  // Novidades ate essa data (fora do rodizio enquanto isso); depois entram no rodizio normal dos pacotes
+  pEstelar: { kind: 'bundle', r: 'pacote', give: ['camo:cartaceleste', 'camo:gasoso', 'camo:pulsar', 'camo:meteoros', 'stamp:pf_sistemasolar', 'stamp:pf_dobra', 'stk:capsula', 'stk:astronauta', 'ret:orbital', 'ret:constelacao', 'charm:satelite', 'charm:modulo', 'kc:painel', 'kc:observatorio'], price: 3500, novo: Date.UTC(2027, 0, 7) },
+  pNatalino: { kind: 'bundle', r: 'pacote', give: ['camo:piscapisca', 'camo:listradoce', 'camo:glacereal', 'camo:noitefeliz', 'stamp:pf_lacocetim', 'stamp:pf_guirlanda', 'stk:pinguim', 'stk:rena', 'ret:floco', 'ret:azevinho', 'charm:globoneve', 'charm:enfeite', 'kc:lareira', 'kc:treno'], price: 3500, novo: Date.UTC(2027, 0, 7) },
+  pMarmore: { kind: 'bundle', r: 'pacote', give: ['camo:carrara', 'camo:verdealpi', 'camo:brecharosa', 'camo:onixrubro', 'stamp:pf_mosaico', 'stamp:pf_dorica', 'stk:busto', 'stk:anfora', 'ret:portico', 'ret:meandro', 'charm:capitel', 'charm:gude', 'kc:pedestal', 'kc:obelisco'], price: 3500, novo: Date.UTC(2027, 0, 7) },
+  pMadeira: { kind: 'bundle', r: 'pacote', give: ['camo:ipe', 'camo:bordoflama', 'camo:raiznogueira', 'camo:marchetaria', 'stamp:pf_xilogravura', 'stamp:pf_aneis', 'stk:castor', 'stk:pinha', 'ret:bolota', 'ret:serra', 'charm:cavalinho', 'charm:ioio', 'kc:cuco', 'kc:barril'], price: 3500, novo: Date.UTC(2027, 0, 7) },
 };
 // Zions Points ganhos jogando (04/11, pedido dele): vitoria e desafio pagam, derrota paga bem menos. A partida solo roda no
 // navegador e o servidor nao tem como conferir o resultado: por isso o cliente so conta o que houve e o SERVIDOR decide o
@@ -190,7 +200,9 @@ export const eliteShelf = () => Object.keys(SHOP_ITEMS).filter(eliteOnly);
 export const shelfOf = (id) => (SHOP_ITEMS[id].react ? 'react' : SHOP_ITEMS[id].kind);
 export function shopRotation(now = Date.now()) {
   const day = Math.floor(now / DAY), week = Math.floor((day + 3) / 7);
-  const ids = Object.keys(SHOP_ITEMS).filter(id => !eliteOnly(id)), feat = ids.filter(id => SHOP_ITEMS[id].feat); // exclusivos Elite+ ficam na secao deles
+  const all = Object.keys(SHOP_ITEMS).filter(id => !eliteOnly(id)); // exclusivos Elite+ ficam na secao deles
+  const fresh = all.filter(id => SHOP_ITEMS[id].novo > now); // 27/11: secao Novidades (preco cheio; nao cai em oferta nem repete embaixo)
+  const ids = all.filter(id => !fresh.includes(id)), feat = ids.filter(id => SHOP_ITEMS[id].feat);
   const hero = rotate(feat.filter(id => SHOP_ITEMS[id].r !== 'pacote'), week, 1);
   const pack = feat.find(id => SHOP_ITEMS[id].r === 'pacote' && SHOP_ITEMS[id].until > now) || seeded(feat.filter(id => SHOP_ITEMS[id].r === 'pacote'), week)[0];
   const rest = rotate(ids.filter(id => !SHOP_ITEMS[id].feat), week, 2);
@@ -204,5 +216,5 @@ export function shopRotation(now = Date.now()) {
   // 19/11 (pedido dele: "precisa aparecer 4 e mudar"): troca TODO DIA (era semanal) e completa a vaga: o que caiu na oferta do dia
   // sai daqui e o proximo da fila entra no lugar (antes a vaga ficava vazia e a secao mostrava 2 ou 3)
   const shelves = SHELVES.map(([k, n]) => { const pool = ids.filter(id => shelfOf(id) === k && !featured.includes(id)); return { k, n, items: rotate(pool, day, pool.length).filter(id => !used.has(id) && !clash(id)).slice(0, n) }; }).filter(s => s.items.length);
-  return { featured, daily, shelves, dayEnd: (day + 1) * DAY, weekEnd: ((week + 1) * 7 - 3) * DAY };
+  return { fresh, featured, daily, shelves, dayEnd: (day + 1) * DAY, weekEnd: ((week + 1) * 7 - 3) * DAY };
 }

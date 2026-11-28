@@ -7,7 +7,7 @@ const NAMES = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'minigun', 'reload
   'ui_click', 'ui_back', 'iris', 'levelup', 'unlock', 'empty', 'swap', 'ads', 'whoosh', 'headshot', 'killstamp', 'music',
   'reward_card', 'reward_fanfare', 'reward_section', 'chat_pop', // recompensa do Elite (10/11): sino de cada premio + fanfarra
   'safetick', 'siren', 'cashreg', // Roube o Cofre
-  'planefly', 'trainwhistle', 'bomberdrone', 'eraser', 'firedrop', // sequencias grandes (03/11)
+  'planefly', 'trainwhistle', 'bomberdrone', 'helirotor', 'tr_loot', 'tr_breach', 'pump_rack', 'eraser', 'firedrop', // sequencias grandes (03/11)
   'explosion', 'pan', // existiam mas nao carregavam: granada e bigorna tocavam ruido sintetico
   'tick', 'go', 'win', 'lose', 'ding', 'poof', 'bolt', // momentos que eram mudos (contagem, rodada, fim, assist, renascer) e o ferrolho
   'umbrella', 'spring', 'hole', 'anvilfall', 'fieldready', 'comic', 'prestige', // equipamento de campo, kill cam e prestigio
@@ -15,9 +15,11 @@ const NAMES = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'minigun', 'reload
   'chute', 'wind', 'splat', 'revolver', 'revolver2', 'aa12', 'laser',
   'nukealarm', 'chargeup', 'megashot',
   'saber_on', 'saber_swing', 'saber_hit', // Sabre de Neon (04/11)
-  'rocket', 'flamer', 'burn']; // 14/11: burn = fogo continuo de quem esta queimando (laco) // 03/11: Bazuca e lanca-chamas // 01/11: alarme da Torta Atomica, carga e tiro do kit da Luneta // ringue de boxe, dupla (bomba de bicicleta) e volta de balao
+  'rocket', 'flamer', 'burn', 'head_pop', 'adv_open']; // 14/11: burn = fogo continuo de quem esta queimando (laco) // 03/11: Bazuca e lanca-chamas // 01/11: alarme da Torta Atomica, carga e tiro do kit da Luneta // ringue de boxe, dupla (bomba de bicicleta) e volta de balao
 
-const STEREO_SFX = new Set(['win', 'lose', 'levelup', 'prestige', 'crowd', 'comic']); // vinhetas de tela, sem posicao: seguem em estereo
+// sons de tiro (27/11 b): passam pelo nivelamento de volume do polish
+const GUN_SFX = /^(g_|sil_)|^(pistol|smg|rifle|shotgun|sniper|minigun|revolver2?|aa12|laser|megashot)$/, GUN_DB = -8;
+const STEREO_SFX =new Set(['win', 'lose', 'levelup', 'prestige', 'crowd', 'comic']); // vinhetas de tela, sem posicao: seguem em estereo
 // primeiro e ultimo instante com som (limiar baixo: nao corta cauda de nota)
 function soundEdges(b) {
   const d = b.getChannelData(0), th = 0.003;
@@ -66,11 +68,12 @@ class Audio {
     this.crackle();
     for (const n of NAMES) this.load(n);
     if (this.pendGuns) { this.preloadGuns([...this.pendGuns]); this.pendGuns = null; }
+    this.preloadVo(['start_a', 'start_b', 'round_next']); // 25/11 (bug dele: 'lights, camera' nao tocava): a contagem ja chega abaixo de 3,4 s depois da tela de loading e a fala de contagem nao espera carregar; agora fica pronta desde que o audio liga
   }
 
   // som proprio do modelo (01/11): g_<corpo>.mp3 carrega na primeira vez que a arma aparece; ate la (ou sem arquivo) usa o da categoria
   gunSound(body, fallback) {
-    if (fallback === 'lmg') fallback = 'rifle'; // Metralhadora (04/11): sem som de categoria proprio; cada modelo tem o seu (g_lmg_N)
+    if (fallback === 'lmg') fallback = 'rifle'; if (fallback === 'special') fallback = 'shotgun'; // 25/11: Especiais (cada modelo tem o seu g_special_N) // Metralhadora (04/11): sem som de categoria proprio; cada modelo tem o seu (g_lmg_N)
     if (!body) return fallback;
     const n = 'g_' + body;
     if (this.buf[n]) return n;
@@ -127,7 +130,18 @@ class Audio {
     end = Math.min(b.length, end + Math.floor(sr * 0.04));
     const len = end - start;
     const out = this.ctx.createBuffer(outCh, len, sr);
-    const g = peak > 0 ? 0.9 / peak : 1;
+    let g = peak > 0 ? 0.9 / peak : 1;
+    // 27/11 b (pedido dele: 'algumas armas com som baixo, deixa equilibrado com som alto de tiro'): o pico igual nao basta (tiro seco
+    // de pico alto e pouco corpo soava baixo). Tiro = mede o corpo do estampido (RMS dos 1os 120 ms) e leva todos pro mesmo alvo
+    // (-8 dB, o nivel dos tiros mais fortes); o que passa de 0,8 entra num limitador suave (nunca estoura). Medido: iam de -22 a -3 dB
+    let lim = false;
+    if (GUN_SFX.test(name)) {
+      const n = Math.min(b.length - start, Math.floor(sr * 0.12)); let e = 0;
+      for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const v = d[start + i] * g; e += v * v; } }
+      const db = 10 * Math.log10(Math.max(1e-9, e / (n * ch)));
+      if (db < -34) return null; // praticamente mudo (g_shotgun_10): fica no som da categoria
+      g *= Math.pow(10, Math.max(-4, Math.min(12, GUN_DB - db)) / 20); lim = true;
+    }
     const fin = Math.floor(sr * 0.003), fout = Math.min(Math.floor(sr * 0.035), len >> 1);
     let mix = null;
     if (outCh === 1 && ch > 1) { mix = new Float32Array(b.length); for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) mix[i] += d[i] / ch; } }
@@ -135,6 +149,7 @@ class Audio {
       const src = mix || b.getChannelData(c), dst = out.getChannelData(c);
       for (let i = 0; i < len; i++) {
         let v = src[start + i] * g;
+        if (lim) { const av = Math.abs(v); if (av > 0.8) v = Math.sign(v) * (0.8 + 0.2 * Math.tanh((av - 0.8) / 0.2)); } // limitador suave do tiro
         if (i < fin) v *= i / fin;
         if (i > len - fout) v *= (len - i) / fout;
         dst[i] = v;

@@ -2,7 +2,7 @@
 // 09/11 (prints dele): corte EXATO do plano com os triangulos da malha (pente de poucos vertices nao tem ponto no meio; a medida antiga errava largura e angulo)
 const { chromium } = require('../../template-magazine/node_modules/playwright'), fs = require('fs');
 const FILE = require('path').join(__dirname, 'blender', 'mags-input.json');
-const ALL = { fusil_6: 'y', pistol_2: 'y', subfusil_3: 'y', subfusil_5: 'y', subfusil_6: 'y', fusil_13: 'y', sniper_2: 'y', lmg_2: 'y', subfusil_2: 'x', fusil_1: 'x', subfusil_8: 'drum', subfusil_13: 'drum', /* 13/11: leva nova */ pistol_12: 'y', pistol_14: 'y', subfusil_15: 'x', subfusil_16: 'y', fusil_14: 'y', fusil_15: 'y', fusil_16: 'y', sniper_6: 'y', /* 13/11 b */ subfusil_14: 'z', shotgun_5: 'y' };
+const ALL = { lmg_6: 'y' /* 26/11: Tamborim */, sniper_12: 'y' /* 25/11: Cochicho */, fusil_6: 'y', pistol_2: 'y', subfusil_3: 'y', subfusil_5: 'y', subfusil_6: 'y', fusil_13: 'y', sniper_2: 'y', lmg_2: 'y', subfusil_2: 'x', fusil_1: 'x', subfusil_8: 'drum', subfusil_13: 'drum', /* 13/11: leva nova */ pistol_12: 'y', pistol_14: 'y', subfusil_15: 'x', subfusil_16: 'y', fusil_14: 'y', fusil_15: 'y', fusil_16: 'y', sniper_6: 'y', /* 13/11 b */ subfusil_14: 'z', shotgun_5: 'y' };
 const want = process.argv.slice(2), conf = Object.fromEntries(Object.entries(ALL).filter(([k]) => !want.length || want.includes(k)));
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu'] }), p = await b.newPage({ viewport: { width: 800, height: 500 } }), errs = []; p.on('pageerror', e => errs.push(e.message));

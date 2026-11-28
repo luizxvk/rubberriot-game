@@ -1,6 +1,6 @@
 // Progressao: XP do jogador (nivel 1..250) e de cada CORPO de arma (modelo, nivel 1..20; cada um o seu).
 // Pecas do Arsenal e camuflagens desbloqueiam por nivel. Fica salvo neste aparelho.
-import { LOCKED_BY, unlockDone, bpOwned, legendOwned, gifted, wasUnlocked, hadAkimbo } from './challenges.js';
+import { LOCKED_BY, unlockDone, bpOwned, legendOwned, gifted, wasUnlocked, hadAkimbo, CAMO_CATS, CG_IDS, camoChDone } from './challenges.js';
 import { shopOwned } from './shopstore.js';
 import { pushSoon, me as rovexMe } from './rovex.js';
 import { PASS, PASS_PER, PASS_MAX, PASS_FREE } from './pass.js';
@@ -33,7 +33,7 @@ function load() {
   // desbloquear tudo e debug nosso: so vale no vite dev (npm run dev); na build sai sempre desligado
   // meta = set Ouro da Borracha ganho (semana em que a comunidade bateu a meta); st = estatisticas do Perfil
   // lg = XP das armas na hora da progressao nova (04/11): o que ja estava aberto na regra antiga continua aberto
-  return { ws: d.ws && typeof d.ws === 'object' ? d.ws : {}, lg: d.lg && typeof d.lg === 'object' ? d.lg : { ...(d.wpn || {}) }, passXp: d.passXp || 0, st: d.st && typeof d.st === 'object' ? d.st : {}, meta: d.meta && Number.isInteger(d.meta.week) ? d.meta : null, xp: d.xp || 0, wpn: d.wpn || {}, unlockAll: DEBUG && !!d.unlockAll, kills: d.kills || 0, matches: d.matches || 0, prestige: Math.max(0, Math.min(MAX_PRESTIGE, d.prestige | 0)), rp: Math.max(0, d.rp | 0), rkPeak: Number.isInteger(d.rkPeak) ? d.rkPeak : -1, rkGames: d.rkGames | 0, boost: boostLoad(d.boost), wboost: boostLoad(d.wboost), pk: Number(d.pk) >= 1 ? Math.min(1 + PRESTIGE_XP * MAX_PRESTIGE, Number(d.pk)) : 1 };
+  return { adv: Array.isArray(d.adv) ? d.adv.filter(n => Number.isInteger(n) && n >= 1 && n <= 25) : [] /* 27/11 b: portas do Advento ja abertas (Natal 2026) */, ws: d.ws && typeof d.ws === 'object' ? d.ws : {}, lg: d.lg && typeof d.lg === 'object' ? d.lg : { ...(d.wpn || {}) }, cgL: d.cgL && typeof d.cgL === 'object' ? d.cgL : { ...(d.wpn || {}) } /* 27/11: XP das armas quando o desafio de camuflagem entrou (quem ja tinha a camo pelo nivel mantem) */, passXp: d.passXp || 0, st: d.st && typeof d.st === 'object' ? d.st : {}, meta: d.meta && Number.isInteger(d.meta.week) ? d.meta : null, xp: d.xp || 0, wpn: d.wpn || {}, unlockAll: DEBUG && !!d.unlockAll, kills: d.kills || 0, matches: d.matches || 0, prestige: Math.max(0, Math.min(MAX_PRESTIGE, d.prestige | 0)), rp: Math.max(0, d.rp | 0), rkPeak: Number.isInteger(d.rkPeak) ? d.rkPeak : -1, rkGames: d.rkGames | 0, boost: boostLoad(d.boost), wboost: boostLoad(d.wboost), pk: Number(d.pk) >= 1 ? Math.min(1 + PRESTIGE_XP * MAX_PRESTIGE, Number(d.pk)) : 1 };
 }
 // fichas de XP em dobro (06/11, pedido dele): n = fichas no Bolso, ms = tempo que falta da ficha ativa (so anda em partida),
 // mo = meses em que o Elite ja recebeu as 6 do mes, pg = niveis do Pass que ja pagaram a ficha extra
@@ -64,10 +64,12 @@ export function setBodyResolver(cur, all) {
 }
 const keyOf = (w, body) => body || (w && bodyOf(w)) || w;
 const lvOf = (xp) => { let n = 1; while (n < MAX_WPN_LEVEL && xp >= wpnLevelXp(n + 1)) n++; return n; };
+export const wpnMaxCount = () => Object.values(data.wpn || {}).filter(xp => lvOf(xp) >= MAX_WPN_LEVEL).length; // 26/11: Figurinhas (Mestre de Oficina)
 export function wpnLevel(w, body) { return lvOf(data.wpn[keyOf(w, body)] || 0); }
 export const catLevel = (w) => Math.max(wpnLevel(w), ...bodiesOf(w).map(b => lvOf(data.wpn[b] || 0)));
 // set da meta da comunidade (Ouro da Borracha): fica no save pra sempre
 export const metaOwned = () => !!data.meta || !!data.unlockAll;
+export const unlockAllOn = () => !!data.unlockAll; // 26/11: o "desbloquear tudo" do dev nao entrega Figurinha
 export function grantMeta(week) { if (data.meta) return false; data.meta = { week, at: Date.now() }; save(); return true; }
 
 // estatisticas do Perfil (31/10): soma (statAdd) e recorde (statMax)
@@ -198,10 +200,17 @@ const freeHas = (test) => Object.entries(PASS_FREE).some(([n, p]) => test(p) && 
 export const passHasBanner = (id) => { const i = PASS.findIndex(x => x.k === 'banner' && x.id === id); return !!data.unlockAll || (i >= 0 && passLevel() > i) || freeHas(p => p.k === 'banner' && p.id === id); };
 export const passHasLook = (slot, id) => { const i = PASS.findIndex(x => x.k === 'look' && x.slot === slot && x.id === id); return !!data.unlockAll || (i >= 0 && passLevel() > i) || freeHas(p => p.k === 'look' && p.slot === slot && p.id === id); };
 export const passHasStamp = (id) => !!data.unlockAll || freeHas(p => p.k === 'stamp' && p.id === id);
+// desafio de camuflagem (27/11): camo da escada numa categoria de arma de fogo. Abre pelo desafio, ou se a pessoa ja tinha pelo
+// nivel quando o desafio entrou (cgL: XP dos modelos naquele dia; vale o melhor modelo da categoria)
+export const cgCam = (wpn, camo) => CAMO_CATS.includes(wpn) && CG_IDS.has(camo.id);
+const cgOld = (wpn, camo) => !!camo.req?.wpn && [wpn, ...bodiesOf(wpn)].some(b => lvOf(data.cgL?.[b] || 0) >= camo.req.wpn);
+export const cgOpen = (wpn, camo) => camoChDone(wpn, camo.id) || cgOld(wpn, camo);
+const catOfBody = (body) => CAMO_CATS.find(c => bodiesOf(c).includes(body));
 export function camoUnlocked(wpn, camo) {
   if (camo.acct) return !!data.unlockAll || !!rovexMe; // so de quem tem conta Rovex: nem presente, nem desafio, nem Loja
   if (camo.pass) return !!data.unlockAll || passLevel() >= camo.pass; // so do Rovex Pass
-  if (camo.shop) return !!data.unlockAll || shopOwned('camo:' + camo.id); // so da Loja (03/11): nem presente do treino, nem desafio, nem nivel
+  if (camo.supporter) return !!data.unlockAll || !!rovexMe?.supporter; // 25/11: so de quem apoiou a Rovex (no jogo ou na plataforma)
+  if (camo.shop) return !!data.unlockAll || shopOwned('camo:' + camo.id) || (!!LOCKED_BY[camo.id] && unlockDone(LOCKED_BY[camo.id].id)); // Loja (03/11); 25/11: algumas tambem por desafio
   if (data.unlockAll || gifted(camo.id)) return true; // presente do treino vale em todas as armas
   if (camo.meta) return metaOwned(); // lendaria da meta da comunidade
   if (camo.legend) return legendOwned(camo.id); // lendaria: so com a variante de elite
@@ -211,6 +220,7 @@ export function camoUnlocked(wpn, camo) {
   if (camo.rank != null) return data.rkPeak >= camo.rank; // premio da rankeada
 
   if (LOCKED_BY[camo.id]) return unlockDone(LOCKED_BY[camo.id].id);
+  if (cgCam(wpn, camo)) return cgOpen(wpn, camo); // 27/11: desafio de camuflagem da arma (Ouro e Diamante no fim)
   if (!camo.req) return true;
   if (camo.req.wpn && wpnLevel(wpn) < camo.req.wpn) return false;
   if (camo.req.player && unlockLevel() < camo.req.player) return false;
@@ -222,10 +232,11 @@ export function camoUnlocked(wpn, camo) {
 // Elite, rankeada, lendaria e prestigio nao contam). Premio: banner-poster com a foto da arma e o chaveiro de ouro dela
 // o que falta pra virar mestre (08/11: requisitos ao tocar no chaveiro de ouro bloqueado)
 export function masteryInfo(body) {
-  const lvl = lvOf(data.wpn[body] || 0); let camos = 0;
+  const lvl = lvOf(data.wpn[body] || 0), cat = catOfBody(body); let camos = 0;
   for (const c of CAMOS) {
     if (c.id === 'none' || c.acct || c.pass || c.shop || c.meta || c.legend || c.bm || c.elite || c.prestige || c.rank != null) continue;
     if (LOCKED_BY[c.id]) { if (!unlockDone(LOCKED_BY[c.id].id)) camos++; continue; }
+    if (cat && cgCam(cat, c)) { if (!cgOpen(cat, c)) camos++; continue; } // 27/11: desafio de camuflagem
     if ((c.req?.wpn && lvl < c.req.wpn) || (c.req?.player && unlockLevel() < c.req.player)) camos++;
   }
   return { lvl, max: MAX_WPN_LEVEL, camos };
@@ -233,9 +244,11 @@ export function masteryInfo(body) {
 export function masteryDone(body) {
   if (data.unlockAll) return true;
   if (lvOf(data.wpn[body] || 0) < MAX_WPN_LEVEL) return false;
+  const cat = catOfBody(body);
   for (const c of CAMOS) {
     if (c.id === 'none' || c.acct || c.pass || c.shop || c.meta || c.legend || c.bm || c.elite || c.prestige || c.rank != null) continue;
     if (LOCKED_BY[c.id]) { if (!unlockDone(LOCKED_BY[c.id].id)) return false; continue; }
+    if (cat && cgCam(cat, c)) { if (!cgOpen(cat, c)) return false; continue; } // 27/11: desafio de camuflagem
     if (c.req?.wpn && lvOf(data.wpn[body] || 0) < c.req.wpn) return false;
     if (c.req?.player && unlockLevel() < c.req.player) return false;
   }
@@ -247,6 +260,12 @@ export function masteryDone(body) {
 // 10/20/30/40/50 da trilha Elite e 15/35 da gratis (nenhum premio sai). Cada ficha = 1 hora de PARTIDA (o relogio so anda jogando).
 export const BOOST_MS = 3600e3, BOOST_ELITE = 6, BOOST_PASS_ELITE = [10, 20, 30, 40, 50], BOOST_PASS_FREE = [15, 35];
 const monthKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+// Calendario do Advento (27/11 b, Natal): portas abertas e presentes que dao fichas (src/advent.js decide o premio de cada dia)
+export const advHas = (day) => !!data.unlockAll || (data.adv || []).includes(day);
+export const advOpened = () => [...(data.adv || [])];
+export function advMark(day) { if ((data.adv ||= []).includes(day)) return false; data.adv.push(day); save(); emit({ kind: 'advent', day }); return true; }
+export function boostGive(n = 1) { data.boost.n += n; save(); emit({ kind: 'boost', got: n }); }
+export function wboostGive(n = 1) { data.wboost.n += n; save(); emit({ kind: 'boost', got: n }); }
 export function boostSync() {
   const B = data.boost; let got = 0;
   if (rovexMe?.elite) { const m = monthKey(); if (!B.mo.includes(m)) { B.mo.push(m); B.n += BOOST_ELITE; got += BOOST_ELITE; } }

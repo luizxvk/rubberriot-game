@@ -81,3 +81,11 @@ export function warmDeathFx(renderer, camera) {
   for (const k of Object.keys(BASE)) { const m = new THREE.Mesh(GEO[k], BASE[k]); m.frustumCulled = false; sc.add(m); }
   try { renderer.compile(sc, camera); } catch { /* sem problema: compila na primeira morte */ }
 }
+
+// 26/11 noite (teste de FPS: Fim de Ato e Piao compilavam o anel/raios NA partida): o aquecimento da carga do mapa poe estas malhas
+// na CENA DA PARTIDA (mesmo formato de cor da partida; a cena a parte compilava a variante errada)
+export function deathWarmGroup() {
+  const g = new THREE.Group();
+  for (const k of Object.keys(BASE)) { const m = new THREE.Mesh(GEO[k], BASE[k]); m.frustumCulled = false; g.add(m); }
+  return g;
+}

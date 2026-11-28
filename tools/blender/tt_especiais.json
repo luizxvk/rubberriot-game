@@ -1,0 +1,6 @@
+[
+ {"id":"special_1","file":"silicone_gun.glb","nome":"Pistola de Silicone","len":0.55,"grip":0.72,"fore":0.35,"rail":[0.45,0.65],"keepIrons":true,"credit":"Low-Poly Silicone Gun by TastyTony (CC-BY 4.0)"},
+ {"id":"special_2","file":"xm25.glb","nome":"XM25 CDTE","len":0.74,"grip":0.5,"fore":0.25,"rail":[0.35,0.6],"keepIrons":true,"credit":"Low-Poly XM25 CDTE by TastyTony (CC-BY 4.0)"},
+ {"id":"special_3","scopeCut":true,"scopeZ":[0.54,0.75],"scopeY":0.765,"file":"crossbow.glb","nome":"Besta Composta","len":0.9,"grip":0.68,"fore":0.32,"rail":[0.56,0.72],"keepIrons":true,"credit":"Low-Poly Compound Crossbow by TastyTony (CC-BY 4.0)"},
+ {"id":"special_4","file":"rpg.glb","nome":"Bazuca","len":0.95,"up":1,"grip":0.37,"fore":0.2,"rail":[0.4,0.55],"keepIrons":true,"noMagAuto":true,"credit":"Low-Poly Guns Package (bazuca do jogo desde 03/11)"}
+]

@@ -23,7 +23,7 @@ function makeHead() {
 }
 
 export function makeHookView(scene, camera) {
-  const ropeMat = new THREE.MeshBasicMaterial({ color: 0x141210 });
+  const ropeMat = new THREE.MeshBasicMaterial({ color: 0x141210, side: THREE.DoubleSide }); // 26/11 (pedido dele: cabo parecia cortado): visto de ponta, a face de dentro do tubo tambem pinta (antes ficava oco)
   const ropes = []; // { from(): Vector3, to: Vector3, t, out, end, mesh, head, self }
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 
@@ -54,7 +54,7 @@ export function makeHookView(scene, camera) {
       p.y -= slack * Math.min(1.2, len * 0.08) * env;
       pts.push(p);
     }
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG * 2, ROPE_R, 5, false);
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG * 2, ROPE_R, 8, false); // 8 lados: redondo de perto
   }
   function add(from, to, self) {
     const r = { from, to: new THREE.Vector3(...to), t: 0, end: -1, self, mesh: new THREE.Mesh(new THREE.BufferGeometry(), ropeMat), head: makeHead() };
@@ -65,7 +65,8 @@ export function makeHookView(scene, camera) {
   return {
     // proprio jogador: a corda sai da mao esquerda (perto da camera) e fica ate a puxada acabar
     // handNdc(): ponto da mao esquerda do viewmodel na tela; a corda sai dali (a meio metro da camera), senao do canto de baixo
-    self(to, handNdc) { for (const r of ropes) if (r.self && r.end < 0) r.end = 0; return add(() => { const n = handNdc?.(); if (!n) return tmpA.set(-0.2, -0.28, -0.5).applyMatrix4(camera.matrixWorld).clone(); const d = tmpA.set(n[0], n[1], 0.5).unproject(camera).sub(camera.position).normalize(); return camera.position.clone().addScaledVector(d, 0.55); }, to, true); },
+    // worldFrom() (27/11, Galinheiro): camera de cima = a corda sai da mao do boneco no mundo, nao da tela
+    self(to, handNdc, worldFrom) { for (const r of ropes) if (r.self && r.end < 0) r.end = 0; return add(() => { if (worldFrom) return worldFrom(); const n = handNdc?.(); if (!n) return tmpA.set(-0.2, -0.28, -0.5).applyMatrix4(camera.matrixWorld).clone(); const d = tmpA.set(n[0], n[1], 0.5).unproject(camera).sub(camera.position).normalize(); return camera.position.clone().addScaledVector(d, 0.55); }, to, true); },
     release(r) { if (r && r.end < 0) r.end = 0; },
     // outro jogador: a corda sai do peito dele e some sozinha em 1 s
     remote(fromFn, to) { const r = add(fromFn, to, false); r.life = 1.1; return r; },

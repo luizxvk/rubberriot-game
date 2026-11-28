@@ -27,6 +27,15 @@ const K = (w) => (e) => e.type === 'kill' && (!w || e.wpn === w);
 export const UNLOCKS = [
   // u_ember saiu (03/11): a Brasa reativa agora e so da Loja
   { id: 'u_inkreact', n: 100, xp: 2000, ok: (e) => e.type === 'kill' && e.head, reward: { slot: 'camo', id: 'inkreact' } },
+  // 25/11 (pedido dele): as camos mais bonitas da Loja tambem saem por desafio de mecanica (comprar continua valendo)
+  { id: 'u_c_mercurio', n: 50, xp: 2000, ok: (e) => e.type === 'kill' && e.head, reward: { slot: 'camo', id: 'mercurio' } },
+  { id: 'u_c_relojoaria', n: 10, xp: 2500, ok: (e) => e.type === 'kill' && e.collat, reward: { slot: 'camo', id: 'relojoaria' } },
+  { id: 'u_c_geodo', n: 25, xp: 2000, ok: (e) => e.type === 'kill' && e.slide, reward: { slot: 'camo', id: 'geodo' } },
+  { id: 'u_c_abissal', n: 25, xp: 2000, ok: (e) => e.type === 'kill' && e.air, reward: { slot: 'camo', id: 'abissal' } },
+  { id: 'u_c_madreperola', n: 30, xp: 2000, ok: (e) => e.type === 'kill' && e.far, reward: { slot: 'camo', id: 'madreperola' } },
+  { id: 'u_c_couraca', n: 60, xp: 2000, ok: (e) => e.type === 'kill' && e.hip && e.wpn !== 'melee', reward: { slot: 'camo', id: 'couraca' } },
+  { id: 'u_c_ferrofluido', n: 20, xp: 2500, ok: (e) => e.type === 'kill' && e.streak >= 5, reward: { slot: 'camo', id: 'ferrofluido' } },
+  { id: 'u_c_cotamalha', n: 15, xp: 2500, ok: (e) => e.type === 'kill' && e.hooked, reward: { slot: 'camo', id: 'cotamalha' } },
   { id: 'u_sscope', n: 25, xp: 1250, ok: (e) => e.type === 'kill' && e.head && e.wpn === 'sniper', reward: { slot: 'scope', id: 'sniper_scope_2', wpn: 'sniper' } },
   { id: 'u_fscope', n: 60, xp: 1250, ok: K('rifle'), reward: { slot: 'scope', id: 'fusil_scope_4', wpn: 'rifle' } },
   { id: 'u_handcannon', n: 40, xp: 1500, ok: K('pistol'), reward: { slot: 'body', id: 'pistol_3', wpn: 'pistol' } },
@@ -141,7 +150,7 @@ let data = load();
 function load() {
   let d = {};
   try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* sem storage */ }
-  const out = { day: d.day || '', daily: d.daily || {}, done: d.done || {}, career: d.career || {}, elite: d.elite || {}, bps: d.bps || {}, tut: d.tut || null, pick: Array.isArray(d.pick) ? d.pick : [], mis: d.mis && typeof d.mis === 'object' ? d.mis : null };
+  const out = { day: d.day || '', daily: d.daily || {}, done: d.done || {}, career: d.career || {}, elite: d.elite || {}, bps: d.bps || {}, tut: d.tut || null, pick: Array.isArray(d.pick) ? d.pick : [], mis: d.mis && typeof d.mis === 'object' ? d.mis : null, cg: d.cg && typeof d.cg === 'object' ? d.cg : {} }; // cg: desafio de camuflagem por arma (27/11)
   // desafios e modelos que sairam do jogo: some todo rastro deles do save (e da nuvem, no proximo envio)
   let gone = false;
   for (const id of GONE_CH) {
@@ -247,6 +256,46 @@ export const missionById = (id) => MIS_BY[id];
 const SING = new Set(['double', 'melee', 'nade', 'triple', 'streak', 'life5', 'part', 'pw', 'camo', 'wlvl', 'lw', 'win', 'flag', 'body']);
 export const misKey = (m) => m.key + (m.n === 1 && SING.has(m.key.slice(3)) ? '1' : ''); // singular de verdade (nada de 'peca(s)')
 
+// ---------- Desafio de camuflagem por arma (Q7, pedido dele 27/11): Ouro e Diamante no fim ----------
+// Cada categoria de arma de fogo tem uma escada: cada degrau abre uma camo que ja existe, na ordem; o degrau seguinte so conta
+// depois do anterior. Ouro = depois das 8 de base; Diamante = depois do Ouro. As camos da escada nessas categorias deixam de abrir
+// por nivel da arma (quem ja tinha pelo nivel mantem: progress.js cgOld)
+export const CAMO_CATS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg'];
+const CG_K = {
+  kill: (e) => true, head: (e) => e.head, hip: (e) => e.hip, slide: (e) => e.slide, far: (e) => e.far, air: (e) => e.air,
+  streak3: (e) => (e.streak || 0) >= 3, streak5: (e) => (e.streak || 0) >= 5,
+};
+export const CAMO_LADDER = [
+  { id: 'tiger', k: 'kill', n: 15, xp: 600 },
+  { id: 'zebra', k: 'head', n: 10, xp: 700 },
+  { id: 'digital', k: 'hip', n: 12, xp: 700 },
+  { id: 'circus', k: 'slide', n: 8, xp: 800 },
+  { id: 'forest', k: 'far', n: 8, xp: 800, alt: { shotgun: { k: 'kill', n: 40 } } }, // escopeta a +40 m nao derruba: abates comuns
+  { id: 'polka', k: 'air', n: 6, xp: 900 },
+  { id: 'urban', k: 'streak3', n: 10, xp: 900 },
+  { id: 'newsprint', k: 'head', n: 25, xp: 1000 },
+  { id: 'gold', k: 'streak5', n: 10, xp: 2500, tier: 'gold' },
+  { id: 'diamond', k: 'max', n: 10, xp: 5000, tier: 'diamond' }, // 10 derrubados numa vida so com a arma (o maior visto)
+];
+export const CG_IDS = new Set(CAMO_LADDER.map(s => s.id));
+export const cgStep = (cat, s) => (s.alt && s.alt[cat]) || s;
+// estado da escada de uma categoria: { i: degrau atual (10 = tudo feito), prog, n, step }
+export function camoChState(cat) {
+  const c = (data.cg ||= {})[cat] || { i: 0, p: 0 }, s = CAMO_LADDER[c.i];
+  return { i: c.i, prog: c.p, n: s ? cgStep(cat, s).n : 0, step: s ? { ...s, ...cgStep(cat, s) } : null, total: CAMO_LADDER.length };
+}
+export const camoChDone = (cat, id) => { const i = CAMO_LADDER.findIndex(s => s.id === id); return i >= 0 && ((data.cg || {})[cat]?.i || 0) > i; };
+export const camoChProg = (cat, id) => { const st = camoChState(cat), i = CAMO_LADDER.findIndex(s => s.id === id); return i < st.i ? 1 : i > st.i ? 0 : Math.min(1, st.prog / Math.max(1, st.n)); };
+function cgTrack(e, got) {
+  if (e.type !== 'kill' || !CAMO_CATS.includes(e.wpn)) return;
+  const cat = e.wpn, c = ((data.cg ||= {})[cat] ||= { i: 0, p: 0 }), s0 = CAMO_LADDER[c.i]; if (!s0) return;
+  const s = { ...s0, ...cgStep(cat, s0) };
+  if (s.k === 'max') c.p = Math.max(c.p, e.streak || 0); else if (CG_K[s.k](e)) c.p++; else return;
+  if (c.p >= s.n) { c.i++; c.p = 0; got.push({ kind: 'camoCh', id: s.id, xp: s.xp, tier: s.tier, wpn: cat, reward: { slot: 'camo', id: s.id, wpn: cat } }); }
+}
+// dev: desbloquear tudo / zerar (console: __cg.set('rifle', 8))
+if (typeof window !== 'undefined' && import.meta.env?.DEV) window.__cg = { set(cat, i) { (data.cg ||= {})[cat] = { i, p: 0 }; save(); }, state: camoChState };
+
 // registra um evento; devolve [{ kind: 'daily'|'career', id, tier, xp }] do que completou agora
 export function track(e) {
   const got = [];
@@ -279,6 +328,7 @@ export function track(e) {
     data.career[u.id] = (data.career[u.id] || 0) + 1;
     if (data.career[u.id] >= u.n) got.push({ kind: 'unlock', id: u.id, xp: u.xp, reward: u.reward });
   }
+  cgTrack(e, got); // Q7: desafio de camuflagem da arma
   save();
   return got;
 }

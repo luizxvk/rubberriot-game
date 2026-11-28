@@ -32,11 +32,22 @@ const ray = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vect
 // lança um raio de fora pra dentro, em (y, z) da arma, e devolve o ponto na superficie do corpo (espaco da arma)
 function hitBody(gun, body, x0, dir, y, z) {
   RO.set(x0, y, z).applyMatrix4(gun.matrixWorld); RD.set(dir, 0, 0).transformDirection(gun.matrixWorld);
-  ray.set(RO, RD); ray.far = Infinity; const h = ray.intersectObject(body, false)[0];
+  ray.set(RO, RD); ray.far = Infinity; const m = body.material, sd = m?.side; if (m) m.side = THREE.DoubleSide; // 27/11: arma espelhada vira as faces (lado nao importa)
+  const h = ray.intersectObject(body, false)[0]; if (m) m.side = sd;
   return h ? gun.worldToLocal(h.point.clone()) : null;
 }
 // pendura o chaveiro NA arma, estilo Call of Duty (05/11, pedido dele). side -1 = lado esquerdo da arma, o que quem atira ve em primeira pessoa;
 // +1 = lado direito, o que a vitrine mostra. O ponto de encaixe sai de um raio contra a malha do corpo, entre as duas maos, e o fio comeca exatamente nele
+// 27/11 (pedido dele): chaveiro SOZINHO pra previa da Loja (o pendurado na arma ficava minusculo). Tamanho 1, centralizado
+export function charmObject(id) {
+  const root = new THREE.Group(); root.userData.noFx = true;
+  root.userData.ready = model(id).then((M) => {
+    if (!M) return;
+    const m = new THREE.Mesh(M.geo, M.mat); outline(m, 0.02); m.position.y = 0.5; // o modelo pendura pelo topo (y de -1 a 0): sobe pro meio
+    m.traverse(o => { o.userData.noFx = true; }); root.add(m);
+  });
+  return root;
+}
 export function attachCharm(gun, id, side = -1) {
   if (!gun) return;
   if (gun.userData.charm) { gun.remove(gun.userData.charm.root); gun.userData.charm = null; }
@@ -69,7 +80,16 @@ export function attachCharm(gun, id, side = -1) {
     if (!long) break;
   }
   // na parte de cima do corpo: o fio desce pelo lado da arma, longe do pente e da mao
-  const y = lo === null ? box.min.y + size.y * 0.6 : lo + (hi - lo) * CHARM.high, at = hitBody(gun, body, x0, dir, y, zs) || new THREE.Vector3(side < 0 ? box.min.x : box.max.x, y, zs);
+  // 27/11 (M9, pedido dele: chaveiro solto do lado): o ponto a 97% entre o raio mais baixo e o mais alto podia cair num vao (nao
+  // e raio testado) e o reserva era a caixa da arma INTEIRA (Maratona: o tambor de lado empurrava a argola 5 cm pra fora, no ar).
+  // Agora desce ate achar a malha; sem corpo nenhum, tenta as outras pecas da arma; sem nada, nao pendura
+  let y = lo === null ? box.min.y + size.y * 0.6 : lo + (hi - lo) * CHARM.high, at = null;
+  if (lo !== null) for (let i = 0; i <= 12 && !at; i++) { const yy = y - (y - lo) * (i / 12); at = hitBody(gun, body, x0, dir, yy, zs); }
+  if (!at) {
+    const T = []; gun.traverse(o => { if (o !== body && o.isMesh && o.geometry && !o.userData.noFx && !o.userData.stk && !o.material?.isShaderMaterial && !o.material?.transparent && o.material?.side !== THREE.BackSide) T.push(o); });
+    for (const o of T) { for (let i = 0; i <= 14 && !at; i++) at = hitBody(gun, o, x0, dir, box.min.y + size.y * (1 - i / 14), zs); if (at) break; }
+  }
+  if (!at) return;
   const S = THREE.MathUtils.clamp(L, CHARM.minL, CHARM.maxL), len = S * CHARM.cord, root = new THREE.Group(); root.position.copy(at);
   const ring = new THREE.Mesh(ringGeo, cordMat); ring.scale.setScalar(S * 0.006); ring.rotation.y = Math.PI / 2; root.add(ring); // argola presa na arma
   const swing = new THREE.Group(); root.add(swing);

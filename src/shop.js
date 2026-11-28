@@ -4,7 +4,7 @@
 // Popup do item: a mesma previa girando e animada. Catalogo e rodizio: shared/shop.js. O que o jogador tem: shopstore.js.
 // Regra (vault: monetizacao.md): so aparencia. Comprar ainda e "em breve" (falta a compra no servidor da Rovex).
 import { bannerHtml } from './banners.js';
-import { attachCharm } from './charms.js';
+import { attachCharm, charmObject } from './charms.js';
 import { kcObject } from './killcounter.js';
 import { stickerMesh } from './stickers.js';
 import { danceLen } from './dances.js';
@@ -128,7 +128,7 @@ function bannerModel(v) { // foto do cartao: o desenho do banner num plano (o po
 function deathPhoto(ch) { const p = { anim: 'pose', speed: 0, t: 0, pitch: 0 }; ch.update(0.016, { ...p, alive: true }); for (let i = 0; i < 16; i++) ch.update(0.016, { ...p, alive: false }); }
 function pieceModel(slot, v) { // uma peca so: camo = a arma; skin/chapeu = o boneco padrao com aquela peca
   if (slot === 'banner') return bannerModel(v);
-  if (slot === 'charm') { const g = gunModel(null); attachCharm(g.holder.children[0], v, 1); return { obj: g.holder, gun: true, r: g.r }; }
+  if (slot === 'charm') { const o = charmObject(v), h = new THREE.Group(); o.rotation.y = Math.PI / 2; h.add(o); return { obj: h, gun: true, sway: true, r: 0.95, ready: o.userData.ready }; } // 27/11 (pedido dele): so o chaveiro, grande e de frente (pendurado na arma sumia)
   if (slot === 'ret') return retModel(v);
   if (slot === 'kc') { const o = kcObject(v, 1930), h = new THREE.Group(); o.rotation.y = Math.PI / 2; o.position.x = -0.15; h.add(o); return { obj: h, gun: true, sway: true, r: 0.95, ready: o.userData.ready }; } // contador sozinho, de frente, no meio e menor; a foto do cartao espera o modelo (13/11)
   if (slot === 'stk') { const m = stickerMesh(new THREE.PlaneGeometry(1, 1), v, { side: THREE.DoubleSide, depthWrite: true, polygonOffset: false }); m.rotation.y = Math.PI / 2; const h = new THREE.Group(); h.add(m); return { obj: h, gun: true, sway: true, r: 0.5 }; }
@@ -288,7 +288,7 @@ function startLive(id, host) {
     const n = live.ms.length;
     if (n > 1) { // peca atual fica HOLD s; depois (ou na seta) desliza pro lado do dir
       if (!live.dir) { live.k += dt; if (live.k >= HOLD) { live.dir = 1; live.s = 0; } }
-      else { live.s += dt / SLIDE; if (live.s >= 1) { live.i = (live.i + live.dir + n) % n; live.dir = 0; live.s = 0; live.k = 0; const c = R.domElement.parentElement?.querySelector('.sp-count'); if (c) c.textContent = `${live.i + 1} / ${n}`; } }
+      else { live.s += dt / SLIDE; if (live.s >= 1) { live.i = (live.i + live.dir + n) % n; syncPill(live.i); live.dir = 0; live.s = 0; live.k = 0; const c = R.domElement.parentElement?.querySelector('.sp-count'); if (c) c.textContent = `${live.i + 1} / ${n}`; } }
     }
     const i = live.i, dir = live.dir || 1, s = live.dir ? live.s : 0, e = s * s * (3 - 2 * s); // ease
     for (const m of live.ms) if (m.ch) {
@@ -357,23 +357,50 @@ function tile(id, size, newTag) {
   </button>`;
 }
 
-let timer = 0, opener = null, curItem = null, confirming = false, buying = false, onBought = null;
+// chip do item do pacote (27/11): so a peca que esta girando na previa aparece (a lista inteira nao cabia no popup)
+function syncPill(i) { const ul = document.getElementById('shopPopGives'); if (!ul?.classList.contains('one')) return; [...ul.children].forEach((li, k) => li.classList.toggle('on', k === i)); }
+// trilho de secoes (27/11): monta as bolinhas pelas secoes que sairam na tela (o titulo de cada uma vira o nome da bolinha)
+function railInit(pane) {
+  const rail = pane.querySelector('.shop-rail'), ol = rail?.querySelector('.sr-dots'); if (!ol) return;
+  const secs = [...pane.querySelectorAll('.shop-main > .shop-sec')];
+  ol.innerHTML = secs.map((s, i) => `<li><button class="sr-dot" data-i="${i}" aria-label="${s.querySelector('h3')?.textContent.trim() || ''}"><span class="sr-tip" aria-hidden="true">${s.querySelector('h3')?.textContent.trim() || ''}</span></button></li>`).join('');
+  const dots = [...ol.querySelectorAll('.sr-dot')], smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  const cur = () => { const y = pane.scrollTop + 48; let k = 0; secs.forEach((s, i) => { if (s.offsetTop <= y) k = i; }); if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 4) k = secs.length - 1; return k; };
+  const mark = () => { if (!rail.isConnected) { pane.onscroll = null; return; } const k = cur(); dots.forEach((d, i) => { d.classList.toggle('on', i === k); if (i === k) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); }); rail.querySelector('[data-go="-1"]').disabled = k === 0; rail.querySelector('[data-go="1"]').disabled = k === secs.length - 1; };
+  const go = (i) => { const s = secs[Math.max(0, Math.min(secs.length - 1, i))]; if (!s) return; audio.play('ui_click', { ui: true, vol: 0.6 }); pane.scrollTo({ top: Math.max(0, s.offsetTop - 8), behavior: smooth() }); };
+  dots.forEach((d, i) => { d.onclick = () => go(i); });
+  rail.querySelectorAll('.sr-arrow').forEach(b => { b.onclick = () => go(cur() + Number(b.dataset.go)); });
+  pane.onscroll = mark; mark();
+}
+
+let timer = 0, opener = null, curItem = null, confirming = false, buying = false, onBought = null, shownEnd = 0;
 export const setOnBought = (f) => { onBought = f; }; // quem usa a compra na hora (loadout/visual) se avisa por aqui
 function tick() {
   const R2 = rotation(), now = Date.now();
   const a = $('shopWeekLeft'), b = $('shopDayLeft');
   if (a) a.textContent = left(R2.weekEnd - now);
   if (b) b.textContent = left(R2.dayEnd - now);
-  if (now >= R2.dayEnd - 500) setTimeout(renderShop, 1000); // virou o dia com a loja aberta: troca as ofertas
+  if (shownEnd && now >= shownEnd) { shownEnd = 0; renderShop(); return; } // 27/11 (bug achado: o relogio zerava e os itens antigos ficavam): troca quando passa da virada da vitrine DESENHADA (antes so pegava se a checagem de 1 s caisse no ultimo meio segundo)
   slideTiles();
 }
 
 export function renderShop(boot) { // boot = chegou agora na tela: mostra o loader ate a primeira tela ficar pronta
   const pane = $('shopPane'); if (!pane) return;
-  const RT = rotation(), keepY = pane.scrollTop;
+  const RT = rotation(), keepY = pane.scrollTop; shownEnd = RT.dayEnd; // virada desta vitrine (o destaque da semana vira junto, sempre numa virada de dia)
   renderBal($('shopBal')); // Zions Points e Zions Cash no canto (zbal.js)
   { const zb = $('shopBuyZ'); zb.setAttribute('aria-label', t('zbAdd')); zb.title = t('zbAdd'); zb.onclick = () => openZionBuy(zb); }
-  pane.innerHTML = `
+  // 27/11 (pedido dele): Novidades no topo (pacotes novos, cartao largo com a previa deslizando) e trilho de bolinhas na esquerda,
+  // estilo loja do Fortnite: uma bolinha por secao, setas pra secao anterior/proxima; a da secao na tela fica cheia
+  const news = RT.fresh.length ? `<section class="shop-sec novos-sec" aria-labelledby="shopNewsH">
+      <header><h3 id="shopNewsH">${t('shopNews')}</h3><span class="shop-left">${t('shopNewsSub')}</span></header>
+      <div class="shop-grid novos">${RT.fresh.map(id => tile(id, 'wide', true)).join('')}</div>
+    </section>` : '';
+  pane.innerHTML = `<nav class="shop-rail" aria-label="${t('shopRail')}">
+      <button class="sr-arrow" data-go="-1" aria-label="${t('shopPrevSec')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg></button>
+      <ol class="sr-dots"></ol>
+      <button class="sr-arrow" data-go="1" aria-label="${t('shopNextSec')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+    </nav><div class="shop-main">
+    ${news}
     ${eliteSection()}
     <section class="shop-sec" aria-labelledby="shopFeatH">
       <header><h3 id="shopFeatH">${t('shopFeat')}</h3><span class="shop-left">${t('shopChanges')} <b id="shopWeekLeft"></b></span></header>
@@ -387,7 +414,8 @@ export function renderShop(boot) { // boot = chegou agora na tela: mostra o load
       <header><h3 id="shopSh_${s.k}">${t('shopShelf_' + s.k)}</h3><span class="shop-left">${t('shopDailyShelf')}</span></header>
       <div class="shop-grid${s.items.length < 4 ? ' few' : ''}" style="--n:${s.items.length}">${s.items.map(id => tile(id, s.items.length < 4 ? 'ext' : '', false)).join('')}</div>
     </section>`).join('')}
-    <p class="shop-note">${t('shopNote')}</p>`;
+    <p class="shop-note">${t('shopNote')}</p></div>`;
+  railInit(pane);
   pane.querySelectorAll('.shop-tile').forEach(b => {
     b.onclick = () => { audio.play('ui_click', { ui: true }); openItem(b.dataset.item, b); };
     b.addEventListener('pointerenter', () => audio.play('ui_hover', { ui: true, vol: 0.35, key: 'hover', max: 1 }));
@@ -418,6 +446,7 @@ function openItem(id, from) {
   // pills do que vem na compra (item unico = 1; pacote = cada peca), cada uma com o tipo
   $('shopPopGives').setAttribute('aria-label', t('shopIncl'));
   $('shopPopGives').innerHTML = gives(id).map(([s, v]) => `<li class="sp-pill k-${s}">${svg(s === 'wskin' ? 'camo' : s)}<b>${s === 'stamp' ? t('stamp_' + v) : s === 'banner' ? t('bn_' + v) : s === 'dance' ? t('dn_' + v) : s === 'camo' ? t('camo_' + v) : s === 'wskin' ? t('ws_' + v) : s === 'ret' ? t('ret_' + v) : t('lk_' + s + '_' + v)}</b><small>${t(s === 'camo' && camoById(v).react ? 'shk_react' : 'shk_' + s)}</small></li>`).join('');
+  { const ul = $('shopPopGives'), many = ul.children.length > 1; ul.classList.toggle('one', many); if (many) syncPill(0); } // 27/11 (pedido dele): pacote mostra UMA peca por vez, a mesma da previa
   $('shopPopPrice').innerHTML = mine ? t('shopOwned') : canRedeem(id) ? t('shopEliteFree') : lockedElite(id) ? `<span class="st-elonly">${HEX}${t('shopEliteOnly')}</span>` : (cut(id) ? `<s class="sp-was">${fmt(basePrice(id))}</s> ` : '') + coin + fmt(price(id)) + (me?.elite ? ` <i class="el-off">${t('eliteOff', { n: 15 })}</i>` : '');
   $('shopBuy').textContent = t(mine ? 'shopOwned' : canRedeem(id) ? 'shopRedeem' : lockedElite(id) ? 'shopGetElite' : 'shopBuy');
   $('shopBuy').classList.toggle('el-buy', lockedElite(id));

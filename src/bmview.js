@@ -6,7 +6,7 @@ import { audio } from './audio.js';
 import { me, bmLoad, bmBuy, bmChest } from './rovex.js';
 import { pieceShot } from './shop.js';
 import { renderBal } from './zbal.js';
-import { BM_VARIANTS, BM_IDS, BM_RARITY, BM_CHEST, BM_PIECES, bmShowcase, bmPrice as bmBase, bmRefund } from '../shared/blackmarket.js';
+import { BM_VARIANTS, BM_IDS, BM_RARITY, BM_CHEST, BM_PIECES, BM_OPEN, bmShowcase, bmPrice as bmBase, bmRefund } from '../shared/blackmarket.js';
 import { elitePrice } from '../shared/shop.js';
 // Elite (16/11, pedido dele): 20% nas armas do Mercado Negro e 10% no bau. O servidor confere o Elite na hora de cobrar
 const bmPrice = (id) => me?.elite ? elitePrice(bmBase(id), 'bm') : bmBase(id);
@@ -94,6 +94,14 @@ export function renderBM() {
   const pane = $('bmPane'); if (!pane) return;
   renderBal($('shopBal'));
   const V = state.vitrine || bmShowcase(Date.now());
+  if (!BM_OPEN) { // 26/11 noite (pedido dele): Mercado Negro FECHADO, banner Em breve (o comerciante esta de mudanca)
+    pane.innerHTML = `<section class="bm-hero bm-soon" aria-labelledby="bmH"><div class="bm-den" aria-hidden="true"><span class="bm-leds">${'<i></i>'.repeat(9)}</span><span class="bm-cord"></span><span class="bm-bulb"></span><span class="bm-cone"></span><span class="bm-rim"></span><span class="bm-steam"><i></i><i></i><i></i></span><span class="bm-crates"></span></div><div class="bm-talk"><h3 class="bm-logo" id="bmH">${t('bmTitle')}</h3><p class="bm-soon-tag">${t('bmSoon')}</p><p class="bm-bubble">${t('bmSoonTxt')}</p></div></section>`;
+    return;
+  }
+  if (!BM_OPEN) { // 26/11 noite (pedido dele): Mercado Negro FECHADO, banner Em breve (o comerciante esta de mudanca)
+    pane.innerHTML = `<section class="bm-hero bm-soon" aria-labelledby="bmH"><div class="bm-den" aria-hidden="true"><span class="bm-leds">${'<i></i>'.repeat(9)}</span><span class="bm-cord"></span><span class="bm-bulb"></span><span class="bm-cone"></span><span class="bm-rim"></span><span class="bm-steam"><i></i><i></i><i></i></span><span class="bm-crates"></span></div><div class="bm-talk"><h3 class="bm-logo" id="bmH">${t('bmTitle')}</h3><p class="bm-soon-tag">${t('bmSoon')}</p><p class="bm-bubble">${t('bmSoonTxt')}</p></div></section>`;
+    return;
+  }
   if (!me) { pane.innerHTML = `<div class="bm-hero"><h3 class="bm-logo">${t('bmTitle')}</h3><p>${t('bmLogin')}</p></div>`; return; }
   const cats = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg'];
   const total = BM_IDS.filter(ownedV).length;

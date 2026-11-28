@@ -83,7 +83,9 @@ export class Pad {
       // botoes vem dos comandos remapeaveis (binds.js); Start e Select ficam fixos
       const P = I.padMap || (I.padMap = padBinds(I.settings)), bi = (id) => B[P[id]] ?? -1;
       if (down(bi('sprint'))) this.sprintLatch = !this.sprintLatch;
-      if (-ly < 0.3) this.sprintLatch = false;
+      // 27/11 b (bug dele: no Galinheiro clicava pra correr e nao corria): de cima anda pra qualquer lado da tela, entao so solta a
+      // corrida quando o analogico volta pro centro (em primeira pessoa segue soltando ao parar de ir pra frente)
+      if ((document.body.classList.contains('top-view') ? Math.hypot(lx, ly) : -ly) < 0.3) this.sprintLatch = false;
       I.pad = { mx: lx, mz: -ly, fire: now[bi('fire')], ads: now[bi('ads')], sprint: this.sprintLatch, crouchHeld: now[bi('crouch')], board: now[B.SELECT], use: now[bi('reload')], frag: now[bi('frag')], flash: now[bi('flash')], gadget: now[bi('gadget')] };
       for (const [id, ev] of [['fire', 'FIRE'], ['ads', 'ADS'], ['jump', 'JUMP'], ['crouch', 'CROUCH'], ['reload', 'RELOAD'], ['cycle', 'NEXT'], ['frag', 'FRAG'], ['flash', 'FLASH'], ['melee', 'MELEE'], ['streak', 'STREAK'], ['inspect', 'INSPECT'], ['field', 'FIELD'], ['ping', 'PING'], ['gadget', 'GADGET'], ['quick', 'QUICK']]) if (down(bi(id))) I.edges.add(ev);
       // Chat Rapido aberto (10/11): cima/baixo escolhe, A manda, B fecha; nada disso vira acao do jogo

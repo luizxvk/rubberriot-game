@@ -3,16 +3,19 @@
 // 14/11 (pedido dele): Ajustes > Video > Texturas. Automatica = como era (celular: acima de 1024 vira 512, atlas das armas ate
 // 1024 ficam; PC: original). Baixa = no maximo 512, Media = no maximo 1024, Alta = original. Le o ajuste salvo ao abrir o jogo
 // (a textura ja esta na placa: trocar vale ao reabrir). A proporcao da imagem e mantida.
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 export const TEX_Q = (() => { try { return JSON.parse(localStorage.getItem('rr_settings') || '{}').texQ || 'auto'; } catch { return 'auto'; } })();
-const RULE = TEX_Q === 'low' ? [512, 512] : TEX_Q === 'mid' ? [1024, 1024] : TEX_Q === 'high' ? null : TOUCH ? [1024, 512] : null; // [acima de, vira]
+// 27/11 b (pedido dele: 'no baixo, mais pixelizado os props, pra otimizar'): Baixa = no maximo 256 e filtro de pixel (sem suavizar)
+const RULE = TEX_Q === 'low' ? [256, 256] : TEX_Q === 'mid' ? [1024, 1024] : TEX_Q === 'high' ? null : TOUCH ? [1024, 512] : null; // [acima de, vira]
 function shrink(tex) {
   const im = tex?.image, w = im?.width || 0, h = im?.height || 0, big = Math.max(w, h);
   if (!im || tex.userData.shrunk || big <= RULE[0]) return;
   const k = RULE[1] / big, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
   im.close?.(); tex.image = c; tex.userData.shrunk = true; tex.needsUpdate = true;
+  if (TEX_Q === 'low') { tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapNearestFilter; } // pixel de proposito (e mais leve de amostrar)
 }
 if (RULE) {
   const parse = GLTFLoader.prototype.parse;

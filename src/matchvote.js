@@ -33,7 +33,7 @@ export class MatchVote {
       <footer><button class="plain" id="mvEdClose">${t('mvClose')}</button><button class="big" id="mvEdSend" ${changed ? '' : 'disabled'}>${t(alone ? 'mvApply' : 'mvSend')}</button></footer></div>`;
     for (const b of this.ed.querySelectorAll('.ar')) b.onclick = () => {
       const k = b.closest('li').dataset.k, dir = +b.dataset.d, r = rows.find(x => x[0] === k), list = r[1], v = list[(Math.max(0, list.indexOf(r[2])) + dir + list.length) % list.length];
-      if (k === 'players') d.bots = v - 1; else if (k === 'wave') d.limit = v; else d[k] = v;
+      if (k === 'players') d.bots = v - 1; else if (k === 'wave') d.limit = v; else if (k === 'pnbv') { d.mode = v; d.limit = 0; d.time = 0; } else d[k] = v; // 27/11 b: variante do Preto no Branco
       if (k === 'mode') { d.limit = 0; d.time = 0; const maps = cfgRows(d, now).find(x => x[0] === 'map')[1]; if (!maps.includes(d.map)) d.map = maps[0]; }
       audio.play('ui_click', { ui: true, vol: 0.6 }); this.drawEditor();
       this.ed.querySelector(`li[data-k="${k}"] .ar[data-d="${dir}"]`)?.focus();

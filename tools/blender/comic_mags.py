@@ -157,8 +157,10 @@ def curved(body, C, kind):
     bpy.context.scene.collection.objects.link(bpy.data.objects.new(me.name, me))
 
 n = 0
+DRUM_AS = {('subfusil_16', 6)}  # 27/11 (pedido dele): o Pente Cunha da Pernilongo e um TAMBOR (feito la embaixo, mesmo nome cmag_)
 for body, M in DATA.items():
     for kd in STYLES:
+        if (body, kd) in DRUM_AS: continue
         if body in CURVED: curved(body, CURVED[body], kd)
         else: build(body, M, kd)
         n += 1
@@ -173,6 +175,11 @@ for body, under in (('subfusil_13', -0.14), ('subfusil_8', -0.12)):  # tambor re
     M = DATA[body]; x, ty, tz = M['top']
     for kd, r, half in ((1, 0.24, 0.075), (2, 0.31, 0.095)):
         drum('cdrum_%s_%d' % (body, kd), [(x, ty, tz), (x, under, tz)], x, under - r + 0.02, tz, r, half, M['w'] * 0.46, M['d'] * 0.46)
+if 'subfusil_16' in DATA:  # 27/11 (pedido dele): Pernilongo, Pente Cunha = tambor. Gargalo (46% do pente) por dentro do cabo ate 2 cm abaixo
+    # do fundo; o disco fica 1 cm ABAIXO do cabo (nao encosta: nenhuma face no mesmo plano da arma), olhando pra boca do cano
+    M = DATA['subfusil_16']; x, ty, tz = M['top']; bot = M['bot'][1]; r = 0.2
+    drum('cmag_subfusil_16_6', [(x, ty, tz), (x, bot - 0.02, tz)], x, bot - r - 0.01, tz, r, 0.07, M['w'] * 0.46, M['d'] * 0.46, lobes=8)
+    n += 1
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_apply=True, export_yup=True)
 print('PENTES', n, os.path.getsize(OUT))

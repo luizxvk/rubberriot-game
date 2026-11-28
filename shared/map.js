@@ -80,13 +80,15 @@ function builder(arena) {
     const wallGap = (cu, cf, len, along, gw, gy0, gy1, y0) => {
       const half = (len - gw) / 2, off = gw / 2 + half / 2;
       for (const k of [-1, 1]) along === 'u' ? put(cu + k * off, cf, half, t, fh, y0) : put(cu, cf + k * off, t, half, fh, y0);
-      if (gy0 > 0) along === 'u' ? put(cu, cf, gw, t, gy0, y0) : put(cu, cf, t, gw, gy0, y0);
+      // 27/11: o peitoril leva a janela marcada (win: centro do vao, altura, largura e o lado de fora) pros raios de sol do cliente
+      if (gy0 > 0) { const s = Math.sign(along === 'u' ? cf : cu) || 1, n = along === 'u' ? (ax ? [sg * s, 0] : [0, sg * s]) : (ax ? [0, s] : [s, 0]), [wx, wz] = at(cu, cf), win = { c: [wx, y0 + (gy0 + gy1) / 2, wz], h: gy1 - gy0, w: gw, n };
+        along === 'u' ? put(cu, cf, gw, t, gy0, y0, 'hwall', { win }) : put(cu, cf, t, gw, gy0, y0, 'hwall', { win }); }
       along === 'u' ? put(cu, cf, gw, t, fh - gy1, y0 + gy1) : put(cu, cf, t, gw, fh - gy1, y0 + gy1);
     };
     const runN = Math.round(fh / 0.4), sd = 0.5, runL = runN * sd, sw = 1.3; // escada: degrau 0,4 x 0,5
     const u0 = -U / 2 + t + 1.0, fb = -F / 2 + t + sw / 2; // comeco da escada (1 m de patamar ate a parede: entra pela ponta baixa) e faixa dela
     for (let fl = 0; fl < floors; fl++) {
-      const y0 = fl * fh;
+      const y0 = fl * fh + (o.y0 || 0); // 26/11: casa em cima de terraco
       if (fl === 0) wallGap(0, F / 2 - t / 2, U, 'u', 2.1, 0, 2.7, y0); else wallGap(0, F / 2 - t / 2, U, 'u', 1.6, 1.0, 2.3, y0);
       if (floors > 1 || fl > 0) wallGap(0, -F / 2 + t / 2, U, 'u', 1.6, 1.4, 2.4, y0); else put(0, -F / 2 + t / 2, U, t, fh, y0);
       for (const k of [-1, 1]) wallGap(k * (U / 2 - t / 2), 0, F - t * 2, 'f', 1.5, 1.0, 2.3, y0);
@@ -207,6 +209,14 @@ function fabrica() {
   }
   box(0, -24, 2.4, 2.4, 1.6, 0, 'crate');
   box(0, 24, 2.4, 2.4, 1.6, 0, 'crate');
+  // 27/11 (pedido dele: "raios de luz entrando pelas janelas dos galpoes"): galpao em cada lateral (x 23 a 34), teto de chapa a 9,2 m
+  // (acima dos canos e de tudo que se pisa) com claraboias de 2 m entre as chapas: o sol entra por elas. Colunas no x 23
+  for (const sx of [-1, 1]) {
+    const x0 = sx * 23, x1 = sx * 34, cx = (x0 + x1) / 2, w = Math.abs(x1 - x0);
+    for (let z = -24; z < 24; z += 6) box(cx, z + 2, w, 4, 0.4, 9.15, 'skyroof', { sky: { c: [cx, 9.15, z + 5], w, l: 2 } }); // 9,15: topo 9,55 (9,6 dividia plano com a faixa do tijolo) // chapa de 4 m + claraboia de 2 m depois dela
+    box(x0, -1, 0.45, 46.4, 0.4, 8.75, 'skyroof'); // viga que segura a borda das chapas (desenho de chapa com caibro; perfil I deitado piscava)
+    for (const z of [-22, -10, 8, 20]) box(x0, z, 0.5, 0.5, 8.75, 0, 'pillar'); // colunas embaixo das chapas (nao no vao da claraboia)
+  }
   return {
     id: 'fabrica', arena: A, boxes, theme: 'fabrica',
     spawns: {
@@ -291,6 +301,30 @@ function fronteira() {
 // ---------- Estaleiro (minusculo, conteineres, tiroteio sem parar) ----------
 // Grade de conteineres com corredores curtos: de qualquer lugar voce esta a 2 esquinas
 // de alguem. Pilhas duplas fecham a visao; o portico do guindaste passa por cima.
+// ---------- Laboratorio do desenvolvedor (27/11, pedido dele: "mapa teste contendo todos os assets") ----------
+// So aparece na escolha do lobby no dev (DEV_MAPS). Chao liso de 120 x 120 m. Oeste: pista de teste (degraus de 0,3 a 2 m,
+// plataformas, torre, rampa em degraus e caixotes). Leste: galeria com todos os assets (o world.js monta: src/devassets.json)
+function devlab() {
+  const A = 60, { boxes, box, walls } = builder(A);
+  walls(5);
+  const X = -48;
+  [0.3, 0.5, 0.8, 1.1, 1.5, 2].forEach((h, i) => box(X, -40 + i * 6, 3, 3, h, 0, 'step')); // degraus pra testar subida/pulo
+  for (let i = 0; i < 8; i++) box(X + 8, -40 + i * 2, 3, 2, 0.25 * (i + 1), 0, 'step'); // rampa em degraus de 25 cm
+  box(X, 10, 4, 4, 6, 0, 'pillar'); box(X, 20, 6, 6, 3, 0, 'step'); box(X + 8, 20, 1.6, 1.6, 1.2, 0, 'crate'); box(X + 8, 24, 2.4, 2.4, 1.6, 0, 'crate');
+  for (const [x, z] of [[-30, 40], [-24, 46], [-18, 40]]) box(x, z, 1.6, 1.6, 1.2, 0, 'crate'); // cobertura baixa
+  return {
+    id: 'devlab', arena: A, boxes, theme: 'devlab',
+    spawns: {
+      red: [[-40, 50], [-34, 50], [-28, 50]], blue: [[40, 50], [34, 50], [28, 50]],
+      ffa: [[-40, 50], [-30, 52], [-20, 50], [0, 52], [20, 50], [30, 52], [40, 50], [-48, 0]],
+    },
+    flagBase: { red: [-40, 0, 52], blue: [40, 0, 52] },
+    zones: [{ id: 'A', pos: [-30, 0, 30], r: 3.5 }, { id: 'B', pos: [0, 0, 30], r: 3.5 }, { id: 'C', pos: [30, 0, 30], r: 3.5 }],
+    pickups: [{ kind: 'wpn', wpn: 'minigun', pos: [-36, 0, 44] }, { kind: 'hp', pos: [-36, 0, 38] }],
+  };
+}
+export const DEV_MAPS = ['devlab'];
+
 function estaleiro() {
   const A = 22, { boxes, box, walls } = builder(A);
   walls(6);
@@ -1660,14 +1694,18 @@ function nanquim() { return bhMap('nanquim', 100, { seed: 72, sx: 0, sz: 0, y0: 
 // da passarela (1,9 m de cada lado). Norte: plataforma da estacao no nivel do piso do trem (a defesa nasce atras da
 // estacao). Sul: patio de carga com 2o trilho e vagao-plataforma, conteineres, guarita e o caminhao de fuga.
 export const TRAIN = { CW: 2.8, FY: 1.0, WH: 4.6, T: 0.25 };
-function expresso() {
-  const A = 42, { boxes, box, stairs, walls, walkIn } = builder(A);
-  walls();
-  const { CW, FY, WH, T } = TRAIN, DH = 2.6, PLAT = [-30, 29]; // porta: 2,6 m; plataforma da estacao de x -30 a 29
+// 26/11 (pedido dele: mapas novos de Roubo ao Trem): o trem inteiro (breque, passageiros, luxo, forte, tender e locomotiva) e os
+// tuneis, nas MESMAS coordenadas em todo mapa de trem (heist.js, trainview e expresso_trem.glb contam com isso). PLAT = trecho [x0, x1] da
+// plataforma do lado norte (porta do norte em cima dela nao ganha degrau). Devolve as portas e os vidros blindados
+function trainKit({ boxes, box, stairs }, PLAT, TZ = 0) { // TZ (26/11 noite, pedido dele): o trilho em outro Z por mapa
+  const { CW, FY, WH, T } = TRAIN, DH = 2.6; // porta: 2,6 m
   const onPlat = (x) => x > PLAT[0] + 1 && x < PLAT[1] - 1;
   // 19/11 b (pedido dele: o trem CHEGA e VAI EMBORA): portas fora de M.boxes (o jogo fecha/abre: heist.js trainSets) e toda peca
   // do trem marcada train: 1 (some da colisao quando o trem nao esta na estacao; vai num .glb proprio que anda)
-  const doors = [], door = (cx, cz, w, d) => doors.push({ min: [cx - w / 2, FY, cz - d / 2], max: [cx + w / 2, FY + DH, cz + d / 2], kind: 'tdoor', train: 1 });
+  // 25/11 (pedido dele): breque (malotes do correio), luxo (joias) e forte (dinheiro) chegam LACRADOS: porta e janela so abrem
+  // com a bomba daquele vagao (heist.js). curCar marca de qual vagao e cada porta; seals = vidro blindado das janelas deles
+  const LOOT = { breque: 'mail', luxo: 'lux', forte: 'vault' }; let curCar = null; const seals = [];
+  const doors = [], door = (cx, cz, w, d) => doors.push({ min: [cx - w / 2, FY, cz - d / 2], max: [cx + w / 2, FY + DH, cz + d / 2], kind: 'tdoor', train: 1, car: curCar });
   // parede de um lado do vagao (z = zc), de x0 a x1, com aberturas [a, b, 'door'|'win']
   const sideWall = (x0, x1, zc, ops, col, skin) => {
     let x = x0; const y0 = FY;
@@ -1676,6 +1714,7 @@ function expresso() {
       seg(x, a, y0, WH);
       const top = k === 'door' ? y0 + DH : y0 + 2.3, bot = k === 'door' ? y0 : y0 + 1.1;
       seg(a, b, y0, bot); seg(a, b, top, WH);
+      if (k === 'win' && LOOT[curCar]) seals.push({ min: [a, bot, zc - T / 2], max: [b, top, zc + T / 2], kind: 'tseal', train: 1, car: curCar });
       x = b;
     }
     seg(x, x1, y0, WH);
@@ -1688,6 +1727,7 @@ function expresso() {
   const doorSteps = (xc, w, s, hz = CW) => stairs(xc, s * (hz + 1.0), 0, -s, w, 2, 0.5, 0.5, 'tstep');
   // vagao: chassi (piso em FY), paredes, teto; portas dos lados em `doors` ([x, largura, lado]), janelas no resto
   const car = (x0, x1, skin, col, o = {}) => {
+    curCar = skin;
     const cx = (x0 + x1) / 2, L = x1 - x0, hz = CW;
     box(cx, 0, L, 2 * hz, FY, 0, 'tchassis', { skin });
     for (const s of [-1, 1]) {
@@ -1703,6 +1743,7 @@ function expresso() {
     for (const s of [-1, 1]) for (const [x, w] of o.doors.filter(d => d[2] === s)) door(x, s * (hz - T / 2), w, T);
     door(x0 + T / 2, 0, T, 1.6); door(x1 - T / 2, 0, T, 1.6);
     box(cx, 0, L + 0.3, 2 * hz + 0.3, 0.25, WH, 'troof', { skin, col });
+    curCar = null;
   };
   const gang = (a, b) => box((a + b) / 2, 0, b - a, 1.8, 0.12, FY - 0.12, 'tgang'); // passarela entre vagoes
   // ---- o trem (de oeste pra leste) ----
@@ -1738,9 +1779,22 @@ function expresso() {
   box(32.5, 0, 9, 3, 3, FY, 'tboiler'); box(36, 0, 1.2, 1.2, 1.6, 4.0, 'tstack'); box(32.6, 0, 1.2, 1.2, 0.7, 4.0, 'tdome');
   box(38.7, 0, 1.4, 3.2, 0.9, 0, 'tcow');
   for (const s of [-1, 1]) door(24.9, s * (2.2 - T / 2), 1.8, T); door(23 + T / 2, 0, T, 1.6);
+  // 26/11 noite (pedido dele: "essas escadas devem dar pra subir"): as escadas de mao das pontas (desenho em tools/blender/trem.py)
+  // viram degrau invisivel bem ingreme (0,55 m de altura por 9 cm, o degrau automatico sobe ate 0,6) colado na ponta, do chao ao teto
+  const ladder = (xe, sg, zc, top) => { const n = Math.ceil(top / 0.55), h = top / n, d = 0.09; stairs(xe + sg * n * d, zc, -sg, 0, 0.45, n, h, d, 'tladder'); };
+  for (const [xe, sg] of [[-39, -1], [-33, 1], [1, -1], [13, 1]]) ladder(xe, sg, 1.95, WH + T); // breque e forte, lado +z
+  ladder(15, -1, 1.43, FY + 2.2); // tender, atras
   for (let i = i0; i < boxes.length; i++) boxes[i].train = 1;
   // tuneis nas duas pontas (so enfeite: boca de pedra com o fundo preto; solido, ninguem entra). O trem sai de um e entra no outro
   box(-41.2, 0, 1.6, 9, 7.5, 0, 'ttunnel'); box(41.2, 0, 1.6, 9, 7.5, 0, 'ttunnel');
+  if (TZ) { const mv = (b) => { b.min[2] += TZ; b.max[2] += TZ; if (b.vis) { b.vis.min[2] += TZ; b.vis.max[2] += TZ; } }; for (let i = i0; i < boxes.length; i++) mv(boxes[i]); doors.forEach(mv); seals.forEach(mv); }
+  return { doors, seals };
+}
+function expresso() {
+  const A = 42, { boxes, box, stairs, walls, walkIn } = builder(A);
+  walls();
+  const { FY, WH } = TRAIN, PLAT = [-30, 29]; // plataforma da estacao de x -30 a 29
+  const { doors, seals } = trainKit({ boxes, box, stairs }, PLAT); // 26/11: o trem saiu pra trainKit (os mapas novos de trem usam o mesmo)
   // ---- norte: plataforma da estacao no nivel do piso, cobertura, estacao e cabine de sinal ----
   box((PLAT[0] + PLAT[1]) / 2, 5.95, PLAT[1] - PLAT[0], 6.2, FY, 0, 'tplat');
   stairs(PLAT[0] - 1, 6, 1, 0, 4, 2, 0.5, 0.5, 'tstep'); stairs(PLAT[1] + 1, 6, -1, 0, 4, 2, 0.5, 0.5, 'tstep');
@@ -1765,8 +1819,10 @@ function expresso() {
   for (const [x, z] of [[-10, -6], [10, -32], [-34, -18], [35, -28]]) box(x, z, 0.35, 0.35, 4.2, 0, 'lamp');
   box(0, -36, 2.7, 5.1, 2.5, 0, 'truck', { seed: 0 }); // caminhao de fuga (modelo do Tripo no jogo)
   return {
-    id: 'expresso', arena: A, boxes, theme: 'expresso', trainDoors: doors, trainX: [-39, 39.4],
-    heistPts: { vault: [7, -0.4], van: [0, -31.6], lux: [-8, -0.4], drop: 'truck' }, // dinheiro no vagao-forte, joias no luxo, entrega no caminhao
+    id: 'expresso', arena: A, boxes, theme: 'expresso', trainDoors: doors, trainSeals: seals, trainX: [-39, 39.4],
+    // ponto da bomba: na frente da porta SUL do vagao (lado do ataque), no chao ao pe do degrau; door = x da porta que explode
+    lootCars: { mail: { skin: 'breque', door: -36, site: [-36, -4.7] }, lux: { skin: 'luxo', door: -12.8, site: [-12.8, -4.7] }, vault: { skin: 'forte', door: 10.6, site: [10.6, -4.7] } },
+    heistPts: { vault: [7, -0.4], van: [0, -31.6], lux: [-8, -0.4], mail: [-35.2, -0.6], drop: 'truck' }, // dinheiro no vagao-forte, joias no luxo, entrega no caminhao
     spawns: {
       red: [[-8, -38.5], [8, -38.5], [-14, -37], [14, -37], [-21, -38], [21, -38], [-28, -37], [28, -37]],
       blue: [[-8, 37.5], [8, 37.5], [-15, 37], [15, 37], [0, 38], [-25, 37], [26, 37], [-33, 36]],
@@ -1778,14 +1834,157 @@ function expresso() {
   };
 }
 
-const BUILDERS = { telhados, picadeiro, caixotes, montagem, nanquim, vila, fabrica, fronteira, estaleiro, refinaria, ilha, bonde, apito, ferradura, tinteiro, deserto, docas, moeda, becos, feira, largo, cortejo, xilindro, trapiche, estande, expresso };
+// 26/11 noite (pedido dele, refeitos do zero: "nao pode repetir nenhum padrao"): cada mapa de trem com relevo, nivel de baixo,
+// atalhos e o trilho em outro lugar (trainZ). O trem e o mesmo (trainKit), so deslocado no Z.
+const lootAt = (TZ) => ({ mail: { skin: 'breque', door: -36, site: [-36, TZ - 4.7] }, lux: { skin: 'luxo', door: -12.8, site: [-12.8, TZ - 4.7] }, vault: { skin: 'forte', door: 10.6, site: [10.6, TZ - 4.7] } });
+
+// PATIO DE MANOBRAS (patio ferroviario de carga, fim de tarde; referencias: Train do CS e os tuneis do Fracture).
+// Trilho ao NORTE (z 13). O sul inteiro e um patio de concreto elevado (2,4 m) cortado por 3 VALAS de manutencao no nivel de
+// baixo: a do meio vai do patio de fuga ate o trilho passando DEBAIXO de um vagao parado (atalho subterraneo), as dos lados
+// passam debaixo de outro vagao e sobem por escada. Poco do girador de locomotiva (oeste) com a ponte do girador por cima
+// (da pra passar por baixo). Passarela alta por cima do trem (leste) ligando o patio ao norte. Norte: galpao de locomotivas,
+// monte de carvao, caixa d'agua e torre de areia
+function patio() {
+  const A = 42, { boxes, box, stairs, walls, walkIn } = builder(A);
+  walls();
+  const { FY } = TRAIN, TZ = 13, AP = 2.4; // AP: altura do patio de concreto
+  const { doors, seals } = trainKit({ boxes, box, stairs }, [-45, -44], TZ); // sem plataforma: degrau nas duas portas
+  // ---- patio de concreto elevado (z -30 a 2), recortado pelas valas (x -20, 0, 20) e pelo poco do girador ----
+  const slab = (x0, x1, z0, z1) => box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, AP, 0, 'concrete');
+  slab(-42, -38, -30, 2); slab(-38, -28, -30, -22); slab(-38, -28, -12, 2); slab(-28, -21.3, -30, 2);
+  slab(-21.3, -18.7, -30, -23); // fundo da vala oeste (ela sobe por escada)
+  slab(-18.7, -1.3, -30, 2); slab(1.3, 18.7, -30, 2);
+  slab(18.7, 21.3, -30, -23); slab(21.3, 42, -30, 2);
+  // valas: escada do fundo pra cima do patio (lado sul de cada vala lateral)
+  stairs(-20, -20, 0, -1, 2.6, 6, AP / 6, 0.5, 'step'); stairs(20, -20, 0, -1, 2.6, 6, AP / 6, 0.5, 'step');
+  // vala do meio aberta dos dois lados: comeca no patio de fuga (sul) e sai no trilho (norte)
+  // vagoes parados em cima das valas (tunel por baixo): o do meio cobre 12 m da vala, o oeste cobre a vala na ponta norte
+  box(0, -14, 2.6, 12, 0.38, AP - 0.4, 'concrete'); // laje sobre a vala do meio: tunel de 12 m (2 cm abaixo do patio: sem plano comum)
+  box(0, -14, 14, 3, 1.1, AP, 'tflat'); for (const x of [-4, 4]) box(x, -14, 2.2, 2.2, 1.5, AP + 1.1, 'crate'); // vagao-plataforma carregado em cima
+  box(-20, -4, 10, 3, 1.1, AP, 'tflat'); box(31, -16, 12, 3, 1.1, AP, 'tflat'); box(28, -16, 2.2, 2.2, 1.5, AP + 1.1, 'crate'); // vagoes atravessados nas valas (passa por baixo)
+  // poco do girador (x -38 a -28, z -22 a -12) com a ponte do girador por cima (passa por baixo dela) e escada pro patio
+  box(-33, -17, 10, 2.4, 0.35, AP - 0.35, 'bridge');
+  stairs(-30, -15, 0, 1, 2.4, 6, AP / 6, 0.5, 'step');
+  box(-33, -17, 1.2, 1.2, AP - 0.35, 0, 'pillar'); // pino do girador (cobertura no fundo do poco)
+  // descidas do patio pro trilho (norte) e subidas do patio de fuga (sul)
+  for (const x of [-32, -10, 10, 33]) stairs(x, 2 + 0.5 * 6, 0, -1, 3, 6, AP / 6, 0.5, 'step');
+  for (const x of [-12, 12, 34]) stairs(x, -30 - 0.5 * 6, 0, 1, 3.2, 6, AP / 6, 0.5, 'step');
+  // cobertura em cima do patio: pilhas de dormentes, caixotes e bobinas (nada repete a fileira de conteineres de antes)
+  box(-10, -22, 6, 1.1, 1.2, AP, 'tsleepers'); box(10, -6, 1.1, 6, 1.2, AP, 'tsleepers');
+  for (const [x, z] of [[-34, -6], [-25, -26], [-6, -6], [6, -26], [14, -12], [36, -20], [38, -26]]) box(x, z, 2.2, 2.2, 1.5, AP, 'crate');
+  for (const [x, z] of [[-14, -14], [16, -20], [38, -8], [-40, -26]]) box(x, z, 1.3, 1.3, 1.3, AP, 'barrel');
+  // passarela alta por cima do trem (leste, x 30): torre de escada no patio, ponte e torre de escada no norte
+  const PH = 6.5;
+  stairs(26.5, -9.6, 0, 1, 2.4, 13, PH / 13, 0.55, 'step'); // sobe do chao do patio (os primeiros degraus ficam dentro do concreto)
+  box(26.5, 9.85, 2.4, 24.6, 0.3, PH - 0.3, 'bridge'); // de z -2,45 a 22,45
+  for (const s of [-1, 1]) box(26.5 + s * 1.15, 9.85, 0.1, 24.6, 1.0, PH, 'rail');
+  stairs(26.5, 30, 0, -1, 2.4, 13, PH / 13, 0.58, 'step'); // desce no norte (z 30 -> 22,45)
+  // ---- sul baixo (fuga): guarita, caminhao, poste ----
+  walkIn(-30, -37, 8, 6, '+z', { col: 0xd9c7a8 });
+  box(0, -36, 2.7, 5.1, 2.5, 0, 'truck', { seed: 2 });
+  for (const [x, z] of [[-18, -39], [20, -38], [36, -36]]) box(x, z, 2.2, 2.2, 1.5, 0, 'crate');
+  for (const [x, z] of [[-8, -34], [8, -34]]) box(x, z, 0.35, 0.35, 4.2, 0, 'lamp');
+  // ---- norte (defesa, chao 0): galpao de locomotivas de 2 andares, monte de carvao, caixa d'agua, torre de areia ----
+  walkIn(2, 32, 18, 11, '-z', { floors: 2, col: 0xb9a27e });
+  for (const [x, z, w, d, h] of [[-26, 30, 6, 5, 2.2], [-22, 33.5, 4, 4, 3.2], [-30, 34, 4, 3.5, 1.4], [-18, 29, 3, 3, 1.2]]) box(x, z, w, d, h, 0, 'rock'); // carvao (sobe pulando)
+  box(-38, 28, 5, 5, 8, 0, 'tank');
+  box(38, 36, 3, 3, 9, 0, 'tower');
+  box(-8, 24, 6, 1.1, 1.2, 0, 'tsleepers');
+  for (const [x, z] of [[16, 25], [-34, 21], [36, 22]]) box(x, z, 2.2, 2.2, 1.5, 0, 'crate');
+  for (const [x, z] of [[-14, 36], [14, 37], [-40, 38]]) box(x, z, 1.3, 1.3, 1.3, 0, 'barrel');
+  for (const [x, z] of [[-20, 22], [20, 22]]) box(x, z, 0.35, 0.35, 4.2, 0, 'lamp');
+  return {
+    id: 'patio', arena: A, boxes, theme: 'patio', trainDoors: doors, trainSeals: seals, trainX: [-39, 39.4], trainZ: TZ,
+    lootCars: lootAt(TZ),
+    heistPts: { vault: [7, TZ - 0.4], van: [0, -31.6], lux: [-8, TZ - 0.4], mail: [-35.2, TZ - 0.6], drop: 'truck' },
+    spawns: {
+      red: [[-8, -38.5], [8, -38.5], [-14, -40], [14, -40], [-22, -35], [22, -34], [-36, -40], [30, -40]],
+      blue: [[-8, 39], [8, 39], [-16, 40], [16, 40], [24, 38], [-26, 39], [36, 30], [-38, 36]],
+      ffa: [[-38, -38], [38, -38], [-38, 38], [38, 38], [0, -6], [-24, -16], [24, -10], [-36, -2], [0, 24], [-10, 30]],
+    },
+    flagBase: { red: [-14, 0, -37], blue: [-10, 0, 37] },
+    zones: [{ id: 'A', pos: [-12, AP, -24], r: 4 }, { id: 'B', pos: [-8, FY, TZ], r: 3 }, { id: 'C', pos: [14, AP, -26], r: 4 }],
+    pickups: [{ kind: 'hp', pos: [-20, 0, -12] }, { kind: 'hp', pos: [38, AP, -14] }, { kind: 'hp', pos: [-24, FY, TZ] }, { kind: 'hp', pos: [-12, 0, 28] }],
+  };
+}
+
+// ESTACAO DA SERRA (vila alpina em encosta, manha fria; referencias: Eichenwalde do Overwatch, as ruelas do Inferno e as
+// escadarias de Sapienza). Trilho no VALE ao SUL (z -14). Sul: paredao de pedra (3 m) com tunel de mina e a estrada do
+// caminhao passando no meio. Norte: a vila sobe em 3 terracos (1,5 / 3 / 4,5 m) ligados por escadarias estreitas; um
+// BARRANCO fundo (nivel do vale) corta a vila de ponta a ponta com 2 pontes de pedra por cima; campanario no alto
+function serra() {
+  const A = 42, { boxes, box, stairs, walls, walkIn } = builder(A);
+  walls();
+  const { FY } = TRAIN, TZ = -14;
+  const { doors, seals } = trainKit({ boxes, box, stairs }, [-45, -44], TZ);
+  // ---- sul: paredao (z -34 a -26, 3 m) com a estrada no meio (x -4 a 4) e o tunel da mina (x -17,5 a -14,5) ----
+  const PW = 3;
+  box(-29.75, -30, 24.5, 8, PW, 0, 'granite'); box(-9.25, -30, 10.5, 8, PW, 0, 'granite'); box(23, -30, 38, 8, PW, 0, 'granite');
+  box(-16, -30, 3, 8, 0.6, PW - 0.6, 'granite'); // teto do tunel da mina (passa por baixo, 2,4 m)
+  for (const x of [-30, 28]) { stairs(x, -23, 0, -1, 3, 6, PW / 6, 0.5, 'step'); stairs(x, -37, 0, 1, 3, 6, PW / 6, 0.5, 'step'); } // sobe dos dois lados
+  for (const [x, z, s] of [[-36, -31, 2.2], [-24, -29, 1.6], [10, -31, 2.0], [32, -29, 1.8]]) box(x, z, s * 1.6, s * 1.4, s, PW, 'rock'); // pedras no alto (cobertura de sniper)
+  box(0, -36, 2.7, 5.1, 2.5, 0, 'truck', { seed: 4 });
+  for (const [x, z] of [[-8, -38], [9, -39], [-34, -40], [36, -40]]) box(x, z, 2.2, 2.2, 1.5, 0, 'crate');
+  // vale (z -26 a -2): cobertura baixa perto do trilho
+  for (const [x, z] of [[-24, -22], [4, -23], [30, -21], [-30, -6], [20, -5]]) box(x, z, 2.2, 2.2, 1.5, 0, 'crate');
+  for (const [x, z] of [[-9, -6], [34, -24]]) box(x, z, 1.3, 1.3, 1.3, 0, 'barrel');
+  // ---- norte: 3 terracos; o barranco (x 10 a 14) corta todos ate o fundo do vale ----
+  const T1 = 1.5, T2 = 3, T3 = 4.5;
+  for (const [x0, x1] of [[-42, 10], [14, 42]]) {
+    const cx = (x0 + x1) / 2, w = x1 - x0;
+    box(cx, 4, w, 12, T1, 0, 'granite'); box(cx, 17, w, 14, T2, 0, 'granite'); box(cx, 33, w, 18, T3, 0, 'granite');
+  }
+  // pontes de pedra sobre o barranco (no nivel do 2o e do 3o terraco): passa por baixo no fundo
+  box(12, 15, 4, 3, 0.4, T2 - 0.4, 'bridge'); box(12, 31, 4, 3, 0.4, T3 - 0.4, 'bridge');
+  stairs(12, 37.5, 0, 1, 3, 9, T3 / 9, 0.5, 'step'); // fundo do barranco sobe pro 3o terraco no fim
+  // escadarias estreitas entre os terracos (cada uma num lugar diferente: zigue-zague)
+  for (const x of [-34, -6, 30]) stairs(x, -2 - 0.5 * 3, 0, 1, 2.6, 3, T1 / 3, 0.5, 'step');
+  for (const x of [-22, 2, 36]) stairs(x, 10 - 0.5 * 6, 0, 1, 2.4, 6, T2 / 6, 0.5, 'step');
+  for (const x of [-38, -12, 34]) stairs(x, 24 - 0.5 * 9, 0, 1, 2.4, 9, T3 / 9, 0.5, 'step');
+  // casas da vila em cima dos terracos (becos de 2,5 m entre elas); campanario no alto
+  walkIn(-28, 5.5, 8, 6, '-z', { col: 0xe8dcc4, y0: T1 }); walkIn(-14, 7, 7, 5.5, '-z', { col: 0xd9b9a0, y0: T1 }); walkIn(26, 6, 9, 6, '-z', { floors: 2, col: 0xc9cdb4, y0: T1 });
+  walkIn(-31, 19, 9, 7, '-z', { floors: 2, col: 0xe8d69a, y0: T2 }); walkIn(-3, 17, 8, 6, '-z', { col: 0xe3c3a6, y0: T2 }); walkIn(25, 18, 9, 7, '-z', { col: 0xbfc8cc, y0: T2 });
+  walkIn(-24, 35, 10, 8, '-z', { col: 0xd9c7a8, y0: T3 }); walkIn(30, 36, 9, 7, '-z', { floors: 2, col: 0xe8dcc4, y0: T3 });
+  box(0, 36, 5, 5, 11, T3, 'tower'); // campanario
+  for (const [x, z, y] of [[-2, 4, T1], [-40, 7, T1], [4, 19, T2], [-20, 21, T2], [18, 28, T3], [-6, 30, T3]]) box(x, z, 2.2, 2.2, 1.5, y, 'crate');
+  for (const [x, z, y] of [[-38, 15, T2], [39, 12, T2], [8, 39, T3]]) box(x, z, 1.3, 1.3, 1.3, y, 'barrel');
+  for (const [x, z, y] of [[-20, 1, T1], [20, 1, T1], [0, 26, T3]]) box(x, z, 0.35, 0.35, 4.2, y, 'lamp');
+  return {
+    id: 'serra', arena: A, boxes, theme: 'serra', trainDoors: doors, trainSeals: seals, trainX: [-39, 39.4], trainZ: TZ,
+    lootCars: lootAt(TZ),
+    heistPts: { vault: [7, TZ - 0.4], van: [0, -31.6], lux: [-8, TZ - 0.4], mail: [-35.2, TZ - 0.6], drop: 'truck' },
+    spawns: {
+      red: [[-8, -39], [8, -39.5], [-2, -40], [-20, -39], [20, -40], [-30, -40], [30, -40], [-14, -38]],
+      blue: [[-8, 39], [8, 40], [-16, 40], [18, 39], [-34, 39], [36, 30], [-4, 26], [22, 26]],
+      ffa: [[-38, -38], [38, -38], [-36, 38], [38, 40], [0, -18], [-20, -6], [22, -6], [-30, 12], [30, 12], [-10, 28]],
+    },
+    flagBase: { red: [-10, 0, -38], blue: [-6, T3, 38] },
+    zones: [{ id: 'A', pos: [-26, 0, -22], r: 4 }, { id: 'B', pos: [-8, FY, TZ], r: 3 }, { id: 'C', pos: [-20, T2, 14], r: 4 }],
+    pickups: [{ kind: 'hp', pos: [-16, 0, -30] }, { kind: 'hp', pos: [12, 0, 22] }, { kind: 'hp', pos: [-24, FY, TZ] }, { kind: 'hp', pos: [36, T1, 0] }],
+  };
+}
+// VILA PAO DE MEL (27/11 b, Natal N1, pedido dele): o tracado da Vila (corredores, linhas de tiro e nascimentos ja testados) com o
+// centro trocado: a praca da caixa d'agua vira um LAGO CONGELADO que escorrega (M.ice: atravessar o meio e arriscado e rapido),
+// uma arvore de Natal gigante no meio (marco do mapa; quebra a linha de tiro do centro; tronco solido) e bengalas de doce na beira
+// do lago (cobertura baixa). Casas de biscoito com telhado de glace no Blender (mapa.py, paleta 'paodemel'). Tuneis de chocolate e
+// atalho pelas chamines: proxima leva
+function paodemel() {
+  const m = vila(), C = new Set(['platform', 'step', 'pillar', 'tank']);
+  m.boxes = m.boxes.filter(b => !(C.has(b.kind) && Math.abs((b.min[0] + b.max[0]) / 2) < 9 && Math.abs((b.min[2] + b.max[2]) / 2) < 9));
+  const extra = []; const push = (cx, cz, w, d, h, y0, kind) => extra.push({ min: [cx - w / 2, y0, cz - d / 2], max: [cx + w / 2, y0 + h, cz + d / 2], kind });
+  push(0, 0, 1.6, 1.6, 5, 0, 'treetrunk'); // tronco da arvore gigante (o desenho e a arvore de Natal do Blender, escala 2,4)
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; push(Math.cos(a) * 9.6, Math.sin(a) * 9.6, 0.5, 0.5, 1.5, 0, 'candy'); } // bengalas na beira do lago
+  m.boxes.push(...extra);
+  return { ...m, id: 'paodemel', theme: 'paodemel', ice: [{ x: 0, z: 0, r: 8.2 }] };
+}
+const BUILDERS = { paodemel, devlab, patio, serra,  telhados, picadeiro, caixotes, montagem, nanquim, vila, fabrica, fronteira, estaleiro, refinaria, ilha, bonde, apito, ferradura, tinteiro, deserto, docas, moeda, becos, feira, largo, cortejo, xilindro, trapiche, estande, expresso };
 // 13/11 (pedido dele): mapa que so roda em alguns modos. Fora deles nao aparece na lista nem no sorteio
-export const MAP_MODES = { xilindro: ['ffa', 'tdm', 'ctf', 'dom', 'gungame', 'infect'], estande: ['ffa'] }; // estande: so o Campo de treino (main.js startRange)
+export const MAP_MODES = { paodemel: ['ffa', 'tdm', 'ctf', 'dom', 'gungame', 'infect'] /* 27/11 b: Natal */, xilindro: ['ffa', 'tdm', 'ctf', 'dom', 'gungame', 'infect'], estande: ['ffa'] }; // estande: so o Campo de treino (main.js startRange)
 export const mapAllows = (id, mode) => !MAP_MODES[id] || MAP_MODES[id].includes(mode);
 export const SMUGGLE_MAPS = ['docas', 'trapiche']; // Contrabando: Cais do Sol Poente e Trapiche
 export const PVE_ONLY = ['tinteiro']; // Noite dos Borroes: so a noite usa (e a noite so usa ele)
-export const TRAIN_MAPS = ['expresso']; // Roubo ao Trem (19/11): Expresso Dourado
-export const HEIST_ONLY = ['ferradura', 'moeda', 'docas', 'trapiche', 'expresso']; // mapas de objetivo proprio (Cofre / Contrabando): fora da lista dos outros modos
+export const TRAIN_MAPS = ['expresso', 'patio', 'serra']; // 26/11: Patio de Manobras e Estacao da Serra // Roubo ao Trem (19/11): Expresso Dourado
+export const HEIST_ONLY = ['ferradura', 'moeda', 'docas', 'trapiche', 'expresso', 'patio', 'serra']; // mapas de objetivo proprio (Cofre / Contrabando): fora da lista dos outros modos
 // Canyon Poeira (04/11): mapa grande so pra bandeira e dominacao (normal e blitz); nos outros modos nao entra
 export const BIG_OBJ_ONLY = ['deserto', 'becos', 'feira', 'largo'], BIG_OBJ_MODES = ['ctf', 'dom']; // mapa feito pro Roube o Cofre (fora dele nao entra na lista)
 export const ESCORT_MAPS = ['bonde', 'apito', 'cortejo']; // mapas com trilho (so a escolta usa)
@@ -1816,7 +2015,7 @@ export const BOMB_SITES = {
   ferradura: { A: [0, -2], B: [-12.5, 8] }, // cofre no fosso do subsolo
 };
 // arma no chao: so UMA minigun, no meio de cada mapa (as outras sairam). Vida continua onde estava.
-const MINIGUN_AT = { expresso: [-3, 1.1, -14], xilindro: [6.6, 3.7, 0], trapiche: [0, 0, 13.5], largo: [0, 1.5, 0], cortejo: [-34, 0.5, 34], moeda: [0, 0, -16], docas: [0, 0, 0], deserto: [0, 3.3, 0], ferradura: [0, 0.5, 31], apito: [10, 3, -5], bonde: [-28, 5.5, -26], vila: [0, 1.5, 0], fabrica: [0, 3, 0], fronteira: [0, 1.2, 0], estaleiro: [0, 1.2, 0], refinaria: [-3, 3, -3] };
+const MINIGUN_AT = { patio: [0, 3.5, -14], serra: [12, 3, 15], /* 26/11 noite: em cima do vagao-plataforma / na ponte do barranco */ expresso: [-3, 1.1, -14], xilindro: [6.6, 3.7, 0], trapiche: [0, 0, 13.5], largo: [0, 1.5, 0], cortejo: [-34, 0.5, 34], moeda: [0, 0, -16], docas: [0, 0, 0], deserto: [0, 3.3, 0], ferradura: [0, 0.5, 31], apito: [10, 3, -5], bonde: [-28, 5.5, -26], vila: [0, 1.5, 0], fabrica: [0, 3, 0], fronteira: [0, 1.2, 0], estaleiro: [0, 1.2, 0], refinaria: [-3, 3, -3] };
 // mapa apertado: abate sai mais rapido, entao a meta (e o tempo pra chegar nela) sobe.
 // So nos modos por abate (contra todos e mata-mata); vila e fronteira ficam como sao.
 const MAP_PACE = { xilindro: { goal: 1.25, time: 1.15 }, estaleiro: { goal: 1.5, time: 1.25 }, fabrica: { goal: 1.25, time: 1.15 }, refinaria: { goal: 1.25, time: 1.15 } };
@@ -1863,6 +2062,27 @@ function fillVoids(M) {
   M.boxes.push(...boxes);
 }
 
+// item de coleta acessivel (26/11 noite, pedido dele): nada dentro de caixa, casa, trem ou debaixo de algo baixo; apoiado no chao
+// de verdade; fora do caminho do trem (o trem chega e vai embora: o item sumia dentro dele). Procura em aneis ate 9 m, mesma altura
+const groundAt = (M, x, z, yRef) => { let y = 0; for (const b of M.boxes) if (x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] <= yRef + 0.3 && b.max[1] > y) y = b.max[1]; return y; }; // chao logo abaixo de yRef
+export function pickupOk(M, x, z, y) {
+  if (Math.abs(x) > M.arena - 1.5 || Math.abs(z) > M.arena - 1.5) return false;
+  if (M.trainX && Math.abs(z - (M.trainZ || 0)) < 4.9 && x > M.trainX[0] - 3 && x < M.trainX[1] + 3) return false;
+  if (Math.abs(groundAt(M, x, z, y) - y) > 0.25) return false;
+  return !M.boxes.some(b => x > b.min[0] - 0.5 && x < b.max[0] + 0.5 && z > b.min[2] - 0.5 && z < b.max[2] + 0.5 && b.max[1] > y + 0.05 && b.min[1] < y + 2.0);
+}
+function fixPickups(M) {
+  M.pickMoved = [];
+  for (const p of M.pickups) {
+    const [x0, y0, z0] = p.pos; if (pickupOk(M, x0, z0, y0)) continue;
+    let best = null;
+    for (let r = 0.75; r <= 9 && !best; r += 0.75) for (let k = 0; k < 24 && !best; k++) {
+      const x = x0 + Math.cos(k / 24 * Math.PI * 2) * r, z = z0 + Math.sin(k / 24 * Math.PI * 2) * r;
+      for (const y of [y0, groundAt(M, x, z, y0 + 0.6)]) if (pickupOk(M, x, z, y)) { best = [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)]; break; }
+    }
+    if (best) { M.pickMoved.push({ kind: p.kind, wpn: p.wpn, from: p.pos, to: best }); p.pos = best; } else M.pickMoved.push({ kind: p.kind, wpn: p.wpn, from: p.pos, to: null });
+  }
+}
 export function getMap(id) {
   if (!BUILDERS[id]) id = 'vila';
   if (cache[id]) return cache[id];
@@ -1870,6 +2090,7 @@ export function getMap(id) {
   if (id !== 'ilha' && id !== 'tinteiro') M.pickups = [...M.pickups.filter(p => p.kind !== 'wpn'), { kind: 'wpn', wpn: 'minigun', pos: MINIGUN_AT[id] || [0, 0, 0] }];
   // 09/11: item de chao que caiu dentro de uma peca (carro novo, caixa) vai pro ponto livre mais perto
   const stuck = (x, z) => M.boxes.some(b => b.min[1] < 1.5 && b.max[1] > 0.3 && x > b.min[0] - 0.45 && x < b.max[0] + 0.45 && z > b.min[2] - 0.45 && z < b.max[2] + 0.45);
+  fixPickups(M); // 26/11 noite (pedido dele K2): em TODO mapa, item preso/enterrado/no caminho do trem vai pro ponto livre mais perto
   if (['becos', 'feira', 'largo', 'cortejo'].includes(id)) for (const p of M.pickups) { if (p.pos[1] >= 0.1 || !stuck(p.pos[0], p.pos[2])) continue; fit: for (let r = 0.75; r <= 7; r += 0.75) for (let k = 0; k < 16; k++) { const x = p.pos[0] + Math.cos(k / 16 * Math.PI * 2) * r, z = p.pos[2] + Math.sin(k / 16 * Math.PI * 2) * r; if (Math.abs(x) < M.arena - 1 && Math.abs(z) < M.arena - 1 && !stuck(x, z)) { p.pos = [+x.toFixed(2), p.pos[1], +z.toFixed(2)]; break fit; } } }
   return (cache[id] = M);
 }

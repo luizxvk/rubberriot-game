@@ -43,7 +43,9 @@ const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}
 // 0.19 (13/11): o resto da leva em fichas ([chave do texto, icone])
 // 0.20 (16/11, pedido dele): Divisoes em destaque no carrossel; o resto da leva em fichas
 // 0.21 (19/11, pedido dele): os 2 modos novos no carrossel (foto de cada mapa); otimizacoes e correcoes nas fichas
-const ITEMS = [['v21traps', 'hit'], ['v21perf', 'run'], ['v21streak', 'fx'], ['v21music', 'music'], ['v21cards', 'hud'], ['v21fix', 'balance']];
+// 0.22 (26/11 noite, pedido dele): trem novo e os 2 mapas de trem no carrossel; armas, Figurinhas, clima, Visual e o Mercado Negro (em breve + compensacao) nas fichas
+// 27/11 (pedido dele): Novidades da 0.22 com TUDO que esta offline: Natal, pacotes da Loja, armas, modos, graficos e o Mercado Negro em breve
+const ITEMS = [['v22xmas', 'fx'], ['v22packs', 'shop'], ['v22guns', 'hit'], ['v22modes', 'lobby'], ['v22gfx', 'models'], ['v22figs', 'hud'], ['v22sky', 'run'], ['v22bm', 'lock']];
 // carrossel do topo: o gancho abre, depois as 19 armas novas (foto de cada uma inteira, nunca cortada)
 const NEW_GUNS = ['pistol_12', 'pistol_13', 'pistol_14', 'pistol_15', 'subfusil_14', 'subfusil_15', 'subfusil_16', 'fusil_14', 'fusil_15', 'fusil_16',
   'shotgun_4', 'shotgun_5', 'shotgun_6', 'shotgun_7', 'lmg_3', 'lmg_4', 'lmg_5', 'sniper_5', 'sniper_6'];
@@ -52,13 +54,14 @@ const BASE = import.meta.env.BASE_URL;
 // o gancho (13/11, pedido dele): so o icone do gancho, grande, balancando na ponta da corda
 const HOOK_ART = `<svg class="np-hook-art" viewBox="0 0 24 24" aria-hidden="true"><g class="np-hook-ico"><path d="${P.hook}"/></g></svg>`;
 // carrossel da 0.21: abre com as 6 fotos (o trem e os 5 percursos) e passa por cada mapa
-const NEW_MAPS = [['expresso', 'trem'], ['telhados', 'bhop'], ['picadeiro', 'bhop'], ['caixotes', 'bhop'], ['montagem', 'bhop'], ['nanquim', 'bhop']];
+// 27/11: carrossel com as fotos (miniaturas dos mapas): Natal primeiro (Vila Pao de Mel e os mapas com neve), depois os mapas de trem. [foto, etiqueta, titulo, legenda]
+const NEW_MAPS = [['paodemel', 'v22t_new', 'map_paodemel', 'v22m_paodemel'], ['natal/vila', 'v22t_xmas', 'map_vila', 'v22m_natalvila'], ['natal/estaleiro', 'v22t_xmas', 'map_estaleiro', 'v22m_natalest'], ['natal/xilindro', 'v22t_xmas', 'map_xilindro', 'v22m_natalxil'], ['patio', 'v22t_train', 'map_patio', 'v22m_patio'], ['serra', 'v22t_train', 'map_serra', 'v22m_serra'], ['expresso', 'v22t_train', 'map_expresso', 'v22m_expresso']];
 const mapImg = (id) => `<img src="${BASE}maps/${id}.jpg" alt="" draggable="false" loading="lazy" decoding="async">`;
 function reelHtml() {
   const n = NEW_MAPS.length + 1;
-  const hero = `<figure class="np-slide mph on" data-i="0"><span class="np-tag">${t('v21_tag')}</span><div class="np-mp-wall">${NEW_MAPS.map(([id]) => mapImg(id)).join('')}</div><figcaption><b>${modeName('trem')} · ${modeName('bhop')}</b><small>${t('v21_heroD')}</small></figcaption></figure>`;
-  const each = NEW_MAPS.map(([id, mode], i) => `<figure class="np-slide mps" data-i="${i + 1}" aria-hidden="true">${mapImg(id)}<span class="np-tag">${modeName(mode)}</span><figcaption><b>${t('map_' + id)}</b><small>${t('v21m_' + id)}</small></figcaption></figure>`).join('');
-  return `<section class="np-reel" aria-roledescription="carousel" aria-label="${t('v21_tag')}">
+  const hero = `<figure class="np-slide mph on" data-i="0"><span class="np-tag">${t('v22_tag')}</span><div class="np-mp-wall">${['paodemel', 'natal/vila', 'natal/estaleiro', 'natal/fabrica', 'natal/becos', 'natal/xilindro'].map(mapImg).join('')}</div><figcaption><b>${t('v22_heroT')}</b><small>${t('v22_heroD')}</small></figcaption></figure>`;
+  const each = NEW_MAPS.map(([img, tag, tit, d], i) => `<figure class="np-slide mps" data-i="${i + 1}" aria-hidden="true">${mapImg(img)}<span class="np-tag">${t(tag)}</span><figcaption><b>${t(tit)}</b><small>${t(d)}</small></figcaption></figure>`).join('');
+  return `<section class="np-reel" aria-roledescription="carousel" aria-label="${t('v22_tag')}">
     <div class="np-reel-track">${hero}${each}</div>
     <button class="np-reel-btn prev" type="button" aria-label="${t('nq_prev')}">${ico('prev')}</button><button class="np-reel-btn next" type="button" aria-label="${t('nq_next')}">${ico('next')}</button>
     <p class="np-reel-n"><b>1</b> / ${n}</p><i class="np-reel-bar"></i></section>`;
@@ -106,7 +109,7 @@ function draw(el) {
     <button class="lb-x" aria-label="${t('close')}">${ico('close')}</button>
     <header class="np-mast"><div class="np-mast-top"><span>${t('np_ed', { v: GAME_VERSION.split('.').slice(0, 2).join('.') })}</span><time datetime="${new Date().toISOString().slice(0, 10)}">${paperDate()}</time><span>${t('np_price')}</span></div>
       <h2 id="npTitle" class="np-mast-name">${t('np_paper')}</h2><div class="np-mast-rule" aria-hidden="true"></div></header>
-    <h3 class="np-headline">${t('v21_head')}</h3><p class="np-deck">${t('v21_sub')}</p>
+    <h3 class="np-headline">${t('v22_head')}</h3><p class="np-deck">${t('v22_sub')}</p>
     ${reelHtml()}
     <ul class="np-list np-cols">${ITEMS.map(([k, i]) => `<li><span class="np-ico">${ico(i)}</span><span><b>${t(k)}</b><small>${t(k + 'D')}</small></span></li>`).join('')}</ul>
     <footer class="np-foot"><div class="np-gift-slot" aria-live="polite">${giftHtml()}</div></footer>

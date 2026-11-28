@@ -3,10 +3,10 @@ import { divChip } from './divview.js'; // divisoes (16/11)
 import { bindLabel } from './binds.js';
 import * as THREE from 'three';
 import { WEAPONS, MODES, GUN_LADDER, GADGETS } from '../shared/weapons.js';
-import { STREAKS, BR, STREAK_FREE, pickStreaks } from '../shared/weapons.js';
+import { STREAKS, BR, STREAK_FREE, pickStreaks, streakOpen } from '../shared/weapons.js';
 // proxima sequencia pra chamar: a primeira que pode agora; se nenhuma pode (dirigivel esperando), a primeira guardada
-const callNext = (ready, lock) => ready.find(k => STREAK_FREE.includes(k) || !lock) || ready[0];
-const callLocked = (ready, lock) => !!ready.length && !!lock && !ready.some(k => STREAK_FREE.includes(k));
+const callNext = (ready, lock) => ready.find(k => streakOpen(k, lock)) || ready[0]; // 26/11 noite: heli com o dirigivel no ar
+const callLocked = (ready, lock) => !!ready.length && !!lock && !ready.some(k => streakOpen(k, lock));
 import { t, wName, modeName, eliteTag } from './i18n.js';
 import { badgeSvg } from './rank.js';
 import { partName } from './arsenal.js';
@@ -31,6 +31,7 @@ const TEAM = { red: 'h_red', blue: 'h_blue' };
 // selos das sequencias: desenho proprio (tinta + papel), viewBox 48. ink = traco, cor = currentColor do selo
 export const STREAK_SVG = {
   sentry: `<path d="M24 30l-9 13M24 30l9 13M24 30v13" stroke="#141210" stroke-width="3" stroke-linecap="round"/><rect x="13" y="14" width="20" height="16" rx="3" fill="currentColor" stroke="#141210" stroke-width="3"/><path d="M33 19h11v6H33z" fill="#3a3632" stroke="#141210" stroke-width="2.5"/><circle cx="20" cy="22" r="3" fill="#ece9e1" stroke="#141210" stroke-width="2"/>`,
+  heli: `<path d="M5 10h38" stroke="#141210" stroke-width="3.5" stroke-linecap="round"/><path d="M24 10v5" stroke="#141210" stroke-width="3"/><path d="M30 22h10l3-5" stroke="#141210" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="43" cy="17" r="3" fill="#ece9e1" stroke="#141210" stroke-width="2"/><path d="M8 24c0-6 6-10 14-10s11 4 11 9-3 9-11 9H14c-4 0-6-3-6-8z" fill="currentColor" stroke="#141210" stroke-width="3" stroke-linejoin="round"/><path d="M10 22c1-4 5-6 9-6v8h-9z" fill="#ece9e1" stroke="#141210" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 32v5M27 32v5M8 38h24" stroke="#141210" stroke-width="3" stroke-linecap="round"/>`, // 25/11: Helicoptero (bolha de vidro, cauda com rotor e esqui)
   plane: `<path d="M6 18h36v5H6z" fill="#ece9e1" stroke="#141210" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 29h32v4H8z" fill="#ece9e1" stroke="#141210" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 23v6M34 23v6" stroke="#141210" stroke-width="2"/><ellipse cx="24" cy="26" rx="6" ry="5" fill="currentColor" stroke="#141210" stroke-width="2.5"/><path d="M24 12v28" stroke="#141210" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="26" r="1.8" fill="#141210"/>`,
   train: `<rect x="23" y="13" width="17" height="19" rx="2" fill="currentColor" stroke="#141210" stroke-width="2.5"/><rect x="6" y="19" width="19" height="13" rx="6" fill="#3a3632" stroke="#141210" stroke-width="2.5"/><path d="M10 19v-6h6v6" fill="#3a3632" stroke="#141210" stroke-width="2.5" stroke-linejoin="round"/><circle cx="12" cy="37" r="4" fill="#ece9e1" stroke="#141210" stroke-width="2.5"/><circle cx="24" cy="37" r="4" fill="#ece9e1" stroke="#141210" stroke-width="2.5"/><circle cx="35" cy="37" r="4" fill="#ece9e1" stroke="#141210" stroke-width="2.5"/><circle cx="12" cy="24" r="2" fill="#ece9e1"/><path d="M4 8c3-2 6 2 9 0" stroke="#141210" stroke-width="2" fill="none" stroke-linecap="round"/>`,
   bomber: `<ellipse cx="22" cy="18" rx="18" ry="11" fill="currentColor" stroke="#141210" stroke-width="3"/><path d="M8 15c7-3 21-3 28 0M8 21c7 3 21 3 28 0" stroke="#ece9e1" stroke-width="2" fill="none"/><path d="M40 13l5-4v18l-5-4" fill="#3a3632" stroke="#141210" stroke-width="2.5" stroke-linejoin="round"/><rect x="15" y="29" width="14" height="5" rx="1.5" fill="#3a3632" stroke="#141210" stroke-width="2.5"/><path d="M19 37c0 3 2 5 2 7M25 37c0 3-2 5-2 7" stroke="#ff8a1f" stroke-width="3" fill="none" stroke-linecap="round"/>`,
@@ -118,11 +119,11 @@ export class Hud {
     // mira dinamica + luneta + ponto vermelho
     const W = WEAPONS[p.wpn] || WEAPONS.fists; // battle royale: mao vazia um instante entre trocar e pegar (log 02/11: 'spread' de undefined)
     const moving = Math.hypot(p.vel[0], p.vel[2]);
-    const gap = 6 + moving * 0.9 + (p.onGround ? 0 : 10) + (W.spread || 0) * 150 + (p.firing ? 4 : 0);
-    this.el.cross.style.setProperty('--g', gap * (1 - p.adsK) + 'px');
-    const g = p.g.vm.gun?.userData || {};
     const sprinting = p.sprint || p.tac;
-    this.el.cross.style.opacity = sprinting || p.adsK > 0.5 || !p.alive ? 0 : 1;
+    const gap = 6 + moving * 0.9 + (p.onGround ? 0 : 10) + (W.spread || 0) * 150 + (p.firing ? 4 : 0);
+    this.el.cross.style.setProperty('--g', (sprinting ? 6 : gap) * (1 - p.adsK) + 'px'); // correndo: abertura fixa (a setinha nao anda)
+    const g = p.g.vm.gun?.userData || {};
+    this.el.cross.style.opacity = p.adsK > 0.5 || !p.alive ? 0 : 1; // 25/11 (pedido dele): correndo a mira fica, vira a setinha (classe run no main.js)
     // reticula agora mora na lente 3D da mira (nada de overlay 2D)
     void g;
     this.ammoAlert(p, a);
@@ -282,11 +283,28 @@ export class Hud {
     g.globalAlpha = 1;
   }
 
+  // 26/11 noite (pedido dele: "ao plantar a bomba nas portas deve ter uma barra de progresso... fluida, no tema"): Roubo ao Trem.
+  // Mesma barra do modo Bomba, com pavio queimando (plantar, vermelho) ou fio sendo cortado (desarmar, azul). O snapshot manda
+  // o progresso em centesimos e quem mexe (heist.js cars[i] = [st, prog, s, porta, quem]); a largura desliza por CSS
+  trainBomb(G, el) {
+    const cars = G.snap?.heist?.cars, p = G.player;
+    if (!Array.isArray(cars) || !p?.alive) return false;
+    const i = cars.findIndex(c => c && c[4] === G.myId && c[1] > 0 && c[0] !== 2);
+    if (i < 0) { if (el.bar.classList.contains('tr')) { el.bar.hidden = true; el.bar.classList.remove('tr', 'defuse', 'busy'); this.trBombK = null; } return false; }
+    const c = cars[i], defuse = c[0] === 1, k = (defuse ? 'd' : 'p') + i;
+    if (this.trBombK !== k) { this.trBombK = k; el.fill.style.transition = 'none'; el.fill.style.width = '0%'; void el.fill.offsetWidth; el.fill.style.transition = ''; } // outra acao: comeca do zero sem animar pra tras
+    el.bar.hidden = false; el.bar.classList.add('tr', 'busy'); el.bar.classList.toggle('defuse', defuse);
+    const lbl = t(defuse ? 'trBombDefusing' : 'trBombArming'); if (el.lbl.textContent !== lbl) el.lbl.textContent = lbl;
+    const w = Math.round(Math.min(1, c[1]) * 100) + '%'; if (el.fill.style.width !== w) el.fill.style.width = w; // so mexe no estilo quando muda
+    return true;
+  }
+
   // plantar a bomba: barra de progresso (quem planta/desarma) e dica do que fazer ali
   bomb(G) {
     const el = this.bel || (this.bel = { bar: $('bombBar'), lbl: $('bombLbl'), fill: $('bombFill'), tag: $('bombTag') });
+    if (G.mode !== 'bomb' && this.trainBomb(G, el)) { el.tag.hidden = true; return; }
     const snap = G.snap, B = snap?.bomb, p = G.player;
-    if (G.mode !== 'bomb' || !B || !p?.alive) { el.bar.hidden = true; el.tag.hidden = true; return; }
+    if (G.mode !== 'bomb' || !B || !p?.alive) { if (!el.bar.classList.contains('tr')) el.bar.hidden = true; el.tag.hidden = true; return; }
     const key = p.g.pad?.active ? 'X' : isTouch ? '✋' : 'E';
     let lbl = '', prog = -1;
     if (B.actor === G.myId && B.prog > 0) { lbl = t(B.kind === 'defuse' ? 'bombDefusing' : 'bombPlanting'); prog = B.prog / (B.kind === 'defuse' ? 6 : 3.2); }
@@ -707,17 +725,30 @@ export class Hud {
     if (touchRow && this.stk) this.stk.hidden = true;
     const me = snap?.players?.find(o => o.id === G.myId);
     const on = !!me && G.state === 'game' && G.mode !== 'br' && G.mode !== 'gungame';
-    if (el.hidden === on) el.hidden = !on;
+    // 25/11 (pedido dele): Preto no Branco (teclado/controle) nao mostra a fileira sempre; so quando algo fica pronto pra puxar, e depois desvanece
+    const hc = !touchRow && !!G.hc;
+    if (!hc) { if (el.hidden === on) el.hidden = !on; if (el.style.opacity) { el.style.opacity = ''; el.style.transition = ''; } }
     if (touchRow) this.touchLayout(G);
-    if (!on) return;
+    if (!on) { clearTimeout(this.hcFadeT); this.hcReadyKey = null; return; }
     const ready = me.ready || [], n = me.streak || 0, pavio = G.skills?.includes('pavio');
     const dev = G.pad?.active ? 'pad' : isTouch ? 'touch' : 'kb', bind = dev === 'pad' ? '▲' : dev === 'touch' ? '' : 'X';
     const lock = callLocked(ready, snap.sLock) ? snap.sLock.t : 0, nx = callNext(ready, snap.sLock);
     const mine = pickStreaks(G.streaks);
-    const key = ready.join(',') + '/' + n + '/' + dev + '/' + lock + '/' + (pavio ? 1 : 0) + '/' + nx + (snap.sLock ? 1 : 0) + '/' + mine.join(',');
+    if (hc) {
+      const rk = ready.join(',');
+      if (rk !== this.hcReadyKey) {
+        this.hcReadyKey = rk; clearTimeout(this.hcFadeT);
+        if (rk) {
+          el.hidden = false; el.style.transition = 'none'; el.style.opacity = '1'; void el.offsetWidth; el.style.transition = 'opacity .5s ease';
+          this.hcFadeT = setTimeout(() => { el.style.opacity = '0'; this.hcFadeT = setTimeout(() => { el.hidden = true; }, 520); }, 3200);
+        } else el.hidden = true;
+      }
+      if (!rk) return;
+    }
+    const key = ready.join(',') + '/' + n + '/' + dev + '/' + lock + '/' + (pavio ? 1 : 0) + '/' + nx + (snap.sLock ? 1 : 0) + '/' + mine.join(',') + '/' + (hc ? 1 : 0);
     if (key === this.stkKey) return;
     this.stkKey = key;
-    el.innerHTML = mine.map(id => [id, STREAKS[id]]).map(([id, S]) => { // so as escolhidas no Arsenal (02/11)
+    el.innerHTML = (hc ? mine.filter(id => ready.includes(id)) : mine).map(id => [id, STREAKS[id]]).map(([id, S]) => { // so as escolhidas no Arsenal (02/11)
       const need = S.kills - (pavio && S.kills > 3 ? 1 : 0), got = ready.includes(id), next = nx === id;
       const k = got ? 1 : Math.min(1, n / need), C = 2 * Math.PI * 22;
       const cls = got ? (lock && next ? 'stk got wait' : next ? 'stk got next' : 'stk got') : 'stk';

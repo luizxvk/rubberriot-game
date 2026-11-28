@@ -135,6 +135,29 @@ if SH:
         for v in bm.verts: v.co.x *= SH.get('x', 1); v.co.y *= SH.get('y', 1); v.co.z *= SH.get('z', 1)
         bm.normal_update()
 
+# ---------- peca solta atras da coronha (27/11, pedido dele: Sentenca vinha com 2 balas boiando atras) ----------
+# dropTail = fracao do comprimento: toda ilha que fica INTEIRA nesse trecho de tras (atras da coronha) sai antes de medir o
+# comprimento (senao o L conta as balas e o trilho/cabo caem pra tras). Sentenca: 0,08 (balas nos ultimos 6%; coronha comeca a 9%)
+if G.get('dropTail'):
+    isl0 = []
+    body.faces.ensure_lookup_table(); _seen = set()
+    for f0 in body.faces:
+        if f0.index in _seen: continue
+        _isl = []; _st = [f0]; _seen.add(f0.index)
+        while _st:
+            f = _st.pop(); _isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in _seen: _seen.add(g.index); _st.append(g)
+        isl0.append(_isl)
+    zs = [v.co.z for v in body.verts]; z0, z1 = min(zs), max(zs); cut = z1 - (z1 - z0) * G['dropTail']  # +z = lado da coronha
+    gone = [f for i in isl0 if min(v.co.z for f in i for v in f.verts) > cut for f in i]
+    if gone:
+        bmesh.ops.delete(body, geom=gone, context='FACES')
+        loose = [v for v in body.verts if not v.link_faces]
+        if loose: bmesh.ops.delete(body, geom=loose, context='VERTS')
+        print('dropTail: saiu', len(gone), 'faces')
+
 # ---------- perfil (topo/fundo por fatia ao longo do Z) ----------
 bmn, bmx = bbox(body); L = bmx.z - bmn.z; H = bmx.y - bmn.y; N = 60
 from mathutils.bvhtree import BVHTree

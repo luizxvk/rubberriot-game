@@ -18,6 +18,8 @@ const TRACKS = {
   music_bh_picadeiro: '1930s cartoon circus music, oompah tuba and calliope organ, acrobats leaping, marching circus galop, cheerful and dizzy' + END,
   music_bh_caixotes: '1930s cartoon sea shanty music, accordion and fiddle, jumping over crates on the docks with sharks below, bouncy nautical jig' + END,
   music_bh_montagem: '1930s cartoon factory music, clanking percussion and pumping brass, conveyor belts and pistons rhythm, mechanical comedic march' + END,
+  // 27/11 b (pedido dele: Natal N11): menu e lobby em dezembro
+  music_natal: '1930s rubber hose cartoon Christmas music, jingle bells and sleigh bells with bouncy tuba, celesta and muted trumpet playing a cheerful original holiday melody, snowy village, toys marching, playful and warm' + END,
   music_bh_nanquim: '1930s cartoon dreamy surreal music, celesta and muted strings with wobbly saw sound, floating on ink clouds, mysterious and whimsical' + END,
 };
 const only = process.argv[2];

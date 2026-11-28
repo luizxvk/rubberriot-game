@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 let DRACO = null; const dracoFor = () => (DRACO ||= new DRACOLoader().setDecoderPath(import.meta.env.BASE_URL + 'draco/')); // bombardeiro em Draco (14/11)
 import { ink, geo, toon, PAL, outline } from './toon.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; // 25/11: helicoptero, uma malha por peca
 
 // Biplano do Tripo (04/11, pedido dele: o feito de caixas estava feio). Veio SEM helice de proposito: a helice e nossa
 // e gira por codigo. Carrega uma vez; ate chegar (ou se falhar) vale o desenho antigo de caixas.
@@ -255,6 +256,60 @@ export function beaconMesh(team) {
   else { const b = ink(geo(THREE.SphereGeometry, 0.2, 10, 8), PAL.light, 0.02); g.add(b); }
   const light = ink(geo(THREE.SphereGeometry, 0.06, 8, 6), TEAMC(team), 0); light.position.y = 0.42; g.add(light); // luz do time em cima
   g.userData.sentry = true; g.userData.hitR = [0.35, 0.42, 0.35];
+  return g;
+}
+
+// Helicoptero (25/11, pedido dele): tools/blender/helicoptero.py (Draco). Tres pecas: heli_corpo parado, heli_rotor gira no Y,
+// heli_cauda gira no X. Cada peca vira UMA malha com cor no vertice (9 cores no corpo = 9 desenhos; assim 3 pecas + 3 contornos);
+// hc_team/hc_team2 pegam a cor do time. O grupo tem a origem no centro do corpo (o servidor manda o centro e o tiro mira ali).
+let HELI = null;
+const HELI_GEO = new Map(); // time|peca -> geometria pronta (compartilhada entre helicopteros do mesmo time)
+let HELI_MAT = null;
+new GLTFLoader().setDRACOLoader(dracoFor()).loadAsync(import.meta.env.BASE_URL + 'models/src/helicoptero.glb').then((gl) => {
+  gl.scene.updateMatrixWorld(true);
+  const parts = {};
+  for (const name of ['heli_corpo', 'heli_rotor', 'heli_cauda']) {
+    const node = gl.scene.getObjectByName(name); if (!node) continue;
+    const prims = [];
+    node.traverse(o => { if (!o.isMesh) return; // primitivas no espaco do no (o pivo do no e o eixo de giro)
+      const g = o.geometry.clone(); if (o !== node) g.applyMatrix4(new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(o.matrixWorld));
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      prims.push({ g: g.index ? g.toNonIndexed() : g, mat: o.material?.name || '', col: o.material?.color?.clone() || new THREE.Color(0xffffff) });
+    });
+    parts[name] = { prims, at: node.position.clone() };
+  }
+  if (!parts.heli_corpo) return;
+  const bb = new THREE.Box3(); for (const p of parts.heli_corpo.prims) { p.g.computeBoundingBox(); bb.union(p.g.boundingBox); }
+  const c = bb.getCenter(new THREE.Vector3());
+  HELI = { parts, center: c, hitR: [(bb.max.x - bb.min.x) / 2 * 0.95, (bb.max.y - bb.min.y) / 2 * 0.95, (bb.max.z - bb.min.z) / 2 * 0.9] };
+}).catch(e => console.error('helicoptero.glb nao carregou', e));
+function heliGeo(team, name) {
+  const k = team + '|' + name; if (HELI_GEO.has(k)) return HELI_GEO.get(k);
+  const tc = new THREE.Color(TEAMC(team)), geos = [];
+  for (const p of HELI.parts[name].prims) {
+    const col = p.mat === 'hc_team' ? tc : p.mat === 'hc_team2' ? tc.clone().multiplyScalar(0.74) : p.col, n = p.g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+    const g = p.g.clone(); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); geos.push(g);
+  }
+  const m = mergeGeometries(geos, false); for (const g of geos) g.dispose();
+  HELI_GEO.set(k, m); return m;
+}
+export const heliReady = () => !!HELI;
+export function heliMesh(team) {
+  const g = new THREE.Group();
+  if (!HELI) { // ainda carregando: silhueta de caixas no mesmo tamanho (o tiro usa o mesmo elipsoide)
+    const b = ink(geo(THREE.SphereGeometry, 1.4, 14, 10), TEAMC(team), 0.03); b.scale.set(1, 0.9, 1.6); g.add(b);
+    const tail = ink(geo(THREE.BoxGeometry, 0.3, 0.3, 4), TEAMC(team), 0.02); tail.position.z = 3.4; g.add(tail);
+    const rotor = new THREE.Group(); rotor.position.y = 1.6; rotor.add(ink(geo(THREE.BoxGeometry, 9, 0.08, 0.35), PAL.dark, 0.01)); g.add(rotor);
+    g.userData.heli = { rotor, tail: null, fallback: true }; g.userData.hitR = [1.5, 1.3, 3.5]; // main.js troca pelo modelo quando ele chegar
+    return g;
+  }
+  HELI_MAT ||= toon(0xffffff, { vertexColors: true, unique: true, fog: false });
+  const inner = new THREE.Group(); inner.position.copy(HELI.center).multiplyScalar(-1); g.add(inner);
+  const piece = (name) => { const P = HELI.parts[name]; if (!P) return null; const m = new THREE.Mesh(heliGeo(team, name), HELI_MAT); outline(m, 0.03); m.position.copy(P.at); inner.add(m); return m; };
+  piece('heli_corpo');
+  g.userData.heli = { rotor: piece('heli_rotor'), tail: piece('heli_cauda') };
+  g.userData.hitR = HELI.hitR;
   return g;
 }
 

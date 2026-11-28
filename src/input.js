@@ -140,10 +140,11 @@ export class Input {
     const s = {
       moveX: mx, moveZ: mz,
       lookX: this.lookX + smx, lookY: this.lookY + smy, padLookX: this.padLookX, padLookY: this.padLookY, touchLookX: this.touchLookX, touchLookY: this.touchLookY,
-      fire: A('fire') || t.fire || t.fireL || !!pd.fire, firePressed: E('fire') || edge('FIRE'),
+      fire: A('fire') || t.fire || t.fireL || t.fireR || !!pd.fire, firePressed: E('fire') || edge('FIRE'),
       ads: ads, adsPressed: E('ads') || edge('ADS'),
       adsHeld: A('ads') || !!pd.ads, // 16/11: o botao de toque e sempre alternar, nunca conta como segurado // botao de mirar FISICAMENTE segurado (akimbo: gatilho da direita; nunca o alternar)
       sprint: A('sprint') || t.sprint || !!pd.sprint || this.settings?.autoSprint,
+      touchSprint: !!t.sprint, // 27/11 b: correu pelo analogico do toque (disparada automatica com o Pe de Vento)
       tacPressed: edge('TAC'),
       jumpPressed: E('jump') || edge('JUMP'),
       crouchPressed: E('crouch') || edge('CROUCH'),
@@ -159,6 +160,8 @@ export class Input {
       gadget: A('gadget') || !!t.gadget || !!pd.gadget, gadgetPressed: E('gadget') || edge('GADGET'),
       inspectPressed: E('inspect') || edge('INSPECT'),
       quickPressed: E('quick') || edge('QUICK'), // Chat Rapido (10/11)
+      camFpPressed: E('camFp') || edge('CAMFP'), camTopPressed: E('camTop') || edge('CAMTOP'), // 27/11 b: Galinheiro, troca de camera
+
       pingPressed: E('ping') || edge('PING'), // marcar (battle royale): B, botao do meio, direcional esquerdo, botao de toque
       use: A('use') || t.use || !!pd.use,
       mapPressed: E('map') || edge('MAP'),
@@ -306,30 +309,51 @@ export function buildTouch(input, root) {
     knob.style.transform = `translate(${dx * 50}px, ${dy * 50}px)`;
     input.touch.mx = Math.abs(dx) < 0.15 ? 0 : dx;
     input.touch.mz = Math.abs(dy) < 0.15 ? 0 : -dy;
-    const sprint = l > 1.15 && -dy > 0.6;
-    if (!sprint && input.touch.sprint && -dy < 0.3) input.touch.sprint = false;
+    // 27/11 b (pedido dele): no Galinheiro (de cima) o analogico corre pra qualquer lado: dedo na borda = corre, mais perto do centro = anda
+    const topV = document.body.classList.contains('top-view');
+    const sprint = topV ? l > 0.95 : l > 1.15 && -dy > 0.6;
+    if (!sprint && input.touch.sprint && (topV ? l < 0.8 : -dy < 0.3)) input.touch.sprint = false;
     if (sprint) input.touch.sprint = true;
     stick.classList.toggle('sprint', input.touch.sprint);
     // dedo la em cima, no cadeado (1,9 raio acima do centro): trava
-    stick.classList.toggle('lock-near', input.touch.sprint && (cy - e.clientY) / 60 > 1.55);
-    if (input.touch.sprint && (cy - e.clientY) / 60 > 1.9 && Math.abs(e.clientX - cx) / 60 < 0.9) { stick.classList.add('lock-armed'); } else stick.classList.remove('lock-armed');
+    stick.classList.toggle('lock-near', !topV && input.touch.sprint && (cy - e.clientY) / 60 > 1.55);
+    if (!topV && input.touch.sprint && (cy - e.clientY) / 60 > 1.9 && Math.abs(e.clientX - cx) / 60 < 0.9) { stick.classList.add('lock-armed'); } else stick.classList.remove('lock-armed');
   };
   stick.addEventListener('pointermove', move);
   const end = (e) => { if (e.pointerId !== sid) return; sid = null; const arm = stick.classList.contains('lock-armed'); stick.classList.remove('lock-armed', 'lock-near'); if (arm && e.type === 'pointerup') { setLock(true); return; } knob.style.transform = ''; input.touch.mx = input.touch.mz = 0; input.touch.sprint = false; stick.classList.remove('sprint'); };
   stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
 
+  // 27/11 b (pedido dele): analogico DIREITO visivel no Galinheiro (so aparece com body.top-view). Inclinou = mira pra la (o cursor vai
+  // a 6 m nessa direcao, main.js); na borda = atira tambem (igual o esquerdo: borda = corre). Soltou = o cursor fica onde estava
+  const stickR = el('div', 'stick stick-r'); const knobR = el('i'); stickR.appendChild(knobR); root.appendChild(stickR); stickR.dataset.hid = 'stickR';
+  let rid = null, rcx = 0, rcy = 0;
+  const rMove = (e) => {
+    if (e.pointerId !== rid) return;
+    let dx = (e.clientX - rcx) / 60, dy = (e.clientY - rcy) / 60; const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; }
+    knobR.style.transform = `translate(${dx * 50}px, ${dy * 50}px)`;
+    input.touchAimX = l > 0.15 ? dx : 0; input.touchAimY = l > 0.15 ? dy : 0;
+    const f = input.touch.fireR ? l > 0.75 : l > 0.88; // folga pra nao piscar o tiro na borda
+    if (f && !input.touch.fireR) input.edges.add('FIRE');
+    input.touch.fireR = f; stickR.classList.toggle('firing', f);
+  };
+  stickR.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); rid = e.pointerId; stickR.setPointerCapture(rid); const r = stickR.getBoundingClientRect(); rcx = r.left + r.width / 2; rcy = r.top + r.height / 2; rMove(e); });
+  stickR.addEventListener('pointermove', rMove);
+  const rEnd = (e) => { if (e.pointerId !== rid) return; rid = null; knobR.style.transform = ''; input.touchAimX = input.touchAimY = 0; input.touch.fireR = false; stickR.classList.remove('firing'); };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stickR.addEventListener(ev, rEnd);
+
   // resto da tela direita = olhar
   let lid = null, lx = 0, ly = 0;
   root.addEventListener('pointerdown', (e) => {
     if (e.target !== root || e.clientX < innerWidth * 0.4) return; // 08/11 (pedido dele: a camera travava): dedo novo sempre assume o olhar, mesmo com um antigo perdido
-    lid = e.pointerId; lx = e.clientX; ly = e.clientY;
+    lid = e.pointerId; lx = e.clientX; ly = e.clientY; input.aimX0 = e.clientX; input.aimY0 = e.clientY; input.touchAimX = input.touchAimY = 0; // 27/11: Galinheiro mira pelo arrasto (analogico de toque)
   });
-  root.addEventListener('pointermove', (e) => { if (e.pointerId !== lid) return; { const dx = (e.clientX - lx) * 1.4, dy = (e.clientY - ly) * 1.4; input.lookX += dx; input.lookY += dy; input.touchLookX += dx; input.touchLookY += dy; } lx = e.clientX; ly = e.clientY; });
-  const lend = (e) => { if (e.pointerId === lid) lid = null; };
+  root.addEventListener('pointermove', (e) => { if (e.pointerId !== lid) return; { const dx = (e.clientX - lx) * 1.4, dy = (e.clientY - ly) * 1.4; input.lookX += dx; input.lookY += dy; input.touchLookX += dx; input.touchLookY += dy; } input.touchAimX = Math.max(-1, Math.min(1, (e.clientX - input.aimX0) / 70)); input.touchAimY = Math.max(-1, Math.min(1, (e.clientY - input.aimY0) / 70)); lx = e.clientX; ly = e.clientY; });
+  const lend = (e) => { if (e.pointerId === lid) { lid = null; input.touchAimX = input.touchAimY = 0; } };
   root.addEventListener('pointerup', lend); root.addEventListener('pointercancel', lend);
   // dedo perdido (fim do toque que nunca chegou aqui): primeiro dedo de um toque novo = os antigos ja sairam; a janela ve todo fim de toque
   input.touchAbort?.abort(); const AC = input.touchAbort = new AbortController(), O = { capture: true, signal: AC.signal };
-  const lost = () => { lid = null; fireId = null; input.touch.fire = false; if (sid !== null) end({ pointerId: sid }); };
+  const lost = () => { lid = null; fireId = null; input.touch.fire = false; input.touchAimX = input.touchAimY = 0; if (sid !== null) end({ pointerId: sid }); if (rid !== null) rEnd({ pointerId: rid }); };
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.isPrimary) lost(); }, O);
   addEventListener('pointerup', lend, O); addEventListener('pointercancel', lend, O);
   addEventListener('blur', lost, { signal: AC.signal }); document.addEventListener('visibilitychange', lost, { signal: AC.signal });

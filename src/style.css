@@ -200,6 +200,17 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 .cross i:nth-child(1) { bottom: var(--g); } .cross i:nth-child(2) { top: var(--g); }
 .cross i:nth-child(3), .cross i:nth-child(4) { height: 4px; width: 11px; top: -2px; }
 .cross i:nth-child(3) { right: var(--g); } .cross i:nth-child(4) { left: var(--g); }
+/* 25/11 (pedido dele): correndo, a mira vira uma setinha pra cima (estilo Battlefront). Os bracos de cima/baixo e o ponto somem;
+   os dois laterais giram e se encontram no meio formando o ^. So transform/opacity (sem layout), volta sozinho ao parar */
+.cross i, .cross .xd, .cross .xr { transition: transform .2s cubic-bezier(.3, .7, .2, 1), opacity .16s ease; }
+.cross.run i:nth-child(1), .cross.run i:nth-child(2), .cross.run .xd, .cross.run .xr { opacity: 0; transform: scale(.2); }
+.cross.run i:nth-child(3), .cross.run i:nth-child(4) { display: block !important; background: var(--xc, var(--paper)) !important; border: 0 !important; border-radius: 1px; filter: none !important; height: 2px; width: 10px; box-sizing: border-box; }
+/* um contorno so pra setinha inteira (25/11: borda por perna cruzava no bico e parecia sobreposto) */
+.cross.run { filter: drop-shadow(1px 0 0 var(--ink)) drop-shadow(-1px 0 0 var(--ink)) drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink)); } /* 11 px com a borda: a conta do bico abaixo depende disso */
+.cross.run i:nth-child(3), .cross.run i:nth-child(4) { left: -0.5px; right: auto; top: -4px; transform-origin: 0.5px 1px; } /* 26/11 (bug dele: pontas soltas e pra fora): os dois bracos giram em volta do MESMO ponto (bico em 0,-3), sem depender do --g */
+.cross.run i:nth-child(3) { transform: rotate(138deg); }
+.cross.run i:nth-child(4) { transform: rotate(42deg); }
+@media (prefers-reduced-motion: reduce) { .cross i, .cross .xd, .cross .xr { transition: none; } }
 .hitmark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; --hm: var(--paper); pointer-events: none; }
 .hitmark i { position: absolute; left: -2.5px; top: -7px; width: 5px; height: 14px; border-radius: 3px; background: var(--hm); box-shadow: 0 0 0 1.5px var(--ink); transform-origin: 50% 100%; translate: 0 -6px; transform: rotate(45deg) translateY(-9px); }
 .hitmark i:nth-child(3) { transform: rotate(135deg) translateY(-9px); } .hitmark i:nth-child(4) { transform: rotate(225deg) translateY(-9px); } .hitmark i:nth-child(5) { transform: rotate(315deg) translateY(-9px); }
@@ -526,7 +537,52 @@ body.touchmode .kit { display: none; }
 }
 
 /* ---------- carregando: intertitulo de cinema mudo ---------- */
-#loading { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--ink); padding: 16px; }
+/* 25/11 (pedido dele): botao do tutorial da primeira vez, colado no Jogar; contorno de tinta pontilhado girando chama o olho sem piscar */
+.bill-item.tut-first { position: relative; background: var(--paper); color: var(--ink); border: 3px dashed var(--ink); text-align: left; }
+.bill-item.tut-first span { display: flex; flex-direction: column; gap: 2px; }
+.bill-item.tut-first b { font-family: var(--display); font-weight: 400; font-size: 1.05em; line-height: 1.05; }
+.bill-item.tut-first small { font-weight: 700; font-size: 12px; color: var(--graphite); }
+.bill-item.tut-first svg { color: var(--red, #a83a2c); }
+.bill-item.tut-first:hover, .bill-item.tut-first:focus-visible { border-style: solid; }
+@media (prefers-reduced-motion: no-preference) { .bill-item.tut-first { animation: tutNudge 2.8s ease-in-out infinite; } }
+@keyframes tutNudge { 0%, 82%, 100% { transform: none; } 88% { transform: rotate(-1.2deg); } 94% { transform: rotate(1deg); } }
+.lm-rot { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--graphite); max-width: 60ch; }
+/* 25/11: pinturas de destaque animadas: triangulinho de 'tocando' no canto da miniatura */
+.swatch.st { position: relative; }
+.swatch.st .pf-anim { position: absolute; right: 2px; bottom: 2px; width: 0; height: 0; border-left: 7px solid var(--paper); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; filter: drop-shadow(0 0 1.5px var(--ink)); }
+/* 25/11: amostra das camisas da Ranked com o metal (nao a cor lisa) */
+.lk-it.sw[data-id='#a8692f'] { background: radial-gradient(circle at 30% 30%, #c98a4a 0 18%, transparent 30%), repeating-linear-gradient(35deg, #7a4520 0 3px, #a8692f 3px 6px) !important; }
+.lk-it.sw[data-id='#d9dde2'] { background: linear-gradient(135deg, #8d939a, #f4f6f8 45%, #a9aeb4 55%, #e9ecef) !important; }
+.lk-it.sw[data-id='#f2c94c'] { background: conic-gradient(from 20deg, #b8862a, #ffe9a0, #d9a23a, #fff4c4, #b8862a) !important; }
+/* 25/11 (pedido dele): palco das Granadas/Sequencias. Cartazes de papel com sombra de tinta, o desenho grande do item e um holofote
+   em cima; entram um depois do outro (uma vez, ao trocar). Fica na faixa do palco, acima das cartas */
+.stk-stage { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(980px, calc(100% - 32px)); height: clamp(170px, 34vh, 300px); display: flex; justify-content: center; align-items: center; gap: clamp(10px, 2.4vw, 28px); pointer-events: none; z-index: 2; }
+.stg-post { position: relative; margin: 0; flex: 0 1 220px; height: 100%; max-height: 270px; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 8px 8px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 12px 12px; text-align: center; animation: stgIn .45s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i) * 90ms); }
+.stg-post::before { content: ''; position: absolute; inset: -40px -20px auto; height: 70%; background: radial-gradient(ellipse at 50% 0, rgba(255, 236, 190, .55), transparent 70%); z-index: -1; }
+.stg-tag { position: absolute; top: -13px; background: var(--red); color: var(--paper); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 12px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+.stg-ico { width: clamp(64px, 11vh, 112px); height: auto; flex: 0 0 auto; }
+.stg-post figcaption { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.stg-post b { font-family: var(--display); font-weight: 400; font-size: clamp(18px, 2.4vh, 24px); line-height: 1.05; }
+.stg-post small { font-size: 12.5px; line-height: 1.3; color: var(--graphite); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stg-empty { color: var(--paper); font-weight: 800; }
+@keyframes stgIn { from { opacity: 0; transform: translateY(18px) rotate(-2deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stg-post { animation: none; } }
+@media (max-width: 720px) { .stk-stage { top: 56px; height: 150px; gap: 8px; } .stg-post { padding: 10px 6px 8px; box-shadow: 5px 5px 0 var(--ink); } .stg-post small { display: none; } }
+body.touchmode .stk-stage { height: 130px; }
+#loading { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--ink); padding: 16px; overflow: hidden; }
+/* 25/11 (pedido dele): foto do mapa ao fundo, andando devagar (zoom + deslize); granulado de pelicula e cantos escuros por cima */
+.ld-photo { position: absolute; inset: 0; overflow: hidden; background: var(--ink); contain: strict; }
+.ld-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s ease; will-change: transform, opacity; transform: scale(1.04) translate3d(0, 0, 0); }
+.ld-photo img.on { opacity: .9; }
+.ld-photo img.pan { animation: ldPan 4.2s linear both; }
+/* tom de cinema e cantos escuros: camada PARADA por cima (filter animado redesenhava a tela toda a cada quadro) */
+.ld-photo .ld-tone { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 38%, rgba(20,18,16,.72) 100%), rgba(70,52,30,.12); }
+@keyframes ldPan { from { transform: scale(1.04) translate3d(-1.2%, .6%, 0); } to { transform: scale(1.13) translate3d(1.2%, -.8%, 0); } }
+#loading .ld-card { position: relative; z-index: 1; }
+.ld-tip.in { animation: ldTipIn .45s ease-out both; }
+@keyframes ldTipIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ld-tipn { margin: -12px 0 14px; font-size: 13px; font-weight: 800; color: var(--graphite); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .ld-photo img.pan { animation: none; } .ld-tip.in { animation: none; } }
 .ld-card {
   width: min(640px, 100%); text-align: center; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; padding: 30px 34px 26px; position: relative;
   box-shadow: 0 0 0 6px var(--paper), 0 0 0 10px var(--ink), 0 0 0 16px var(--paper), 0 0 0 18px var(--ink);
@@ -1005,6 +1061,16 @@ body.touchmode .feed li:nth-child(n+4) { display: none; }
 .bomb-bar .bb { display: none; width: 220px; height: 16px; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); overflow: hidden; }
 .bomb-bar.busy .bb { display: block; }
 .bomb-bar .bb i { display: block; height: 100%; background: var(--red); }
+/* 26/11 noite (pedido dele): Roubo ao Trem. Pavio queimando: listras andando dentro da barra e faisca na ponta; desarmar = azul (fio).
+   A largura desliza (transition) entre um snapshot e outro; listra e faisca so mexem em transform/background (barra pequena) */
+.bomb-bar.tr .bb { width: 260px; height: 20px; border-radius: 12px; overflow: visible; position: relative; box-shadow: 3px 4px 0 var(--ink); }
+.bomb-bar.tr .bb i { position: relative; border-radius: 8px; transition: width .16s linear; background: repeating-linear-gradient(-45deg, var(--red) 0 10px, #e2604f 10px 20px); background-size: 28px 100%; animation: trFuse .5s linear infinite; }
+.bomb-bar.tr.defuse .bb i { background: repeating-linear-gradient(-45deg, #2f5b8a 0 10px, #4f7fb3 10px 20px); background-size: 28px 100%; }
+.bomb-bar.tr .bb i::after { content: ''; position: absolute; right: -9px; top: 50%; width: 18px; height: 18px; margin-top: -9px; background: radial-gradient(circle, #fff6c2 0 25%, #ffc24a 26% 50%, transparent 52%); animation: trSpark .18s steps(2) infinite; }
+.bomb-bar.tr.defuse .bb i::after { background: radial-gradient(circle, #ffffff 0 22%, #9fd0ff 23% 48%, transparent 50%); }
+@keyframes trFuse { to { background-position: 28px 0; } }
+@keyframes trSpark { 50% { transform: scale(1.35) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .bomb-bar.tr .bb i, .bomb-bar.tr .bb i::after { animation: none; } }
 .bomb-tag { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-family: var(--body); font-weight: 800; font-size: 13px; color: var(--paper); background: var(--red); border: 2.5px solid var(--ink); border-radius: 20px; padding: 3px 12px; }
 .bomb-tag[hidden] { display: none; }
 body.touchmode .bomb-tag { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 60px); }
@@ -5182,9 +5248,12 @@ body.pf-open #pause { visibility: hidden; }
 
 /* 19/11 (pedido dele): Preto no Branco (hardcore). Tela limpa como no COD: so o placar fica. Sai vida, municao, armas, minimapa,
    bussola, mira, killfeed, dicas de tecla, sequencias e marcadores. Fica: placar, marca de acerto, direcao do dano, luneta e avisos */
-body.hc #hud .hud-bl, body.hc #hud .hud-br, body.hc #hud .radar, body.hc #hud #kit, body.hc #hud #compass, body.hc #hud #cross,
-body.hc #hud #feed, body.hc #hud #streaks, body.hc #hud #objMarkers, body.hc #hud #ammoAlert, body.hc #hud #reloadRing, body.hc #hud #fieldHud,
+body.hc #hud .hud-bl > :not(#streaks), body.hc #hud .hud-br, body.hc #hud .radar, body.hc #hud #kit, body.hc #hud #compass, body.hc #hud #cross,
+body.hc:not(.hc-obj) #hud #objMarkers, body.hc #hud #ammoAlert, body.hc #hud #reloadRing, body.hc #hud #fieldHud,
 body.hc #hud #ammoFx, body.hc #hud .nade-warn { display: none !important; }
+/* 25/11 (pedido dele): a fileira de sequencias so aparece na hora que algo fica pronto pra puxar (hud.js controla o hidden/opacity) */
+body.hc #hud #streaks { margin: 0 0 8px 4px; }
+body.hc #hud .hud-bl { pointer-events: none; } /* 25/11: a caixa fica (so a fileira aparece), o resto dela some */
 
 /* 19/11: Pulo do Gato, cronometro embaixo do placar */
 .bh-clock { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 64px); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; padding: 6px 16px 7px; border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); pointer-events: none; }
@@ -5200,10 +5269,10 @@ body.bhop #hud .hud-br, body.bhop #hud #kit, body.bhop #hud #streaks, body.bhop 
    rola por dentro (sem barra; a setinha de descer do arrows.js aparece quando nao cabe) */
 .lb-modes-grid button { display: flex; flex-direction: column; gap: 6px; }
 .md-head { display: flex; align-items: center; gap: 9px; min-height: 46px; flex: none; }
-.lb-modes-grid button:has(.hot-pill, .soon-pill, .blitz-pill) .md-head { padding-right: 46px; }
+.lb-modes-grid button:has(.hot-pill, .soon-pill) .md-head { padding-right: 46px; } /* 27/11 b: a faixa do Blitz/rodizio fica embaixo, nao no canto */
 .md-ico { width: 44px; height: 44px; flex: none; }
 .md-t { display: grid; gap: 1px; min-width: 0; }
-.lb-modes-grid .md-t b { font-size: 16px; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.lb-modes-grid .md-t b { font-size: 16px; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .lb-modes-grid .md-t em { font-size: 11px; line-height: 1.2; }
 .lb-modes-grid .md-desc { flex: 1; min-height: 0; overflow-y: auto; font-size: 12.5px; line-height: 1.32; padding-bottom: 14px; }
 .lb-modes-grid button[aria-checked="true"] .md-ico { filter: drop-shadow(0 0 0 transparent); background: var(--paper); border-radius: 10px; }
@@ -5220,3 +5289,198 @@ body.bhop #hud .hud-br, body.bhop #hud #kit, body.bhop #hud #streaks, body.bhop 
 #smithVeil.on .sv-spin { opacity: .85; transition-delay: .25s; animation: svSpin 1s linear infinite; } /* troca rapida: o loader nem aparece */
 @keyframes svSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #smithVeil.on .sv-spin { animation: none; } }
+
+/* 26/11 (pedido dele): FIGURINHAS. Cartinha de album: papel creme, moldura grossa da cor do nivel (--fc), icone de tinta e o numero do
+   degrau numa etiqueta embaixo. Trancada = cinza e apagada. No fim da partida entram uma por uma com um pulo */
+.fig { position: relative; display: inline-grid; place-items: center; width: 54px; height: 66px; border-radius: 8px; background: var(--paper);
+  border: 4px solid var(--fc, #b87333); box-shadow: 2px 3px 0 var(--ink), inset 0 0 0 2px var(--ink); color: var(--fc, #b87333); }
+.fig svg { width: 38px; height: 38px; margin-top: -8px; }
+.fig b { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); padding: 0 6px; border: 2px solid var(--ink); border-radius: 6px;
+  background: var(--fc, #b87333); color: var(--paper); font: 400 12px/1.25 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 1px 1px 0 var(--ink); }
+.fig.locked { filter: grayscale(1); opacity: .45; }
+.end-figs { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; margin-top: 10px; padding: 8px 10px 14px; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper2, #f4f1e8); }
+.end-figs[hidden] { display: none; }
+.end-figs .ef-t { font: 800 13px var(--body); color: var(--graphite); }
+.end-figs .ef-n { font: 400 22px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.end-figs .ef-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 8px; padding-bottom: 4px; }
+.end-figs .ef-row .fig { animation: figIn .42s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes figIn { from { transform: translateY(14px) scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .end-figs .ef-row .fig { animation: none; } }
+.pf-figs { margin-top: 16px; }
+.pf-figs h4 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font: 400 20px var(--display); }
+.pf-figs h4 small { font: 800 13px var(--body); color: var(--graphite); }
+.pf-figgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 12px; }
+.pf-fig { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; min-width: 0; }
+.pf-fig > span { display: grid; gap: 4px; min-width: 0; }
+.pf-fig > span b { font: 800 13px/1.2 var(--body); overflow-wrap: anywhere; }
+.pf-fig > span small { font: 700 12px var(--body); color: var(--graphite); font-variant-numeric: tabular-nums; }
+
+/* 26/11 (pedido dele): abate final estilo Black Ops 4. Na abertura o cartao do matador (banner com nome e nivel) fica grande do lado,
+   entrando de lado; quando a camera vai pro olho ele volta pro canto de baixo */
+.cine-bnr { transition: transform .5s cubic-bezier(.2, .9, .25, 1), left .5s cubic-bezier(.2, .9, .25, 1), bottom .5s cubic-bezier(.2, .9, .25, 1); transform-origin: 0 100%; }
+body.cine-intro .cine-bnr { left: 6vw; bottom: 40vh; transform: scale(2.1); animation: kcIn .55s cubic-bezier(.2, 1.2, .3, 1) both; }
+body.cine-intro .cine-tag { opacity: 0; }
+@keyframes kcIn { from { opacity: 0; translate: -40px 0; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 700px) { body.cine-intro .cine-bnr { left: 16px; bottom: 30vh; transform: scale(1.4); } }
+@media (prefers-reduced-motion: reduce) { .cine-bnr { transition: none; } body.cine-intro .cine-bnr { animation: none; } }
+
+/* ---------- Visual da arma (26/11, itens 23/24): tela propria. Nome e status saem, a arma cresce no palco,
+   abas em cima da lista e as ferramentas do adesivo em volta da arma (estilo oficina de pintura) ---------- */
+#scr-arsenal #equipBar, #scr-arsenal #statBars { transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+body.vis-mode #scr-arsenal #equipBar { transform: translateY(-14px); opacity: 0; pointer-events: none; }
+body.vis-mode #scr-arsenal #statBars { transform: translateX(24px); opacity: 0; pointer-events: none; visibility: hidden; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s 240ms; }
+body.vis-mode #scr-arsenal .stk-edit { display: none; } /* os controles viraram as ferramentas em volta da arma */
+body.vis-mode #scr-arsenal .vis-tabs { gap: 4px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+body.vis-mode #scr-arsenal .vis-tabs button { min-height: 36px; padding: 4px 14px; font-family: var(--display); font-weight: 400; font-size: 15px; transition: background-color 150ms ease, color 150ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+body.vis-mode #scr-arsenal .vis-tabs button:active:not(:disabled) { transform: scale(0.96); }
+.slot .vis-n { font-style: normal; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 999px; background: var(--ink); color: var(--paper); margin-left: 4px; white-space: nowrap; }
+
+.stk-tools { position: fixed; inset: 0; z-index: 40; pointer-events: none; --stt-top: 96px; --stt-bot: 300px; --stt-mid: calc((var(--stt-top) + 100vh - var(--stt-bot)) / 2); --b: 46px; }
+.stk-tools:not(.on) { visibility: hidden; }
+.stk-tools .stt-g, .stk-tools .stt-hint { position: absolute; opacity: 0; transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), scale 200ms cubic-bezier(0.23, 1, 0.32, 1); scale: 0.95; }
+.stk-tools.on .stt-g, .stk-tools.on .stt-hint { opacity: 1; scale: 1; }
+.stk-tools.on .stt-side { transition-delay: 50ms; }
+.stk-tools .stt-hint { left: 50%; top: var(--stt-top); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 14px; text-wrap: balance; text-align: center; max-width: min(520px, calc(100vw - 32px)); }
+/* esquerda: setas de mover em cruz; direita: girar e tamanho em grade 2x2 + tirar embaixo. Os dois no meio da area livre da arma */
+.stk-tools .stt-g { pointer-events: auto; display: grid; gap: 8px; top: var(--stt-mid); translate: 0 -50%; }
+.stk-tools .stt-move { left: max(16px, 5vw); grid-template-columns: repeat(3, var(--b)); grid-template-areas: '. up .' 'left . right' '. down .'; }
+.stk-tools .stt-move [data-t=up] { grid-area: up; } .stk-tools .stt-move [data-t=left] { grid-area: left; } .stk-tools .stt-move [data-t=right] { grid-area: right; } .stk-tools .stt-move [data-t=down] { grid-area: down; }
+.stk-tools .stt-side { right: max(16px, 5vw); grid-template-columns: repeat(2, var(--b)); }
+.stk-tools .stt-side [data-t=del] { grid-column: 1 / -1; justify-self: center; margin-top: 6px; }
+.stk-tools .stt { position: relative; display: grid; place-items: center; width: var(--b); height: var(--b); padding: 0; margin: 0; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: none; cursor: var(--cur-click); touch-action: none; transition: scale 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease; }
+.stk-tools .stt svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.stk-tools .stt:active { scale: 0.96; }
+.stk-tools .stt.danger { background: #e2513a; color: var(--paper); }
+.stk-tools .stt:focus-visible { outline: 3px solid #ffb21a; outline-offset: 3px; }
+.stk-tools .stt-tip { position: absolute; top: 50%; left: calc(100% + 10px); translate: 0 -50%; display: flex; align-items: center; gap: 6px; width: max-content; padding: 4px 8px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; z-index: 1; opacity: 0; scale: 0.97; transition: opacity 125ms cubic-bezier(0.23, 1, 0.32, 1), scale 125ms cubic-bezier(0.23, 1, 0.32, 1); }
+.stk-tools .stt-side .stt-tip { left: auto; right: calc(100% + 10px); }
+.stk-tools .stt-tip kbd { font: inherit; font-size: 12px; min-width: 20px; padding: 0 5px; border-radius: 5px; background: var(--paper); color: var(--ink); text-align: center; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .stk-tools .stt:hover .stt-tip { opacity: 1; scale: 1; } .stk-tools .stt:hover { background: color-mix(in srgb, var(--paper) 80%, #ffb21a); } .stk-tools .stt.danger:hover { background: #c9402b; } }
+.stk-tools .stt:focus-visible .stt-tip { opacity: 1; scale: 1; }
+@media (hover: none) { .stk-tools .stt-tip { display: none; } }
+@media (max-width: 759px) { .stk-tools { --b: 42px; --stt-top: 64px; } .stk-tools .stt-hint { font-size: 13px; } .stk-tools .stt-g { gap: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  #scr-arsenal #equipBar, #scr-arsenal #statBars, .stk-tools .stt-g, .stk-tools .stt-hint, .stk-tools .stt-tip { transition-property: opacity; }
+  body.vis-mode #scr-arsenal #equipBar, body.vis-mode #scr-arsenal #statBars { transform: none; } .stk-tools .stt-g, .stk-tools .stt-hint, .stk-tools .stt-tip { scale: 1; }
+}
+@media (min-height: 521px) { body.vis-mode #scr-arsenal #pickWrap { height: min(380px, 44vh); } } /* 26/11 (pedido dele J1): aba Visual mais alta, estava apertada */
+body.vis-mode #scr-arsenal .vis-tabs { position: sticky; top: 0; z-index: 3; background: var(--paper); padding-top: 4px; margin-top: -4px; } /* J2: abas sempre a vista, a lista rola por baixo */
+
+/* 26/11 noite (pedido dele): Mercado Negro fechado, faixa Em breve torta em cima da banca */
+.bm-soon-tag { justify-self: start; margin: 4px 0 6px; padding: 6px 18px; font-family: var(--display); font-size: clamp(20px, 2.6vw, 30px); color: var(--bm-paper); background: var(--bm-red); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 5px 0 #000; transform: rotate(-3deg); animation: bmSoonSway 2.6s ease-in-out infinite; }
+@keyframes bmSoonSway { 50% { transform: rotate(2deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .bm-soon-tag { animation: none; } }
+
+/* 27/11: Galinheiro (camera de cima): a mira do centro some; o cursor virtual (main.js TOP) mostra onde o tiro vai */
+body.top-view #cross { display: none; }
+#topCur { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 30; border: 3px solid #faf8f2; border-radius: 50%; box-shadow: 0 0 0 2px #141210, inset 0 0 0 2px #141210; will-change: transform; }
+#topCur::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #a83a2c; box-shadow: 0 0 0 2px #141210; }
+/* 27/11: Galinheiro: o marcador de acerto sai no cursor (main.js poe --tcx/--tcy) */
+body.top-view #hitmark { left: var(--tcx, 50%); top: var(--tcy, 50%); position: fixed; }
+body.top-view .kill-tags { left: calc(var(--tcx, 50%) + 46px); top: calc(var(--tcy, 50%) - 14px); } /* 27/11: Galinheiro: cartao de abate do lado do cursor */
+/* 27/11 b (pedido dele): recarga no cursor (o anel envolve o ponteiro) e o aviso de municao logo abaixo dele */
+body.top-view #reloadRing { position: fixed; left: var(--tcx, 50%); top: var(--tcy, 50%); }
+body.top-view #ammoAlert { position: fixed; left: var(--tcx, 50%); top: calc(var(--tcy, 50%) + 40px); }
+/* 27/11 b (pedido dele): celular no Galinheiro = dois analogicos. O direito (mira; na borda atira) fica no canto do polegar direito
+   e os botoes que valem nesse modo em volta dele, sem encostar. Sai o que nao serve de cima: atirar/mirar soltos, atirar da esquerda,
+   mira de 45, inspecionar, respirar, sequencia, marcar e o "mais" (granada, faca e equipamento ficam sempre a vista) */
+.stick-r { display: none; }
+body.top-view #touch .stick-r { display: block; left: auto; right: calc(max(20px, env(safe-area-inset-right)) + 24px); bottom: calc(max(0px, env(safe-area-inset-bottom)) + 28px); }
+.stick-r.firing { border-color: var(--red); box-shadow: 0 0 0 4px rgba(168,58,44,.45); }
+.stick-r.firing i { background: var(--red); }
+body.top-view #touch .stick .sprint-lock { display: none; }
+body.top-view #touch .tbtn.fire, body.top-view #touch .tbtn.ads, body.top-view #touch .tbtn.adsfire, body.top-view #touch .tbtn.fireL,
+body.top-view #touch .tbtn.canted, body.top-view #touch .tbtn.inspect, body.top-view #touch .tbtn.breath, body.top-view #touch .tbtn.streak,
+body.top-view #touch .tbtn.ping, body.top-view #touch .tbtn.more { display: none !important; }
+body.top-view #touch .tbtn.frag, body.top-view #touch .tbtn.flash, body.top-view #touch .tbtn.melee { display: grid !important; }
+body.top-view #touch .tbtn.field, body.top-view #fieldHud, body.top-view #streaks { display: none !important; } /* 27/11 b: Galinheiro sem equipamento de campo e sem sequencia */
+/* volta do analogico direito (ocupa 24 a 174 px da direita e 28 a 178 px de baixo): fileira de baixo a esquerda dele, coluna de cima */
+body.top-view #touch .tbtn.jump   { right: calc(max(20px, env(safe-area-inset-right)) + 190px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 14px) !important; width: 58px !important; height: 58px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.crouch { right: calc(max(20px, env(safe-area-inset-right)) + 256px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 14px) !important; width: 54px !important; height: 54px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.reload { right: calc(max(20px, env(safe-area-inset-right)) + 190px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 84px) !important; width: 54px !important; height: 54px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.use    { right: calc(max(20px, env(safe-area-inset-right)) + 256px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 84px) !important; width: 58px !important; height: 58px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.swap   { right: calc(max(20px, env(safe-area-inset-right)) + 14px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 50px !important; height: 50px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.frag   { right: calc(max(20px, env(safe-area-inset-right)) + 70px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 48px !important; height: 48px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.flash  { right: calc(max(20px, env(safe-area-inset-right)) + 124px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 48px !important; height: 48px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.melee  { right: calc(max(20px, env(safe-area-inset-right)) + 178px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 48px !important; height: 48px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.field  { right: calc(max(20px, env(safe-area-inset-right)) + 232px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 48px !important; height: 48px !important; left: auto !important; top: auto !important; }
+body.top-view #touch .tbtn.gadget { right: calc(max(20px, env(safe-area-inset-right)) + 286px) !important; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 196px) !important; width: 48px !important; height: 48px !important; left: auto !important; top: auto !important; }
+/* 27/11 b: caido no Galinheiro = o cursor apaga (nao atira) */
+body.top-view.is-down #topCur { opacity: .3; }
+
+/* 27/11 b (pedido dele): rodizio de modos e mapas. Carimbo igual ao do evento (girado pro outro lado) e nota com a linha do tempo:
+   agora em destaque, as proximas trocas embaixo, o que fica sempre no ar em letra menor. Seletor de modos: selo "Da semana" */
+.rot-stamp { transform: rotate(-8deg); color: var(--ink); }
+.rot-stamp:hover, .rot-stamp:focus-visible, .rot-stamp[aria-expanded="true"] { transform: rotate(-2deg) scale(1.06); }
+.rot-stamp small { text-transform: capitalize; }
+.rot-note { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: none; }
+.rot-note::-webkit-scrollbar { display: none; }
+.rot-note ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.rot-note li { display: grid; gap: 1px; padding: 6px 0 6px 12px; border-left: 3px solid var(--graphite, #7a766e); }
+.rot-note li.live { border-left-color: var(--red); }
+.rot-note li em { font-style: normal; font-weight: 800; font-size: 11px; color: var(--graphite, #7a766e); text-transform: capitalize; }
+.rot-note li.live em { color: var(--red); }
+.rot-note li span { font-family: var(--display); font-size: 15px; line-height: 1.15; }
+.rot-note li small { font-size: 11px; color: var(--graphite, #7a766e); }
+.rot-note .rot-fixed { margin: 10px 0 0; font-size: 11px; line-height: 1.35; color: var(--graphite, #7a766e); }
+#lbModesGrid .rot-pill { background: var(--paper); color: var(--ink); }
+#lbModesGrid .rot-pill.wk { background: var(--red); color: var(--paper); }
+/* 27/11 b: "N jogando agora" no cartao de modo (bolinha vermelha de ao vivo + numero) */
+.lb-modes-grid .md-live { display: flex; align-items: center; gap: 5px; font: 800 11px/1.2 var(--body); color: var(--red); }
+.lb-modes-grid .md-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+/* 27/11 b: Calendario do Advento. Carimbo vermelho igual aos outros; porta pronta pulsa devagar, aberta mostra o presente */
+.adv-stamp { color: var(--red); transform: rotate(6deg); }
+.adv-stamp.has { animation: advPulse 1.8s ease-in-out infinite; }
+@keyframes advPulse { 50% { transform: rotate(6deg) scale(1.07); } }
+.adv-note { width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: none; }
+.adv-note::-webkit-scrollbar { display: none; }
+.adv-note > span { display: block; font-size: 12px; margin-top: 2px; }
+.adv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.adv-door { aspect-ratio: 1; display: grid; place-content: center; justify-items: center; gap: 1px; padding: 2px; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--graphite, #7a766e); font: inherit; cursor: default; }
+.adv-door b { font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1; }
+.adv-door small { font-size: 8px; line-height: 1.1; text-align: center; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.adv-door.ready { background: var(--red); color: var(--paper); cursor: pointer; animation: advPulse2 1.6s ease-in-out infinite; }
+.adv-door.ready:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.adv-door.open { background: #f2ead8; color: var(--ink); }
+@keyframes advPulse2 { 50% { transform: scale(1.06); } }
+.adv-msg { min-height: 1.2em; margin: 8px 0 0; font-weight: 800; font-size: 13px; color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .adv-stamp.has, .adv-door.ready { animation: none; } }
+
+/* ===== NATAL (27/11 b, src/natalhud.js; body.natal de 1/12 a 6/1 e sempre no localhost) =====
+   Destaque: pisca-pisca no topo do cartaz. Quieto: neve na borda, touca no "R", Jogar de bengala, neve na municao */
+body.natal .xmas-snow { position: absolute; left: -6px; right: -6px; top: -12px; width: calc(100% + 12px); height: 26px; z-index: 3; pointer-events: none; }
+body.natal .xmas-lights { display: block; position: relative; width: 100%; height: 30px; margin: -4px 0 -26px; pointer-events: none; overflow: visible; } /* pendura na linha do perfil; a margem negativa nao empurra o titulo */
+body.natal .xmas-lights .xb-glass { fill: var(--c); opacity: .55; animation: xbOn 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -0.37s); }
+@keyframes xbOn { 0%, 100% { opacity: .5; } 45%, 60% { opacity: 1; } }
+body.natal .title span:first-child { position: relative; }
+body.natal .xmas-hat { position: absolute; left: -0.16em; top: -0.42em; width: 0.62em; height: 0.54em; transform: rotate(-16deg); pointer-events: none; filter: drop-shadow(3px 3px 0 rgba(20,18,16,.55)); }
+body.natal .bill-item.play svg { background: repeating-linear-gradient(-45deg, var(--red) 0 5px, #f7f4ec 5px 10px); }
+body.natal .bill-item.play svg path { stroke: var(--ink); stroke-width: 1.6px; paint-order: stroke fill; }
+body.natal #hud .ammo { position: relative; }
+body.natal #hud .ammo::before { content: ""; position: absolute; left: -4px; right: -4px; top: -9px; height: 12px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 10px 12px 0 0; background: #f7f4ec; clip-path: polygon(0 100%, 0 40%, 12% 10%, 30% 35%, 48% 0, 66% 30%, 84% 8%, 100% 40%, 100% 100%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { body.natal .xmas-lights .xb-glass { animation: none; opacity: .9; } }
+
+/* 27/11 (pedido dele, print da loja do Fortnite): trilho de secoes da Loja. Coluna propria na esquerda (nada sobreposto),
+   presa no meio da altura enquanto rola; bolinha cheia = secao na tela; setas pra secao anterior/proxima */
+.shop { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.shop-main { min-width: 0; }
+.shop-rail { position: sticky; top: 50%; transform: translateY(-50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; border: 2px solid rgba(255,255,255,.14); border-radius: 999px; background: rgba(5,10,20,.55); }
+.sr-dots { list-style: none; margin: 0; padding: 2px 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.sr-dot { position: relative; display: block; width: 12px; height: 12px; padding: 0; border: 2px solid rgba(255,255,255,.72); border-radius: 50%; background: transparent; cursor: pointer; transition: transform .15s ease-out, background-color .15s ease-out; }
+.sr-dot::before { content: ''; position: absolute; inset: -7px; } /* area de toque de 26 px */
+.sr-dot:hover { border-color: #ffe68a; }
+.sr-dot.on { background: #fff; border-color: #fff; transform: scale(1.3); }
+.sr-dot:focus-visible, .sr-arrow:focus-visible { outline: 3px solid #ffe68a; outline-offset: 3px; }
+.sr-tip { position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); padding: 3px 9px; border-radius: 7px; background: var(--ink); color: #fff; font-family: var(--display); font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.sr-dot:hover .sr-tip, .sr-dot:focus-visible .sr-tip { opacity: 1; }
+.sr-arrow { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper, #fff); box-shadow: 2px 2px 0 var(--ink); cursor: pointer; }
+.sr-arrow svg { width: 18px; height: 18px; fill: var(--ink); }
+.sr-arrow:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.sr-arrow:not(:disabled):active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+@media (prefers-reduced-motion: reduce) { .sr-dot, .sr-tip { transition: none; } }
+@media (max-width: 640px) { .shop { grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; } .sr-dot { width: 10px; height: 10px; } .sr-arrow { width: 20px; height: 20px; } .sr-arrow svg { width: 15px; height: 15px; } .sr-tip { display: none; } }
+/* 27/11 (pedido dele): no popup do pacote os itens aparecem um por vez, acompanhando a peca da previa */
+.sp-gives.one > li:not(.on) { display: none; }
+.sp-gives.one > li.on { animation: spPillIn .22s ease-out; }
+@keyframes spPillIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-gives.one > li.on { animation: none; } }

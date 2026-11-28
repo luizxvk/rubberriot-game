@@ -246,7 +246,66 @@ def m_el_coroa():  # Coroa Elite: placa violeta com uma coroa dourada em cima e 
         sph(0.04, (x, 0.52 if i == 1 else 0.47, 0), 'e0301e' if i == 1 else 'f4ecd6', seg=8)
     screen(0.72, 0.34, (0, -0.12, 0.082))
 
-MODELS = {'despertador': m_despertador, 'radio': m_radio, 'letreiro': m_letreiro, 'tv': m_tv, 'dinamite': m_dinamite, 'caveira': m_caveira,
+# ---------- 27/11 (pedido dele): 2 por pacote da Loja (Estelar, Natalino, Marmore, Madeira), tema e desenho proprios ----------
+def m_painel():  # Painel de Missao: console inclinado cinza com botoes coloridos, alavanca e a tela da contagem regressiva
+    box(0.92, 0.6, 0.3, (0, -0.06, 0), '5f6468', 0.04, rot=(-0.25, 0, 0))
+    box(0.8, 0.12, 0.34, (0, 0.3, -0.02), '3a3f44', 0.03)
+    for i, c in enumerate(('e0301e', 'ffd23a', '37d16a', '4a9dff')): cyl(0.045, 0.05, (-0.3 + i * 0.2, 0.2, 0.12), c, rot=(-0.25 + math.pi / 2 - math.pi / 2, 0, 0), v=12)
+    box(0.05, 0.05, 0.3, (0.38, -0.32, 0.18), INK, 0.01, rot=(0.5, 0, 0)); sph(0.06, (0.38, -0.25, 0.32), 'e0301e', seg=10)
+    screen(0.6, 0.26, (-0.06, -0.12, 0.16), rot=(-0.25, 0, 0))
+
+def m_observatorio():  # Observatorio: cupula branca com fenda e o tubo saindo, base cilindrica; a contagem num letreiro na base
+    cyl(0.5, 0.5, (0, -0.25, 0), 'd0cbc0', rot=(math.pi / 2, 0, 0), v=32)
+    sph(0.5, (0, 0.02, 0), 'f2ead8', seg=24); o = cur(); cut_half(o, axis=1, keep_pos=True, at=0.0)
+    box(0.12, 0.5, 0.3, (0, 0.24, 0.3), '1c2038', 0.01, rot=(0.6, 0, 0))
+    cyl(0.07, 0.5, (0, 0.42, 0.36), '6e6a64', rot=(0.75, 0, 0), v=12)
+    box(0.7, 0.2, 0.04, (0, -0.3, 0.27), '1c2038', 0.01)
+    screen(0.6, 0.16, (0, -0.3, 0.292))
+
+def m_lareira():  # Lareira: tijolos vermelhos, consolo de madeira com duas meias penduradas; a contagem e o fogo da boca
+    box(0.96, 0.84, 0.3, (0, 0, -0.05), 'a33a26', 0.03)
+    box(1.1, 0.1, 0.36, (0, 0.38, 0.0), '7a4a24', 0.02)
+    box(0.56, 0.42, 0.06, (0, -0.12, 0.1), INK, 0.01)
+    for x, c in ((-0.32, 'd4141a'), (0.32, '1d8c3f')): box(0.12, 0.22, 0.05, (x, 0.22, 0.2), c, 0.02); box(0.14, 0.07, 0.05, (x + 0.04, 0.11, 0.2), c, 0.02)
+    screen(0.5, 0.36, (0, -0.12, 0.132))
+
+def m_treno():  # Treno: caixa vermelha com borda dourada e dois patins curvos; a contagem na lateral
+    box(0.92, 0.42, 0.36, (0, 0.06, 0), 'c8382c', 0.05)
+    box(0.96, 0.06, 0.4, (0, 0.29, 0), 'e0b13a', 0.02)
+    for z in (-0.12, 0.12):
+        box(1.0, 0.04, 0.04, (0, -0.3, z), 'e0b13a', 0.01)
+        tor(0.12, 0.025, (0.52, -0.18, z), 'e0b13a', rot=(math.pi / 2, 0, 0), maj=16, mino=6)
+        for x in (-0.28, 0.28): box(0.04, 0.16, 0.04, (x, -0.21, z), 'e0b13a', 0.01)
+    screen(0.72, 0.28, (0, 0.04, 0.182))
+
+def m_pedestal():  # Pedestal de Museu: bloco de marmore claro com moldura e a plaquinha de latao com a contagem
+    box(0.7, 0.86, 0.5, (0, 0, -0.06), 'efece4', 0.03)
+    box(0.82, 0.1, 0.58, (0, 0.46, -0.06), 'd8d3c8', 0.03); box(0.82, 0.1, 0.58, (0, -0.46, -0.06), 'd8d3c8', 0.03)
+    box(0.56, 0.28, 0.03, (0, 0.05, 0.2), 'b8862b', 0.01)
+    screen(0.5, 0.22, (0, 0.05, 0.218))
+
+def m_obelisco():  # Obelisco: agulha de pedra cinza-rosa com ponta dourada sobre base de degraus; contagem na face da base
+    box(0.74, 0.18, 0.5, (0, -0.4, -0.06), 'b9a8a2', 0.02)
+    box(0.56, 0.14, 0.4, (0, -0.25, -0.06), 'c9b8b2', 0.02)
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.2, radius2=0.12, depth=0.62, location=(0, 0.13, -0.06), rotation=(-math.pi / 2, 0, math.pi / 4)); put(cur(), 'd8c8c2', 0.01)
+    cone(0.12, 0.0, 0.14, (0, 0.5, -0.06), 'e0b13a', rot=(-math.pi / 2, 0, 0), v=4)
+    screen(0.6, 0.14, (0, -0.4, 0.192))
+
+def m_cuco():  # Cuco: casinha de madeira com telhado, passarinho na janelinha e pinhas penduradas; a contagem no mostrador
+    box(0.62, 0.62, 0.3, (0, -0.06, 0), '8a5a2b', 0.03)
+    for s in (-1, 1): box(0.48, 0.07, 0.36, (s * 0.2, 0.36, 0), '5a3a1a', 0.02, rot=(0, 0, s * -0.62))
+    box(0.14, 0.12, 0.04, (0, 0.18, 0.16), INK, 0.005); sph(0.05, (0, 0.18, 0.2), 'ffd23a', seg=8)
+    for x in (-0.12, 0.12): cyl(0.008, 0.26, (x, -0.5, 0), INK, rot=(math.pi / 2, 0, 0), v=6); cone(0.04, 0.025, 0.11, (x, -0.66, 0), '6b4729', rot=(math.pi / 2, 0, 0), v=8)
+    screen(0.44, 0.44, (0, -0.1, 0.152), round_=True)
+
+def m_barril():  # Barril: aduelas de carvalho com dois aros de ferro; a contagem marcada a fogo na tampa da frente
+    cyl(0.42, 0.7, (0, 0, -0.1), 'a8703a', rot=(0, 0, 0), v=28, smooth=True)
+    for zz in (0.12, -0.32): tor(0.43, 0.025, (0, 0, zz), '3a3633', rot=(0, 0, 0))
+    cyl(0.36, 0.02, (0, 0, 0.25), 'c9955a', v=28)
+    screen(0.58, 0.58, (0, 0, 0.262), round_=True)
+
+MODELS = {'painel': m_painel, 'observatorio': m_observatorio, 'lareira': m_lareira, 'treno': m_treno, 'pedestal': m_pedestal, 'obelisco': m_obelisco, 'cuco': m_cuco, 'barril': m_barril,
+          'despertador': m_despertador, 'radio': m_radio, 'letreiro': m_letreiro, 'tv': m_tv, 'dinamite': m_dinamite, 'caveira': m_caveira,
           'ferradura': m_ferradura, 'tinta': m_tinta, 'trofeu': m_trofeu, 'bigorna': m_bigorna, 'fliperama': m_fliperama, 'engrenagem': m_engrenagem,
           'xerife': m_xerife, 'taximetro': m_taximetro, 'cartola': m_cartola,
           'el_cofre': m_el_cofre, 'el_brasao': m_el_brasao, 'el_coroa': m_el_coroa}

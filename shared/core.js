@@ -1,8 +1,9 @@
 // Nucleo da partida. Mesmo codigo no solo (navegador) e no multiplayer (node).
 // send(to, msg): to = id do cliente ou null pra todos.
+import { rotFilter, modeFilter } from './rotation.js'; // 25/11: rotacao semanal de mapas
 import { isDivTag, botDivTag } from './divisions.js'; // divisoes (16/11)
-import { CONV_RANGE, BR, AMMO, FIELD, WEAPONS, GUN_LADDER, ggPickLadder, SPAWN_KIT, MODES, BOT_HP, MAX_PLAYERS, TEAM_MAX, TEAM_MAX_BLITZ, BLITZ_MAX, BLITZ_MAPS, BLITZ_BASE, HC_BASE, HC, GADGETS, gadgetOf, SKILLS, SKILL_SLOTS, BLAST, hasSkill, PRIMARIES, NADES, STREAKS, STREAK_FREE, pickStreaks, INFECT, BOMB, BLUEPRINTS, botSkill, bodyTrait, bpMods, botBody, WSKINS, LETHALS, TACTICALS, isSilenced , SOON_MODES } from './weapons.js';
-import { getMap, MAP_IDS as ALL_MAPS, MODE_MAP, ESCORT_MAPS, HEIST_ONLY, PVE_ONLY, BIG_OBJ_ONLY, BIG_OBJ_MODES, mapAllows, mapFitsMode, BHOP_MAPS, SMUGGLE_MAPS, TRAIN_MAPS, BOMB_SITES, propBoxes, moveBody, raycast, hasLOS, wallSpan, matchRules, clampArena, headroom } from './map.js';
+import { RPG, PROJ, CONV_RANGE, BR, AMMO, FIELD, WEAPONS, GUN_LADDER, ggPickLadder, SPAWN_KIT, MODES, BOT_HP, MAX_PLAYERS, TEAM_MAX, TEAM_MAX_BLITZ, BLITZ_MAX, BLITZ_MAPS, BLITZ_BASE, HC_BASE, HC, GADGETS, gadgetOf, SKILLS, SKILL_SLOTS, BLAST, hasSkill, PRIMARIES, NADES, STREAKS, STREAK_FREE, STREAK_SKY_PAIR, pickStreaks, INFECT, BOMB, BLUEPRINTS, botSkill, bodyTrait, bpMods, botBody, WSKINS, LETHALS, TACTICALS, isSilenced , SOON_MODES } from './weapons.js';
+import { getMap, DEV_MAPS, MAP_IDS as ALL_MAPS, MODE_MAP, ESCORT_MAPS, HEIST_ONLY, PVE_ONLY, BIG_OBJ_ONLY, BIG_OBJ_MODES, mapAllows, mapFitsMode, BHOP_MAPS, SMUGGLE_MAPS, TRAIN_MAPS, BOMB_SITES, propBoxes, moveBody, raycast, hasLOS, wallSpan, matchRules, clampArena, headroom } from './map.js';
 import { navPath, floorAt, standable, roomy, hop, lowAt, freeNear, warmNav } from './nav.js';
 import { CAR, carsInit, carsTick, carEnter, carExit, carsSnap, seatPos, carDamage } from './cars.js';
 import { cleanLook, DANCE_IDS } from './looks.js';
@@ -35,6 +36,11 @@ const MATCH_TIME = 480;
 const RESPAWN = 2.6;
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+// 26/11 noite: sequencias no ar/no chao como alvo (centro e raio da esfera de acerto; o cliente usa a casca do modelo)
+const BLIMP_R = { blimp: 4.5, heli: 3, sentry: 1.3, beacon: 0.8 };
+const MILK_T = 3; // Leite Turbinado: segundos pra encher vida e colete
+const blimpCenter = (b) => b.kind === 'sentry' ? [b.pos[0], b.pos[1] + 1, b.pos[2]] : b.kind === 'beacon' ? [b.pos[0], b.pos[1] + 0.4, b.pos[2]] : b.pos;
+const streakRange = (wpn, w) => (wpn === 'special' ? 260 : (w.range || 260)) + 10; // Especial tem alcance de 45 m contra gente; no ceu o dirigivel fica a 28 m de altura
 const rnd = (a, b) => a + Math.random() * (b - a);
 // menor distancia entre o trecho de voo a->b e o corpo (eixo vertical do pe ate 1,7 m): projetil rapido nao atravessa
 function segToBody(a, b, feet) {
@@ -46,24 +52,24 @@ function segToBody(a, b, feet) {
 const AUTO_POOL = { ctf: ['fronteira', 'vila', 'deserto', 'becos', 'feira', 'largo', 'xilindro'], dom: ['vila', 'fronteira', 'deserto', 'becos', 'feira', 'largo', 'xilindro'], escort: ['bonde', 'apito', 'cortejo'], smuggle: SMUGGLE_MAPS,
   ffa: ['fabrica', 'xilindro'], tdm: ['vila', 'xilindro'], gungame: ['estaleiro', 'xilindro'], infect: ['refinaria', 'xilindro'] }; // 13/11: Xilindro entra no sorteio dos modos dele
 const MAP_MODES_BLOCK = (id) => !mapAllows(id, 'blitz'); // mapa com lista propria nunca entra no blitz
-const autoMap = (mode) => { const L = AUTO_POOL[mode]; return L ? L[Math.floor(Math.random() * L.length)] : MODE_MAP[mode]; };
+const autoMap = (mode) => { const L0 = AUTO_POOL[mode], L = L0 && rotFilter(L0); return L ? L[Math.floor(Math.random() * L.length)] : MODE_MAP[mode]; }; // 25/11: so os mapas da rotacao da semana
 // opcoes do host no lobby: em que modos a meta e o tempo valem (o resto tem regra propria)
 const PATHS_PER_TICK = 3;
 const GUN_DROP_T = 10;    // s que a arma largada fica no chao
 const TEAM_SWAP_CD = 360; // 6 min entre trocas de time no meio da partida
 const DOM_RATE = 0.25;    // pontos por segundo de cada zona da dominacao
-const SPAWN_PROT = 2.8;   // s de escudo ao nascer (08/11, pedido dele: era 1,8)
+const SPAWN_PROT = 0.8;   // s de escudo ao nascer (27/11 b, pedido dele: 0,8 s; era 2,8 desde 08/11)
 const AFK_PLAY = 120, AFK_LOBBY = 480; // s parado ate sair da sala
 const STREAK_GAP = 4; // s de folga entre uma sequencia acabar e a proxima poder entrar
 const BOT_YIELD = 8; // s que o bot espera com a sala livre quando um jogador tem sequencia guardada (vez dos jogadores, 03/11)
-export const LIMIT_MODES = ['ffa', 'tdm', 'pnb', 'blitz', 'blitz_ctf', 'blitz_dom', 'ctf', 'dom', 'bomb'];
-export const TIME_MODES = ['ffa', 'tdm', 'pnb', 'blitz', 'blitz_ctf', 'blitz_dom', 'gungame', 'ctf', 'dom', 'infect'];
-export const MAP_IDS = ['vila', 'fabrica', 'fronteira', 'estaleiro', 'refinaria', 'ilha', 'deserto', 'becos', 'feira', 'largo', 'xilindro', 'telhados', 'picadeiro', 'caixotes', 'montagem', 'nanquim']; // deserto (04/11): sem ele a escolha caia em auto e a seta do lobby dava voltas
+export const LIMIT_MODES = ['ffa', 'tdm', 'pnb', 'pnb_ffa', 'pnb_ctf', 'pnb_dom', 'blitz', 'blitz_ctf', 'blitz_dom', 'ctf', 'dom', 'bomb'];
+export const TIME_MODES = ['ffa', 'tdm', 'pnb', 'pnb_ffa', 'pnb_ctf', 'pnb_dom', 'blitz', 'blitz_ctf', 'blitz_dom', 'gungame', 'ctf', 'dom', 'infect'];
+export const MAP_IDS = ['paodemel' /* 27/11 b: Vila Pao de Mel (Natal) */, 'vila', 'fabrica', 'fronteira', 'estaleiro', 'refinaria', 'ilha', 'deserto', 'becos', 'feira', 'largo', 'xilindro', 'telhados', 'picadeiro', 'caixotes', 'montagem', 'nanquim']; // deserto (04/11): sem ele a escolha caia em auto e a seta do lobby dava voltas
 // kit de sequencias do bot (03/11): uma de cada faixa, sorteada; as grandes novas entram aqui
 const BOT_BIG = ['plane', 'train', 'bomber', 'hand'];
-const BOT_KIT = [['uav', 'milk', 'talc'], ['anvil', 'rpg', 'blimp', 'anvline', 'sentry', 'sentry'], ['plane', 'train', 'blimp'], ['bomber', 'hand', 'nuke']];
+const BOT_KIT = [['uav', 'milk', 'talc'], ['anvil', 'blimp', 'anvline', 'sentry', 'sentry'], ['plane', 'train', 'blimp', 'heli'], ['bomber', 'hand', 'nuke']];
 function botStreakKit() { return pickStreaks([...new Set(BOT_KIT.map(l => l[Math.floor(Math.random() * l.length)]))]); }
-const MAP_OK = (m) => typeof m === 'string' && m !== 'ilha' && (MAP_IDS.includes(m) || ESCORT_MAPS.includes(m) || HEIST_ONLY.includes(m) || PVE_ONLY.includes(m)); // escolha valida da sala (a lista de cima nao tem os mapas de trilho: 02/11 a escolta nunca trocava)
+const MAP_OK = (m) => typeof m === 'string' && m !== 'ilha' && (DEV_MAPS.includes(m) /* 27/11: laboratorio do dev */ || MAP_IDS.includes(m) || ESCORT_MAPS.includes(m) || HEIST_ONLY.includes(m) || PVE_ONLY.includes(m)); // escolha valida da sala (a lista de cima nao tem os mapas de trilho: 02/11 a escolta nunca trocava)
 
 // granada: saida da mao e um passo da fisica. O servidor e a linha tracejada do cliente usam os mesmos,
 // entao o tracejado cai onde a granada cai de verdade
@@ -136,8 +142,10 @@ export class Core {
     this.blitz = BLITZ_BASE[mode] ? mode : false; // blitz (id do modo): regras de base (mata-mata/bandeira/dominacao), 24 vagas, so mapa grande
     this.hc = HC_BASE[mode] ? mode : false; // 19/11: Preto no Branco (hardcore), regras do Mata-Mata
     this.borArt = mode === 'arte'; // Noite dos Borroes: Arte-Final (armas do Arsenal, ate a onda escolhida)
-    this.mode = this.duo || this.bounce ? 'br' : this.blitz ? BLITZ_BASE[this.blitz] : this.hc ? HC_BASE[this.hc] : this.borArt ? 'borroes' : MODES[mode] ? mode : 'ffa';
+    this.borTop = mode === 'galinheiro'; // 27/11: Galinheiro = mesma noite (ondas, pontos, portas, chefoes), camera de cima no cliente
+    this.mode = this.duo || this.bounce ? 'br' : this.blitz ? BLITZ_BASE[this.blitz] : this.hc ? HC_BASE[this.hc] : this.borArt || this.borTop ? 'borroes' : MODES[mode] ? mode : 'ffa';
     this.cfg = MODES[this.modeId()];
+    if (this.mode === 'borroes') this.mut = null; // 27/11 b (pedido dele): evento de fim de semana nao vale na Noite dos Borroes (nem Arte-Final e Galinheiro)
     if (this.blitz) bots = Math.max(bots | 0, BLITZ_MAX - 1); // sala rapida de blitz ja nasce cheia (12x12 desde 07/11)
     if (this.mode === 'bhop') bots = 0; // Pulo do Gato: bot nao faz percurso
     { const bz = BLITZ_MAPS.filter(id => !BIG_OBJ_ONLY.includes(id) || BIG_OBJ_MODES.includes(BLITZ_BASE[mode] || mode)); if (this.blitz && !bz.includes(map)) map = bz[Math.floor(Math.random() * bz.length)]; }
@@ -207,7 +215,10 @@ export class Core {
     if (this.mode === 'br') brInit(this);
     this.esc = null; if (this.mode === 'escort') escInit(this);
     this.heist = null; if (this.mode === 'heist' || this.mode === 'smuggle' || this.mode === 'trem') heistInit(this); // Contrabando (04/11): mesmo motor do Cofre
-    this.night = this.mode !== 'borroes' && this.tod === 'night'; // 07/11 (pedido dele): o host escolhe Dia ou Noite no lobby (linha Horario)
+    // 26/11 noite (pedidos dele): clima dinamico (o padrao): a partida comeca de dia ou de noite (sorteio) e vai escurecendo/clareando
+    // ate o fim (dk 0 dia .. 1 noite, no snapshot). Infectado e sempre de noite
+    this.dyn = this.mode !== 'borroes' && this.mode !== 'infect' && (this.tod || 'dyn') === 'dyn' ? { fromNight: Math.random() < 0.5, t: 0, dur: Math.max(180, this.timeLimit || 420) } : null;
+    this.night = this.mode === 'infect' || (this.mode !== 'borroes' && (this.tod === 'night' || !!this.dyn?.fromNight)); // 07/11 (pedido dele): o host escolhe Dia ou Noite no lobby (linha Horario)
     if (this.bor) for (const p of [...this.players.values()]) if (p.mob) this.players.delete(p.id); // viloes da noite passada saem
     this.bor = null; if (this.mode === 'borroes') borInit(this);
     this.nades = []; this.anvils = []; this.blimps = []; this.uavs = []; this.talcs = []; this.nukes = []; this.streakGap = 0; this.botNukes = 0; this.botBig = {}; fieldReset(this); strikeReset(this); this.rockets = [];
@@ -225,6 +236,14 @@ export class Core {
     }
   }
 
+  // virada de rodada (25/11, pedido dele): tudo que estava no ar da rodada anterior some (dirigivel, sentinela, bigornas,
+  // avioes, granadas, fumaca, fogo, poca, molas). As sequencias guardadas (p.ready) continuam pra usar na rodada nova.
+  clearRoundFx() {
+    this.nades = []; this.anvils = []; this.blimps = []; this.uavs = []; this.talcs = []; this.nukes = []; this.rockets = [];
+    this.smokes = []; this.burns = []; this.goos = []; this.springs = []; this.holes = [];
+    this.streakGap = 0; this.botNukes = 0; this.botBig = {}; strikeReset(this);
+  }
+
   // ---------- plantar a bomba: rodadas ----------
   newRound() {
     this.roundN++;
@@ -240,7 +259,7 @@ export class Core {
     const atk = [...this.players.values()].filter(p => p.team === 'red');
     const carrier = atk.length ? atk[Math.floor(Math.random() * atk.length)] : null;
     this.bomb = { state: carrier ? 'carried' : 'dropped', carrier: carrier ? carrier.id : null, pos: carrier ? [...carrier.pos] : [0, 0, 0], site: null, t: 0, prog: 0, actor: null, goal: Math.random() < 0.5 ? 'A' : 'B' };
-    this.nades = []; this.anvils = []; this.blimps = []; this.uavs = []; this.talcs = []; this.nukes = []; this.streakGap = 0; this.botNukes = 0; this.botBig = {}; fieldReset(this); strikeReset(this);
+    this.clearRoundFx(); fieldReset(this);
     if (this.roundN > 1) this.freezeT = COUNT_IN;
     this.event({ k: 'round', n: this.roundN, carrier: this.bomb.carrier });
   }
@@ -447,8 +466,8 @@ export class Core {
     this.bounce = mode === 'bounce';
     this.blitz = BLITZ_BASE[mode] ? mode : false;
     this.hc = HC_BASE[mode] ? mode : false;
-    this.borArt = mode === 'arte';
-    this.mode = this.duo || this.bounce ? 'br' : this.blitz ? BLITZ_BASE[this.blitz] : this.hc ? HC_BASE[this.hc] : this.borArt ? 'borroes' : mode;
+    this.borArt = mode === 'arte'; this.borTop = mode === 'galinheiro';
+    this.mode = this.duo || this.bounce ? 'br' : this.blitz ? BLITZ_BASE[this.blitz] : this.hc ? HC_BASE[this.hc] : this.borArt || this.borTop ? 'borroes' : mode;
     this.cfg = MODES[mode];
     let map = MAP_OK(m.map) ? m.map : 'auto';
     if (this.blitz && map !== 'auto' && !BLITZ_MAPS.includes(map)) map = 'auto';
@@ -471,15 +490,16 @@ export class Core {
     this.wantBots = Math.max(0, Math.min(this.cap() - 1, this.wantBots));
     if (this.mode === 'borroes') this.wantBots = Math.min(3, this.wantBots); // noite: no maximo 4 no time
     if (this.mode === 'bhop') this.wantBots = 0; // 19/11 (pedido dele): Pulo do Gato e so de jogador, nunca bot (trocar o modo no lobby mantinha os bots)
-    if (m.tod === 'day' || m.tod === 'night') this.tod = m.tod; // horario do Roubo ao Cofre (07/11)
+    if (m.tod === 'day' || m.tod === 'night' || m.tod === 'dyn') this.tod = m.tod; // horario do Roubo ao Cofre (07/11)
     if ([0.7, 1, 1.35].includes(m.difficulty)) { this.difficulty = m.difficulty; this.skill = botSkill(m.difficulty); }
     this.limitPick = Number.isFinite(m.limit) ? Math.max(0, Math.min(500, m.limit | 0)) : 0;
     this.timePick = Number.isFinite(m.time) ? Math.max(0, Math.min(1800, m.time | 0)) : 0;
     // rankeada tambem em sala de amigos (02/11, pedido dele): o host liga nos modos competitivos; trocar pra outro modo desliga
     if ('ranked' in m && this.useLobby) this.ranked = !!m.ranked; // sala publica (sem lobby) nao muda
-    if (!RANKED_MODES.includes(mode)) this.ranked = false;
+    if (!RANKED_MODES.includes(this.modeId())) this.ranked = false;
     if (this.ranked) this.mut = null;
     if ('mut' in m) this.mut = !this.ranked && EVENTS[m.mut] ? m.mut : null; // evento de fim de semana
+    if (this.mode === 'borroes') this.mut = null; // 27/11 b: noite (PvE) sem evento
     // times do zero no modo novo (bomba/infectado/dupla tem regra propria de lado)
     this.infStarted = false;
     // gente fica no time em que estava quando o modo novo tambem e de times (02/11: editar modo/mapa embaralhava
@@ -497,7 +517,7 @@ export class Core {
     this.event({ k: 'cfg' });
   }
 
-  modeId() { return this.duo ? 'duo' : this.bounce ? 'bounce' : this.borArt ? 'arte' : this.blitz || this.hc || this.mode; }
+  modeId() { return this.duo ? 'duo' : this.bounce ? 'bounce' : this.borArt ? 'arte' : this.borTop ? 'galinheiro' : this.blitz || this.hc || this.mode; }
   cap() { return this.blitz ? BLITZ_MAX : MAX_PLAYERS; } // vagas da sala (blitz 24)
   // Bate-Volta: ainda da pra renascer? (ate a fase `until` da iris)
   bounceOpen() { return this.bounce && !!this.zone && this.zone.phase + (this.zone.state === 'shrink' ? 1 : 0) < BR.bounce.until + 1 && this.zone.phase < BR.bounce.until; }
@@ -507,9 +527,9 @@ export class Core {
     const atual = this.modeId();
     // battle royale e bate-volta sao os dois na ilha: depois de um deles a proxima sai em outro mapa
     const ilha = this.M.id === 'ilha';
-    const modos = (this.ranked ? RANKED_MODES : QUICK_MODES).filter(m => m !== atual && !(ilha && (m === 'br' || m === 'bounce')));
+    const modos = modeFilter((this.ranked && !this.useLobby ? RANKED_QUEUE : this.ranked ? RANKED_MODES : QUICK_MODES).filter(m => m !== atual && !(ilha && (m === 'br' || m === 'bounce')))); // 27/11 b: so os modos do rodizio (fixos + especial da semana + fim de semana)
     const mode = modos[Math.floor(Math.random() * modos.length)];
-    const mapas = MAP_IDS.filter(id => id !== 'ilha' && !ESCORT_MAPS.includes(id) && id !== this.M.id && !PVE_ONLY.includes(id) && !HEIST_ONLY.includes(id) && mapAllows(id, MODES[mode]?.base || mode) && !(mode.startsWith('blitz') && MAP_MODES_BLOCK(id)) && (!BIG_OBJ_ONLY.includes(id) || BIG_OBJ_MODES.includes(MODES[mode]?.base || mode.replace('blitz_', '')))); // a Ladeira so serve a escolta (configure forca)
+    const mapas = rotFilter(MAP_IDS).filter(id => id !== 'ilha' && !ESCORT_MAPS.includes(id) && id !== this.M.id && !PVE_ONLY.includes(id) && !HEIST_ONLY.includes(id) && mapAllows(id, MODES[mode]?.base || mode) && !(mode.startsWith('blitz') && MAP_MODES_BLOCK(id)) && (!BIG_OBJ_ONLY.includes(id) || BIG_OBJ_MODES.includes(MODES[mode]?.base || mode.replace('blitz_', '')))); // a Ladeira so serve a escolta (configure forca)
     this.configure({ mode, map: mode === 'br' || mode === 'heist' || mode === 'smuggle' || mode === 'trem' ? 'auto' : mapas[Math.floor(Math.random() * mapas.length)] });
   }
 
@@ -731,6 +751,8 @@ export class Core {
     // bate-volta: todo mundo entra caindo do ceu (paraquedas); `drop` abre a janela do dano de queda
     { const bc = !this.bounce && this.mode !== 'br' && this.blimps.find(b => b.kind === 'beacon' && b.owner === p.id); if (bc) { p.pos = [bc.pos[0] + 0.6, bc.pos[1], bc.pos[2]]; this.event({ k: 'beaconSpawn', id: p.id, pos: bc.pos }); } } // sinalizador: renasce nele
     if (this.bounce) { p.pos[1] = y + BR.bounce.dropH; p.drop = 30; p.chute = false; p.air = true; p.dropAt = [x, z]; } // dropAt: o ponto espalhado sorteado (bot cai ali)
+    // 27/11 (pedido dele): Laboratorio do Dev = bot e boneco-alvo parado numa fileira (z 38, a cada 3 m), virado pro sul (onde a gente nasce), sempre no mesmo lugar
+    if (p.bot && this.M?.id === 'devlab') { const i = [...this.players.values()].filter(o => o.bot).indexOf(p); p.pos = [-14 + (i % 12) * 3, 0, 38 + Math.floor(i / 12) * 4]; p.yaw = Math.PI; }
     p.hp = p.bot && !this.bor ? BOT_HP : 100; // noite: bot e parceiro, vida cheia
     { const hk = EV(this.mut)?.hp; if (hk && !this.bor) p.hp = Math.round(p.hp * hk); } // evento Tanque/Casca de Ovo (08/11)
     if (this.hc) p.hp = Math.round(p.hp * HC.hp); // Preto no Branco: metade da vida
@@ -738,7 +760,7 @@ export class Core {
     p.flameFuel = GADGETS.gd_flame.fuel; p.ubShells = GADGETS.gd_shot.shells; p.ubT = 0; // gadget cheio ao nascer
     if (p.losBase) { p.los = p.losBase; p.losBase = null; this.event({ k: 'lo', id: p.id, los: p.los, tracer: p.tracer }); } // largou a arma pega do chao
     p.protUntil = this.mode === 'br' || this.mode === 'bomb' ? 0 : (this.clock || 0) + SPAWN_PROT; // escudo de nascimento (02/11): SPAWN_PROT sem levar dano; atirar desliga
-    if (this.mode !== 'br' && p.field === 'vest') p.armor = FIELD.vest.armor; else if (this.mode !== 'br') p.armor = 0; // colete de campo: nasce vestido
+    if (this.mode !== 'br' && p.field === 'vest' && !this.borTop) p.armor = FIELD.vest.armor; else if (this.mode !== 'br') p.armor = 0; // colete de campo: nasce vestido
     // a barra do equipamento continua de onde estava (enche por pontos)
     const xn = hasSkill(p, 'bolso') ? SKILLS.bolso.nades : 0; // bolso fundo
     p.nades = { frag: 1 + xn, flash: 1 + xn };
@@ -753,7 +775,7 @@ export class Core {
       p.owned = new Set([prim, 'pistol', 'melee']); p.wpn = prim;
     }
     else if (this.mode === 'br') { brSpawn(this, p); if (this.bounce && p.deaths > 0) { p.owned.add('pistol'); p.wpn = 'pistol'; } } // renasceu: volta com pistola
-    else if (this.bor && !this.borArt) { p.owned = new Set(['pistol', 'melee']); p.wpn = 'pistol'; } // Rascunho: todo mundo so com a Estalo; o resto se compra
+    else if (this.bor && !this.borArt) { p.owned = new Set(['pistol', 'melee']); p.wpn = 'pistol'; if (this.borTop) { p.skills = []; p.field = null; p.streaks = []; p.ready = []; } } // Rascunho: todo mundo so com a Estalo; o resto se compra
     else if (this.mode === 'bhop') { p.owned = new Set(['melee']); p.wpn = 'melee'; p.nades = { frag: 0, flash: 0 }; p.skills = []; p.armor = 0; p.protUntil = 0; bhReset(this, p, false); } // Pulo do Gato: so a faca, sem skill nem granada
     else if (p.bot) {
       // 03/11 (pedido dele): bots com mais variedade, sniper tambem; e o MODELO da arma muda (corpo sorteado), nao so a
@@ -878,7 +900,7 @@ export class Core {
         if (this.waitLoad?.delete(id) && !this.waitLoad.size) this.startCountdown();
         break;
       }
-      case 'field': if (this.mode !== 'bhop') fieldUse(this, p, m); break; // Pulo do Gato: sem equipamento de campo
+      case 'field': if (this.mode !== 'bhop' && !this.borTop) fieldUse(this, p, m); break; // Pulo do Gato: sem equipamento de campo
       case 'holeUse': fieldHoleUsed(this, p, m); break;
       case 'respawn': {
         if (!p.alive && p.respawnT <= 0) p.wantSpawn = true;
@@ -902,6 +924,7 @@ export class Core {
         p.lethal = LETHALS.includes(m.lethal) ? m.lethal : 'frag'; p.tactical = TACTICALS.includes(m.tactical) && (p.ulvl || p.lvl || 1) >= (NADES[m.tactical].lvl || 0) ? m.tactical : 'flash'; // aba Granadas (04/11)
         p.field = FIELD[m.field] && (p.ulvl || p.lvl || 1) >= FIELD[m.field].lvl ? m.field : null;
         p.streaks = pickStreaks(m.streaks); // sequencias que ele escolheu no Arsenal (02/11) // equipamento de campo
+        if (this.borTop) { p.skills = []; p.field = null; p.streaks = []; } // 27/11 b (pedido dele): Galinheiro sem skill, sem equipamento de campo e sem sequencia
         p.tracer = typeof m.tracer === 'string' && /^[a-z]{2,10}$/.test(m.tracer) ? m.tracer : 'chalk';
         // mexeu na classe/armas no lobby depois de dar pronto: volta pra nao pronto (tem que confirmar de novo)
         const sig = JSON.stringify([p.primary, p.los, p.skills, p.field, p.tracer]);
@@ -1000,15 +1023,10 @@ export class Core {
         if (owner && !this.enemies(p, owner)) return;
         if (m.wpn !== p.wpn && m.wpn !== p.lastWpn) return;
         const eye = [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
-        if (Math.sqrt(dist2(eye, f.pos)) > (w.range || 260) + 10 || !hasLOS(this.M, eye, f.pos)) return;
-        const dmg = Math.min(m.dmg, w.dmg * (w.pellets || 1) * 1.5, Math.max(0, p.budget));
+        if (Math.sqrt(dist2(eye, f.pos)) > streakRange(m.wpn, w) || !hasLOS(this.M, eye, f.pos)) return;
+        const dmg = this.streakShotDmg(p, m, w);
         if (dmg <= 0) return;
-        p.budget -= dmg; f.hp -= dmg;
-        if (f.hp <= 0) {
-          this.crafts = this.crafts.filter(x => x !== f); this.streakGap = 0;
-          this.event({ k: 'blimpDown', id: p.id, owner: f.owner, pos: f.pos.slice(), plane: 1 });
-          p.score += 100;
-        }
+        p.budget -= dmg; this.hurtCraft(f, dmg, p);
         break;
       }
       case 'hitBlimp': { // tiro no dirigivel inimigo: enche de furo ate estourar
@@ -1016,18 +1034,12 @@ export class Core {
         if (!b || !w || w.melee || !p.alive || p.down > 0 || !Number.isFinite(m.dmg) || m.dmg <= 0) return;
         if (owner && !this.enemies(p, owner)) return;
         if (m.wpn !== p.wpn && m.wpn !== p.lastWpn) return;
-        const eye = [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
-        const bp = b.kind === 'sentry' ? [b.pos[0], b.pos[1] + 1, b.pos[2]] : b.kind === 'beacon' ? [b.pos[0], b.pos[1] + 0.4, b.pos[2]] : b.pos;
-        if (Math.sqrt(dist2(eye, bp)) > (w.range || 260) + 10 || !hasLOS(this.M, eye, bp)) return;
-        const dmg = Math.min(m.dmg, w.dmg * (w.pellets || 1) * 1.5, Math.max(0, p.budget));
+        const eye = [p.pos[0], p.pos[1] + 1.5, p.pos[2]], bp = blimpCenter(b);
+        if (Math.sqrt(dist2(eye, bp)) > streakRange(m.wpn, w) || !hasLOS(this.M, eye, bp)) return;
+        const dmg = this.streakShotDmg(p, m, w);
         if (dmg <= 0) return;
         p.budget -= dmg;
-        b.hp -= dmg;
-        if (b.hp <= 0) {
-          this.blimps = this.blimps.filter(x => x !== b); if (b.kind !== 'sentry') this.streakGap = 0; // some e libera a proxima sequencia na hora
-          this.event({ k: 'blimpDown', id: p.id, owner: b.owner, pos: bp, sentry: b.kind === 'sentry' || b.kind === 'beacon' ? 1 : undefined, beacon: b.kind === 'beacon' ? 1 : undefined });
-          if (b.kind === 'sentry' || b.kind === 'beacon') p.score += 50;
-        }
+        this.hurtBlimp(b, dmg, p);
         break;
       }
       case 'hitAbx': { // tiro na caixa de municao inimiga: as mesmas conferencias do tiro no dirigivel
@@ -1086,7 +1098,7 @@ export class Core {
         abxTake(this, p, m.id);
         break;
       case 'streak':
-        if (p.alive && this.mode !== 'bhop') this.useStreak(p, m.kind);
+        if (p.alive && this.mode !== 'bhop' && !this.borTop) this.useStreak(p, m.kind);
         break;
       case 'pass': // Contrabando: passa o caixote (a mira vem junto; o yaw do servidor pode estar um tick atras)
         if (Number.isFinite(m.yaw)) p.yaw = m.yaw;
@@ -1117,6 +1129,15 @@ export class Core {
           this.event({ k: 'shot', id, o: m.o, e: m.e, wpn: 'ubshot' });
         }
         break;
+      case 'proj': { // Especiais (25/11): XM25 / Besta. O cliente manda so a direcao; o servidor confere o modelo e a cadencia e voa
+        const body = this.bodyOf(p, 'special'), pk = body && bodyTrait(body).proj, P = pk && PROJ[pk];
+        if (!P || p.wpn !== 'special' || !p.alive || p.down > 0 || !Array.isArray(m.d) || m.d.length !== 3 || !m.d.every(Number.isFinite)) return;
+        if ((this.clock || 0) - (p.projAt ?? -99) < P.gap * 0.9) return; p.projAt = this.clock || 0; p.protUntil = 0;
+        const d = norm(m.d), pos = [p.pos[0] + d[0] * 0.8, p.pos[1] + 1.45 + d[1] * 0.8, p.pos[2] + d[2] * 0.8];
+        this.rockets.push({ id: this.seq++, owner: p.id, pos, d, v: [d[0] * P.speed, d[1] * P.speed, d[2] * P.speed], kind: pk, t: P.life, from: [...pos] });
+        this.event({ k: 'projOut', id: p.id, pos, kind: pk });
+        break;
+      }
       case 'rocket': // Bazuca: o cliente manda so a direcao; o foguete voa aqui
         if (p.alive && !(p.down > 0) && p.owned.has('rpg') && p.rpgLeft > 0 && Array.isArray(m.d) && m.d.length === 3 && m.d.every(Number.isFinite)) this.fireRocket(p, norm(m.d));
         break;
@@ -1150,7 +1171,17 @@ export class Core {
     const chest = [v.pos[0], v.pos[1] + (hb ? hb.h * 0.55 : 1.1), v.pos[2]], head = [v.pos[0], v.pos[1] + (hb ? hb.head : 1.6), v.pos[2]];
     const am = this.ammoOf(p, m.wpn), A = am ? AMMO[am] : {};
     let wallK = 1;
-    if (!hasLOS(this.M, eye, chest) && !hasLOS(this.M, eye, head)) {
+    // 20/11 b (hotfix, log dele: TODO tiro recusado era 'parede' na van/cofre do Cofre e nas portas do Trem): o cliente testa o raio
+    // da bala saindo da camera e o servidor testava so 2 linhas do olho fixo. Agora vale qualquer linha livre (olho em pe/camera/agachado
+    // ate pe, peito e cabeca). Se so obstaculo que MEXE tapa (van, cofre, trem, bonde: o cliente ve o estado ~100 ms atrasado), aceita e anota
+    const eyes = [eye, [p.pos[0], p.pos[1] + 1.7, p.pos[2]], [p.pos[0], p.pos[1] + 1.0, p.pos[2]]], tgts = [chest, head, [v.pos[0], v.pos[1] + 0.4, v.pos[2]]];
+    const sees = (M) => { for (const e of eyes) for (const t of tgts) if (hasLOS(M, e, t)) return true; return false; };
+    let clear = sees(this.M);
+    if (!clear && ((this.M.dyn && this.M.dyn.length) || this.M._trOpen)) {
+      clear = sees({ __proto__: this.M, dyn: null, boxes: this.M._trOpen || this.M.boxes });
+      if (clear && !p.bot && (this.clock || 0) - (p.movAt ?? -9) > 1 && ((p.movAt = this.clock || 0), true)) this.flag(p, 'tiroMovel', { wpn: m.wpn, v: v.id, map: this.M.id, mode: this.mode, eye: eye.map(x => Math.round(x * 10) / 10), at: v.pos.map(x => Math.round(x * 10) / 10) });
+    }
+    if (!clear) {
       // perfurante: passa por parede fina, com menos dano
       const spC = wallSpan(this.M, eye, chest), spH = wallSpan(this.M, eye, head), sp = spC.sum <= spH.sum ? spC : spH;
       if (am !== 'ap' || sp.sum > A.pierce) return this.hitRej(p, v, m, 'parede', { eye: eye.map(x => Math.round(x * 10) / 10), at: v.pos.map(x => Math.round(x * 10) / 10) });
@@ -1203,7 +1234,8 @@ export class Core {
   }
 
   // ---------- combate ----------
-  enemies(a, b) { return a !== b && (!this.cfg.teams || a.team !== b.team); }
+  // 27/11 (pedido dele): no Laboratorio do Dev o bot e boneco-alvo sem time: qualquer um acerta
+  enemies(a, b) { return a !== b && (!this.cfg.teams || a.team !== b.team || (this.M?.id === 'devlab' && (a.bot || b.bot))); }
 
   damage(v, a, dmg, wpn, head, burn = false) {
     if (this.over || this.freezeT > 0 || !v.alive || !Number.isFinite(dmg) || this.mode === 'bhop') return; // Pulo do Gato: ninguem machuca ninguem
@@ -1537,7 +1569,7 @@ export class Core {
 
   // ---------- Bazuca (03/11, pedido dele) ----------
   fireRocket(p, d) {
-    const S = STREAKS.rpg;
+    const S = RPG;
     p.rpgLeft--; p.protUntil = 0;
     const pos = [p.pos[0] + d[0] * 0.9, p.pos[1] + 1.45 + d[1] * 0.9, p.pos[2] + d[2] * 0.9];
     this.rockets.push({ id: this.seq++, owner: p.id, pos, d, t: S.life });
@@ -1545,7 +1577,7 @@ export class Core {
     if (p.rpgLeft <= 0) p.rpgTake = 0.7; // ultimo foguete: a bazuca some da mao logo depois
   }
   tickRockets(dt) {
-    const S = STREAKS.rpg;
+    const S = RPG;
     for (const p of this.players.values()) {
       if (p.rpgTake > 0 && (p.rpgTake -= dt) <= 0) { p.owned.delete('rpg'); p.rpgLeft = 0; if (p.wpn === 'rpg') p.wpn = p.owned.has(p.rpgPrev) ? p.rpgPrev : [...p.owned][0] || 'melee'; this.event({ k: 'take', id: p.id, wpn: 'rpg' }); }
       // bot com bazuca: mira no alvo que esta vendo e dispara (um foguete a cada 1,4 s)
@@ -1555,7 +1587,9 @@ export class Core {
       }
     }
     for (let i = this.rockets.length - 1; i >= 0; i--) {
-      const r = this.rockets[i], step = S.speed * dt;
+      const r = this.rockets[i], P = r.kind && PROJ[r.kind];
+      if (P) { r.v[1] -= P.grav * dt; const sp = Math.hypot(...r.v); r.d = [r.v[0] / sp, r.v[1] / sp, r.v[2] / sp]; } // especiais: a gravidade curva o voo
+      const step = (P ? Math.hypot(...r.v) : S.speed) * dt;
       r.t -= dt;
       let end = step, victim = null;
       const hit = raycast(this.M, r.pos, r.d, step);
@@ -1570,9 +1604,79 @@ export class Core {
         const off = Math.hypot(c[0] - r.d[0] * along, (c[1] - r.d[1] * along) * 0.6, c[2] - r.d[2] * along); // corpo e mais alto que largo
         if (off < 0.75) { end = Math.max(0, along); victim = v; }
       }
+      // 26/11 noite: sequencia inimiga no caminho (dirigivel, helicoptero, torreta, sinalizador, aviao): bate e explode nela
+      let air = null;
+      if (this.blimps.length || this.crafts?.length) for (const t of this.streakTargets(owner)) {
+        const c = [t.c[0] - r.pos[0], t.c[1] - r.pos[1], t.c[2] - r.pos[2]], along = c[0] * r.d[0] + c[1] * r.d[1] + c[2] * r.d[2];
+        if (along < -t.r || along > end + t.r) continue;
+        if (Math.hypot(c[0] - r.d[0] * along, c[1] - r.d[1] * along, c[2] - r.d[2] * along) < t.r) { end = Math.max(0, Math.min(end, along - t.r * 0.5)); air = t; victim = null; }
+      }
       r.pos = [r.pos[0] + r.d[0] * end, r.pos[1] + r.d[1] * end, r.pos[2] + r.d[2] * end];
-      if (victim || end < step || r.t <= 0) { this.rockets.splice(i, 1); this.rocketBoom(r, victim); }
+      if (air && owner) { const dir = r.kind === 'bolt' ? PROJ.bolt.dmg : 0; if (dir) this.hurtStreak(air, dir, owner); } // flecha: so o acerto (sem explosao)
+      if (victim || air || end < step || r.t <= 0) { this.rockets.splice(i, 1); if (P) this.projHit(r, victim, P); else this.rocketBoom(r, victim); }
     }
+  }
+  // Especiais (25/11): granada do XM25 explode onde bater (raio pequeno, queda quadratica); flecha da Besta so fere quem acerta
+  projHit(r, victim, P) {
+    const owner = this.players.get(r.owner);
+    if (r.kind === 'rocket') return this.rocketBoom(r, victim, 'special'); // 26/11: Bazuca das Especiais = mesma explosao
+    if (r.kind === 'bolt') {
+      this.event({ k: 'boltHit', pos: r.pos, owner: r.owner, victim: victim?.id });
+      if (!victim?.alive || this.over) return;
+      const dist = Math.sqrt(dist2(r.pos, r.from)), k = dist <= P.near ? 1 : Math.max(P.min, 1 - (1 - P.min) * (dist - P.near) / (P.far - P.near));
+      this.damage(victim, owner || victim, P.dmg * k, 'special', false);
+      return;
+    }
+    this.event({ k: 'rocketBoom', pos: r.pos, owner: r.owner, small: 1 });
+    this.blastCars(r.pos, P.radius + 1, 160, owner);
+    this.blastStreaks(r.pos, P.radius + 1, 180, owner); // 26/11 noite: granada do XM25 no ar/na torreta
+    for (const v of this.players.values()) {
+      if (!v.alive) continue;
+      const c = [v.pos[0], v.pos[1] + 0.9, v.pos[2]], d = Math.sqrt(dist2(c, r.pos));
+      if (d > P.radius || !hasLOS(this.M, [r.pos[0], r.pos[1] + 0.3, r.pos[2]], c)) continue;
+      let dmg = P.dmg * (1 - (d / P.radius) ** 2) + 10;
+      if (v.id === r.owner) dmg *= 0.4;
+      else if (owner && !this.enemies(owner, v)) continue;
+      this.damage(v, owner || v, dmg, 'special', false);
+    }
+  }
+  // clima dinamico (26/11 noite): 0 = dia .. 1 = noite. Suave nas pontas (comeca e termina devagar), 2 casas no snapshot
+  dynK() { const D = this.dyn; if (!D) return 0; const u = Math.min(1, D.t / D.dur); return Math.round((D.fromNight ? 1 - u : u) * 1000) / 1000; } // 27/11 (pedido dele): LINEAR (era curva em S) e 3 casas (0,01 andava em degraus de alguns segundos)
+  // ---------- sequencias inimigas levando dano (26/11 noite, pedido dele: "armas especiais devem dar dano em todos os killstreaks") ----------
+  // Tiro comum: o teto do dano usa o modelo/municao/kit (como validHit; antes era o dano BASE da categoria: Especial = 10 por tiro).
+  streakShotDmg(p, m, w) {
+    const tr = bodyTrait(this.bodyOf(p, m.wpn)), A = AMMO[this.ammoOf(p, m.wpn)] || {};
+    const cap = w.dmg * (tr.pellets || w.pellets || 1) * (tr.dmg || 1) * (this.bpOf(p, m.wpn).dmg || 1) * (A.dmg || 1) * 1.5;
+    return Math.min(m.dmg, cap, Math.max(0, p.budget));
+  }
+  hurtBlimp(b, dmg, p) {
+    if (!this.blimps.includes(b)) return;
+    b.hp -= dmg;
+    if (b.hp > 0) return;
+    this.blimps = this.blimps.filter(x => x !== b); if (b.kind !== 'sentry') this.streakGap = 0; // some e libera a proxima sequencia na hora
+    this.event({ k: 'blimpDown', id: p.id, owner: b.owner, pos: blimpCenter(b), heli: b.kind === 'heli' ? 1 : undefined, sentry: b.kind === 'sentry' || b.kind === 'beacon' ? 1 : undefined, beacon: b.kind === 'beacon' ? 1 : undefined });
+    if (b.kind === 'sentry' || b.kind === 'beacon') p.score += 50; if (b.kind === 'heli') p.score += 100;
+  }
+  hurtCraft(f, dmg, p) {
+    if (!this.crafts?.includes(f)) return;
+    f.hp -= dmg;
+    if (f.hp > 0) return;
+    this.crafts = this.crafts.filter(x => x !== f); this.streakGap = 0;
+    this.event({ k: 'blimpDown', id: p.id, owner: f.owner, pos: f.pos.slice(), plane: 1 });
+    p.score += 100;
+  }
+  // alvos de sequencia do inimigo de `owner` (esfera de cada um): projetil e explosao das Especiais acertam
+  streakTargets(owner) {
+    const out = [], foe = (id) => { if (!owner || id === owner.id) return false; const o = this.players.get(id); return !o || this.enemies(owner, o); };
+    for (const b of this.blimps) if (foe(b.owner)) out.push({ c: blimpCenter(b), r: BLIMP_R[b.kind || 'blimp'] || 5, b });
+    for (const f of this.crafts || []) if (f.k === 'plane' && foe(f.owner)) out.push({ c: f.pos, r: 3.2, f });
+    return out;
+  }
+  hurtStreak(t, dmg, p) { if (!p || dmg <= 0) return; if (t.b) this.hurtBlimp(t.b, dmg, p); else this.hurtCraft(t.f, dmg, p); }
+  // explosao no ar: dano pela distancia ate a casca (queda linear), sem conferir parede (no ceu nao tem)
+  blastStreaks(at, R, dmg, owner) {
+    if (!owner) return;
+    for (const t of this.streakTargets(owner)) { const d = Math.max(0, Math.sqrt(dist2(t.c, at)) - t.r); if (d < R) this.hurtStreak(t, dmg * (1 - d / R), owner); }
   }
   // explosao perto do carro inimigo (04/11): dano pela distancia ate a lataria
   blastCars(at, R, dmg, owner) {
@@ -1582,19 +1686,21 @@ export class Core {
       if (d < R) carDamage(this, car, dmg * (1 - d / R), owner);
     }
   }
-  rocketBoom(r, victim) {
-    const S = STREAKS.rpg, owner = this.players.get(r.owner);
-    this.event({ k: 'rocketBoom', pos: r.pos, owner: r.owner, direct: victim?.id });
-    this.blastCars(r.pos, S.radius + 1.5, 520, owner); // bazuca no carro: quase explode de uma vez
-    if (victim?.alive && !this.over) this.kill(victim, owner || victim, 'rpg', false); // acerto direto: derruba na hora
+  rocketBoom(r, victim, w = 'rpg') {
+    // 26/11 noite (pedido dele: "diminui o raio de explosao da bazuca"): o Rojao das Especiais tem raio proprio (PROJ.rocket.radius)
+    const S = RPG, R = w === 'special' ? PROJ.rocket.radius || S.radius : S.radius, owner = this.players.get(r.owner);
+    this.event({ k: 'rocketBoom', pos: r.pos, owner: r.owner, direct: victim?.id, small: R < S.radius ? 1 : undefined });
+    this.blastCars(r.pos, R + 1.5, 520, owner); // bazuca no carro: quase explode de uma vez
+    this.blastStreaks(r.pos, R + 1.5, 480, owner); // 26/11 noite: foguete no dirigivel/heli/torreta/aviao (heli = 2 foguetes)
+    if (victim?.alive && !this.over) this.kill(victim, owner || victim, w, false); // acerto direto: derruba na hora
     for (const v of this.players.values()) {
       if (!v.alive || v === victim) continue;
       const c = [v.pos[0], v.pos[1] + 0.9, v.pos[2]], d = Math.sqrt(dist2(c, r.pos));
-      if (d > S.radius || !hasLOS(this.M, [r.pos[0], r.pos[1] + 0.3, r.pos[2]], c)) continue;
-      let dmg = S.dmg * (1 - (d / S.radius) ** 2) + 20; // queda quadratica (04/11): o miolo da explosao segura o dano
+      if (d > R || !hasLOS(this.M, [r.pos[0], r.pos[1] + 0.3, r.pos[2]], c)) continue;
+      let dmg = S.dmg * (1 - (d / R) ** 2) + 20; // queda quadratica (04/11): o miolo da explosao segura o dano
       if (v.id === r.owner) dmg *= 0.4; // a propria explosao doi menos
       else if (owner && !this.enemies(owner, v)) continue;
-      this.damage(v, owner || v, dmg, 'rpg', false);
+      this.damage(v, owner || v, dmg, w, false);
     }
   }
 
@@ -1607,10 +1713,13 @@ export class Core {
   // ---------- sequencias de abates ----------
   // uma sequencia no ar por vez na sala: enquanto dirigivel/radar/bigornas/torta estiverem ativos (e mais
   // STREAK_GAP s depois), ninguem chama outra. A sequencia fica guardada e o jogador ve o que esta no ar.
-  streakLock() {
+  streakLock(kind) {
     // radar fica fora da fila (regra dele 30/10): nao trava nem e travado; chamar de novo so estende
     // bigorna e torta tambem sairam da fila (01/11): so o dirigivel no ar trava
-    const air = this.blimps.filter(b => b.kind !== 'sentry' && b.kind !== 'beacon'); // sentinela no chao nao trava a sala
+    // 26/11 noite (pedido dele): kind = quem quer chamar; helicoptero e dirigivel nao se travam (STREAK_SKY_PAIR)
+    const pair = (kind && STREAK_SKY_PAIR[kind]) || [];
+    const air = this.blimps.filter(b => b.kind !== 'sentry' && b.kind !== 'beacon' && !pair.includes(b.kind || 'blimp')); // sentinela no chao nao trava a sala
+    if (pair.length && !air.length) return null; // o par no ar nem conta o intervalo
     if (air.length) return { kind: air[0].kind || 'blimp', t: Math.max(...air.map(b => b.t)) + STREAK_GAP };
     return this.streakGap > 0 ? { kind: 'gap', t: this.streakGap } : null;
   }
@@ -1622,6 +1731,7 @@ export class Core {
 
   useStreak(p, kind) {
     if (this.bor) return; // Noite dos Borroes (PvE): sem sequencias (pedido dele 03/11)
+    if (this.freezeT > 0) return; // contagem da rodada (25/11): ninguem chama sequencia antes de valer
     const i = p.ready.indexOf(kind);
     if (i < 0) return;
     // 09/11 (pedido dele, contra flood): 1 s entre uma chamada e a proxima do mesmo jogador
@@ -1637,13 +1747,13 @@ export class Core {
     }
     // Canyon Poeira (04/11, pedido dele): cabem dois baloes bombardeiros no ar; o segundo nao espera a fila (reta separada em strikes.js)
     const twoBomb = kind === 'bomber' && this.M.id === 'deserto' && this.blimps.filter(b => b.kind === 'bomber').length === 1;
-    const lock = STREAK_FREE.includes(kind) || twoBomb ? null : this.streakLock();
+    const lock = STREAK_FREE.includes(kind) || twoBomb ? null : this.streakLock(kind);
     if (lock) { if (!p.bot) this.send(p.id, { t: 'ev', k: 'streakWait', kind: lock.kind, n: Math.ceil(lock.t) }); return; }
     // vez dos jogadores (03/11, pedido dele): bot so pega a sala se nenhum jogador tem sequencia guardada, ou se o
     // jogador deixou passar BOT_YIELD s com a sala livre (ai o bot tambem puxa). A sequencia do bot fica guardada
     if (p.bot && !STREAK_FREE.includes(kind) && this.humanStreakWaiting() && (this.botYield ?? BOT_YIELD) > 0) return;
     p.ready.splice(i, 1);
-    if (kind === 'blimp' || kind === 'bomber') this.streakGap = STREAK_GAP;
+    if (kind === 'blimp' || kind === 'bomber' || kind === 'heli') this.streakGap = STREAK_GAP;
     const A = this.M.arena;
     if (kind === 'anvil') {
       const targets = [...this.players.values()].filter(o => o.alive && !o.inRing && this.enemies(p, o) && !hasSkill(o, 'fantasma')).slice(0, 7); // Fantasma: a bigorna nao acha
@@ -1652,8 +1762,8 @@ export class Core {
       for (const pos of list) this.anvils.push({ owner: p.id, pos, t: 1.7 + rnd(0, 0.5), streak: true });
       this.event({ k: 'anvilWarn', list: list.map(q => this.anvilLand(q)) });
     }
-    if (kind === 'rpg') { if (p.wpn !== 'rpg') p.rpgPrev = p.wpn; p.owned.add('rpg'); p.rpgLeft = STREAKS.rpg.shots; p.rpgAim = 0; this.event({ k: 'give', id: p.id, wpn: 'rpg', force: true }); }
-    if (kind === 'milk') { p.hp = p.maxHp || 100; p.armor = Math.max(p.armor || 0, STREAKS.milk.armor); } // Leite Turbinado: vida cheia + colete
+    if (kind === 'rpg') { if (p.wpn !== 'rpg') p.rpgPrev = p.wpn; p.owned.add('rpg'); p.rpgLeft = RPG.shots; p.rpgAim = 0; this.event({ k: 'give', id: p.id, wpn: 'rpg', force: true }); }
+    if (kind === 'milk') p.milkT = MILK_T; // Leite Turbinado: vida cheia + colete, enchendo aos poucos (26/11 noite; tick no update)
     if (kind === 'talc') { const mine = this.talcs.find(u => (this.cfg.teams ? u.team === p.team : u.owner === p.id)); if (mine) mine.t += STREAKS.talc.time; else this.talcs.push({ owner: p.id, team: p.team, t: STREAKS.talc.time }); }
     if (kind === 'anvline') {
       // Linha de Bigornas: reta que passa pelo meio dos inimigos vivos (ou pelo centro), na direcao em que eles estao mais espalhados
@@ -1675,6 +1785,7 @@ export class Core {
       return;
     }
     if (kind === 'blimp') this.blimps.push({ id: this.blimpSeq = (this.blimpSeq || 0) + 1, owner: p.id, team: p.team, t: STREAKS.blimp.time, hp: STREAKS.blimp.hp, ang: rnd(0, 6.28), fireT: 1, pos: [0, 28, 0] });
+    if (kind === 'heli') { const a0 = rnd(0, 6.28), A0 = this.M.arena * STREAKS.heli.r; this.blimps.push({ id: this.blimpSeq = (this.blimpSeq || 0) + 1, kind: 'heli', owner: p.id, team: p.team, t: STREAKS.heli.time, hp: STREAKS.heli.hp, ang: a0, dir: Math.random() < 0.5 ? -1 : 1, fireT: 1.2, yaw: 0, pos: [Math.cos(a0) * A0, STREAKS.heli.h, Math.sin(a0) * A0] }); }
     if (kind === 'nuke') this.nukes.push({ owner: p.id, t: STREAKS.nuke.delay });
     this.event({ k: 'streak', id: p.id, kind, team: p.team, bn: this.bnOf(p), delay: kind === 'nuke' ? STREAKS.nuke.delay : undefined });
   }
@@ -1733,6 +1844,7 @@ export class Core {
       if (b.kind === 'bomber') { tickBomber(this, b, dt); continue; }
       if (b.kind === 'sentry') { this.tickSentry(b, dt); continue; }
       if (b.kind === 'beacon') { this.tickBeacon(b, dt); continue; }
+      if (b.kind === 'heli') { this.tickHeli(b, dt, A); continue; }
       b.ang += dt * 0.18;
       b.pos = [Math.cos(b.ang) * A * 0.45, 28, Math.sin(b.ang) * A * 0.45];
       b.fireT -= dt;
@@ -1755,6 +1867,42 @@ export class Core {
     this.blimps = this.blimps.filter(b => b.t > 0 && this.players.has(b.owner));
   }
 
+  // Helicoptero (25/11): roda em volta do centro (raio r da arena) a h m, nariz pra frente da volta; rajada curta no inimigo mais perto que ele ve
+  // Helicoptero (25/11): roda em volta do centro (raio r da arena) com um vai-e-vem, nariz pra frente da volta.
+  // Altura: nunca abaixo de h e sempre por cima de casa/predio (perfil da volta medido uma vez, com folga do rotor e subindo antes
+  // de chegar no predio). Tiro: rajada no inimigo mais perto que ele ve, ALTERNANDO a metralhadora da esquerda e a da direita
+  tickHeli(b, dt, A) {
+    const S = STREAKS.heli, R0 = A * S.r;
+    b.prof ||= heliProfile(this.M, R0);
+    // 26/11 (pedido dele): movimento variado. Fases sorteadas por helicoptero: a velocidade acelera e freia, o raio entra e sai em duas ondas
+    b.ph ||= [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)]; b.lt = (b.lt || 0) + dt;
+    b.ang += dt * S.spin * b.dir * (1 + 0.4 * Math.sin(b.lt * 0.45 + b.ph[0]));
+    const wob = Math.sin(b.ang * 2 + b.ph[1]) * 3 + Math.sin(b.lt * 0.7 + b.ph[2]) * 2; // ate 5 m pra dentro/fora (perfil mede 11 m de raio)
+    const k = ((b.ang % TAU) + TAU) % TAU / TAU * b.prof.length, i = Math.floor(k) % b.prof.length, f = k - Math.floor(k);
+    const floorY = b.prof[i] * (1 - f) + b.prof[(i + 1) % b.prof.length] * f, wantY = Math.max(S.h, floorY) + Math.sin(b.lt * 0.6 + (b.ph?.[3] || 0)) * 2.2; // sobe e desce devagar
+    b.y = b.y == null ? wantY : b.y + (wantY - b.y) * Math.min(1, dt * 1.5);
+    if (b.y < floorY) b.y = floorY; // nunca dentro do telhado, nem no meio da subida
+    b.pos = [Math.cos(b.ang) * (R0 + wob), b.y, Math.sin(b.ang) * (R0 + wob)];
+    b.yaw = Math.atan2(Math.sin(b.ang) * b.dir, -Math.cos(b.ang) * b.dir); // nariz (-Z do modelo) na direcao em que ele anda
+    b.fireT -= dt;
+    const owner = this.players.get(b.owner);
+    if (b.fireT > 0 || !owner) return;
+    b.fireT = S.rate;
+    b.side = -(b.side || -1); // canos alternando: direita, esquerda, direita...
+    const cy = Math.cos(b.yaw), sy = Math.sin(b.yaw), mx = HELI_MUZ[0] * b.side, mz = HELI_MUZ[2];
+    const o = [b.pos[0] + mx * cy + mz * sy, b.pos[1] + HELI_MUZ[1], b.pos[2] - mx * sy + mz * cy];
+    let best = null, bd = 1e9;
+    for (const v of this.players.values()) {
+      if (!v.alive || !this.enemies(owner, v) || hasSkill(v, 'fantasma')) continue; // Fantasma: o helicoptero nao enxerga
+      const c = [v.pos[0], v.pos[1] + 1.1, v.pos[2]], d = dist2(c, o);
+      if (d < bd && d < 70 * 70 && hasLOS(this.M, o, c)) { bd = d; best = v; }
+    }
+    if (!best) { b.fireT = 0.5; return; }
+    const hitIt = Math.random() < S.hit;
+    const e = [best.pos[0] + (hitIt ? 0 : rnd(-1.8, 1.8)), best.pos[1] + 1, best.pos[2] + (hitIt ? 0 : rnd(-1.8, 1.8))];
+    this.event({ k: 'shot', id: 'blimp', o, e, wpn: 'lmg' });
+    if (hitIt) this.damage(best, owner, S.dmg, 'heli', false);
+  }
   // sinalizador: bot inimigo que ve atira nele (o dono sumiu = some junto)
   tickBeacon(b, dt) {
     const owner = this.players.get(b.owner); if (!owner) { b.t = 0; return; }
@@ -1899,7 +2047,7 @@ export class Core {
       const hs = [...this.players.values()].filter(o => !o.mob && !o.bot), top = this.top3[0];
       try { this.onMatch(hs.map(o => ({ id: o.id, kills: o.kills | 0, won: winner === o.team || winner === o.name || (!o.team && top === o.id) }))); } catch { /* */ }
     }
-    if (this.ranked && this.mode !== 'br' && this.onRanked) { // mesma conta do jogo (src/main.js rankEnd), feita aqui
+    if (this.ranked && this.onRanked) { // 25/11: battle royale tambem vale // mesma conta do jogo (src/main.js rankEnd), feita aqui
       const ps = [...this.players.values()].filter(o => !o.mob), humans = ps.filter(o => !o.bot);
       const share = ps.length ? humans.length / ps.length : 0;
       try { this.onRanked(humans.map(o => { const won = winner === o.team || winner === o.name; return { id: o.id, won, ...rankDelta(won, share, (o.score || 0) / 200) }; })); } catch { /* */ }
@@ -2496,6 +2644,16 @@ export class Core {
     { const E = EV(this.mut); if (E?.regen && !this.over) for (const p of this.players.values()) { // evento Pele de Elastico (08/11)
       if (p.alive && !p.mob && p.hp < (p.maxHp || 100) && this.clock - (p.hurtAt ?? -99) >= (E.regenAfter || 2)) p.hp = Math.min(p.maxHp || 100, p.hp + E.regen * dt);
     } }
+    // clima dinamico: so anda com a partida rolando; a noite de jogo (lanterna, visao) vale depois de 0,6
+    if (this.dyn && this.phase === 'play' && !this.over) { this.dyn.t += dt; this.night = this.dynK() > 0.6; }
+    // Leite Turbinado (26/11 noite, pedido dele: "regenerar gradualmente e nao de uma vez"): vida e colete enchem em MILK_T s
+    for (const p of this.players.values()) {
+      if (!(p.milkT > 0)) continue;
+      if (!p.alive) { p.milkT = 0; continue; }
+      const k = Math.min(dt, p.milkT) / MILK_T; p.milkT -= dt;
+      p.hp = Math.min(p.maxHp || 100, p.hp + (p.maxHp || 100) * k);
+      p.armor = Math.min(STREAKS.milk.armor, (p.armor || 0) + STREAKS.milk.armor * k);
+    }
     for (const p of this.players.values()) {
       if (!p.alive || !hasSkill(p, 'folego') || p.hp >= (p.maxHp || 100)) continue;
       if (this.clock - (p.hurtAt ?? -99) >= SKILLS.folego.after) p.hp = Math.min(p.maxHp || 100, p.hp + SKILLS.folego.regen * dt);
@@ -2545,7 +2703,7 @@ export class Core {
     for (const p of this.players.values()) {
       // orcamento de dano: enche no ritmo da arma (barra trapaca de cliente)
       const w = WEAPONS[p.wpn];
-      if (w) { const tr = bodyTrait(this.bodyOf(p, p.wpn)), bm = this.bpOf(p, p.wpn), dmg = w.dmg * (w.pellets || 1) * (tr.dmg || 1) * (bm.dmg || 1); const cv = (p.los?.[p.wpn]?.conv === 'auto' ? 1.9 : 1) * (p.wpn === 'pistol' && p.los?.pistol?.trigger ? 1.4 : 1); /* hotfix 16/11: gatilho da pistola atira ate 39% mais rapido */ p.budget = Math.min(dmg * 5, p.budget + (dmg / (w.rate * (tr.rate || 1) * (bm.rate || 1))) * 1.6 * cv * dt); } // kit automatico: cadencia maior
+      if (w) { const tr = bodyTrait(this.bodyOf(p, p.wpn)), bm = this.bpOf(p, p.wpn), dmg = w.dmg * (w.pellets || 1) * (tr.dmg || 1) * (bm.dmg || 1); const cv = (p.los?.[p.wpn]?.conv === 'auto' ? (p.los?.[p.wpn]?.handle === 'akimbo' ? 3.2 : 1.9) /* 26/11: akimbo automatico = duas armas na cadencia cheia */ : 1) * (p.wpn === 'pistol' && p.los?.pistol?.trigger ? 1.4 : 1); /* hotfix 16/11: gatilho da pistola atira ate 39% mais rapido */ p.budget = Math.min(dmg * 5, p.budget + (dmg / (w.rate * (tr.rate || 1) * (bm.rate || 1))) * 1.6 * cv * dt); } // kit automatico: cadencia maior
       if (!p.alive) {
         if (p.mob || (this.bor && borHoldSpawn(this, p))) continue; // vilao nao renasce; gente da noite volta na onda seguinte
         p.respawnT -= dt;
@@ -2557,7 +2715,7 @@ export class Core {
         continue;
       }
       if (p.drop > 0) p.drop -= dt;
-      if (p.bot && !p.mob && !(this.freezeT > 0)) this.tickBot(p, dt); // vilao anda pelo borTick
+      if (p.bot && !p.mob && !(this.freezeT > 0) && this.M?.id !== 'devlab') this.tickBot(p, dt); // Laboratorio do Dev: bot parado (boneco-alvo) // vilao anda pelo borTick
       if (p.bot && !p.mob && p.ready.length && !this.bor && (p.stkRetry = (p.stkRetry || 0) - dt) <= 0) { p.stkRetry = 2; this.useStreak(p, p.ready[0]); } // sequencia travada (outra no ar): tenta de novo a cada 2 s
       if (p.pos[1] < -20) this.kill(p, null, 'fall', false);
     }
@@ -2626,14 +2784,14 @@ export class Core {
     if (this.lobbyT > 0) return;
     this.lobbyT = 0.25;
     this.send(null, {
-      t: 'lobby', phase: this.phase, countT: Math.max(0, this.countT), mode: this.mode, duo: this.duo, bounce: this.bounce, blitz: this.blitz || undefined, hc: this.hc || undefined, map: this.M.id, host: this.hostId(),
+      t: 'lobby', phase: this.phase, countT: Math.max(0, this.countT), mode: this.mode, duo: this.duo, bounce: this.bounce, blitz: this.blitz || undefined, hc: this.hc || undefined, top: this.borTop || undefined, map: this.M.id, host: this.hostId(),
       cfg: this.cfgObj(),
       players: [...this.players.values()].filter(p => !p.mob).map(p => ({ id: p.id, name: p.name, bot: p.bot, team: p.team, ready: p.bot || !!p.lobbyReady || p.id === this.hostId(), lvl: p.lvl || botLevel(p.id), pr: p.prest || 0, elite: !!p.elite, rk: p.rk ?? -1, dt: p.bot ? botDivTag(p.id) : p.dt })), // vilao da noite nao e do elenco (03/11)
     });
   }
   // configuracao da sala (lobby e, desde 19/11, o estado da partida: o Alterar partida online precisa dela mesmo sem ter passado pelo lobby)
   cfgObj() {
-    return { cap: this.cap(), ranked: !!this.ranked, mut: this.mut, tod: this.tod || 'day', mode: this.modeId(), map: (this.mode === 'escort' || this.blitz ? this.mapRaw : this.mapPick) || 'auto', /* blitz: o lobby ve a ESCOLHA (auto mostrava o sorteado e a seta pulava) */ bots: this.wantBots, difficulty: this.difficulty, limit: this.limitPick || 0, time: this.timePick || 0, defLimit: matchRules(this.mode, this.M.id, this.cfg, MATCH_TIME).limit, defTime: matchRules(this.mode, this.M.id, this.cfg, MATCH_TIME).time };
+    return { cap: this.cap(), ranked: !!this.ranked, mut: this.mut, tod: this.tod || 'dyn', mode: this.modeId(), map: (this.mode === 'escort' || this.blitz ? this.mapRaw : this.mapPick) || 'auto', /* blitz: o lobby ve a ESCOLHA (auto mostrava o sorteado e a seta pulava) */ bots: this.wantBots, difficulty: this.difficulty, limit: this.limitPick || 0, time: this.timePick || 0, defLimit: matchRules(this.mode, this.M.id, this.cfg, MATCH_TIME).limit, defTime: matchRules(this.mode, this.M.id, this.cfg, MATCH_TIME).time };
   }
 
   snapshot(dt) {
@@ -2662,22 +2820,22 @@ export class Core {
 
   snapMsg(players, r2, r3) {
     return ({
-      t: 'snap', sc: r2(this.clock || 0) /* 15/11: relogio do servidor (o cliente desenha os outros 100 ms atras, pelo tempo daqui) */, lob: this.useLobby, host: this.hostId() /* 19/11: sempre (Alterar partida online); antes so no fim */, cfg: this.local ? undefined : this.cfgObj(), mode: this.mode, mut: this.mut, ranked: this.ranked, duo: this.duo, bounce: this.bounce, blitz: this.blitz || undefined, hc: this.hc || undefined, bOpen: this.bounceOpen(), map: this.M.id, limit: this.limit, time: r2(this.time), over: this.over, overT: this.overT,
+      t: 'snap', sc: r2(this.clock || 0) /* 15/11: relogio do servidor (o cliente desenha os outros 100 ms atras, pelo tempo daqui) */, lob: this.useLobby, host: this.hostId() /* 19/11: sempre (Alterar partida online); antes so no fim */, cfg: this.local ? undefined : this.cfgObj(), mode: this.mode, mut: this.mut, ranked: this.ranked, duo: this.duo, bounce: this.bounce, blitz: this.blitz || undefined, hc: this.hc || undefined, top: this.borTop || undefined, bOpen: this.bounceOpen(), map: this.M.id, limit: this.limit, time: r2(this.time), over: this.over, overT: this.overT,
       freeze: Math.max(0, this.freezeT || 0), loading: !!this.waitLoad, infT: this.mode === 'infect' && !this.infStarted ? Math.max(0, this.infT) : 0, lastStand: this.lastStand, infKit: this.mode === 'infect' ? this.infKit : null,
       bomb: this.mode === 'bomb' && this.bomb ? { state: this.bomb.state, pos: this.bomb.pos, carrier: this.bomb.carrier, site: this.bomb.site, t: this.bomb.t, prog: this.bomb.prog, actor: this.bomb.actor, kind: this.bomb.kind } : null,
       round: this.mode === 'bomb' ? { n: this.roundN, over: this.roundOver > 0 } : null, sites: this.mode === 'bomb' ? this.sites : null,
       teamScore: { red: Math.floor(this.teamScore.red), blue: Math.floor(this.teamScore.blue) },
       flags: this.flags, zones: this.zones.map(z => ({ id: z.id, owner: z.owner, prog: z.prog, ...(z.bonus ? { pos: z.pos, bonus: 1, left: Math.ceil(this.domBonus?.t || 0) } : null) })),
       pickups: this.pickups.map(k => k.active),
-      nades: [...this.nades.map(n => ({ id: n.id, kind: n.kind, pos: n.pos.map(r2) })), ...(this.rockets || []).map(r => ({ id: r.id, kind: 'rocket', pos: r.pos.map(r2), d: r.d.map(r2) }))],
-      cars: carsSnap(this), blimps: this.blimps.map(b => ({ id: b.id, k: b.kind, pos: b.pos.map(r2), team: b.team, owner: b.owner, yaw: b.kind === 'sentry' ? r3(b.yaw) : undefined, hp: Math.max(0, Math.round(b.hp / (b.maxHp || STREAKS[b.kind || 'blimp'].hp) * 100)) })), ...strikeSnap(this),
+      nades: [...this.nades.map(n => ({ id: n.id, kind: n.kind, pos: n.pos.map(r2) })), ...(this.rockets || []).map(r => ({ id: r.id, kind: r.kind || 'rocket', pos: r.pos.map(r2), d: r.d.map(r2) }))],
+      cars: carsSnap(this), blimps: this.blimps.map(b => ({ id: b.id, k: b.kind, pos: b.pos.map(r2), team: b.team, owner: b.owner, yaw: b.kind === 'sentry' || b.kind === 'heli' ? r3(b.yaw) : undefined, hp: Math.max(0, Math.round(b.hp / (b.maxHp || STREAKS[b.kind || 'blimp'].hp) * 100)) })), ...strikeSnap(this),
       uavs: this.uavs.map(u => ({ owner: u.owner, team: u.team })),
       talcs: this.talcs.map(u => ({ owner: u.owner, team: u.team })),
       sLock: (() => { const l = this.streakLock(); return l ? { kind: l.kind, t: Math.ceil(l.t) } : null; })(),
       br: this.mode === 'br' && this.zone ? brSnap(this) : null,
       esc: this.esc ? escSnap(this) : null,
       bor: this.bor ? borSnap(this) : null,
-      heist: this.heist ? heistSnap(this) : null, nt: this.night ? 1 : 0, // noite no banco (07/11)
+      heist: this.heist ? heistSnap(this) : null, nt: this.night ? 1 : 0, ...(this.dyn ? { dk: this.dynK() } : {}), // noite no banco (07/11); dk: clima dinamico (26/11 noite)
       field: fieldSnap(this),
       players,
     });
@@ -2737,7 +2895,7 @@ export class Core {
 function cleanLoadouts(los) {
   if (!los || typeof los !== 'object') return null;
   const out = {};
-  for (const w of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'melee']) {
+  for (const w of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'melee']) {
     const l = los[w];
     if (!l || typeof l !== 'object') continue;
     const o = {};
@@ -2758,6 +2916,23 @@ function cleanLoadouts(los) {
 const COUNTDOWN = 5;
 const STREAK_CALL_GAP = 1; // segundos entre duas chamadas de sequencia do mesmo jogador
 const MV_TIME = 20, MV_CD = 20; // votacao pra alterar a partida: tempo pra responder e espera depois de uma recusa
+// Helicoptero (25/11): boca das metralhadoras (direita; a esquerda e o espelho no X) em relacao ao centro do corpo, medida do helicoptero.glb
+const HELI_MUZ = [1.42, -0.65, -4.38];
+const TAU = Math.PI * 2;
+// perfil da volta do helicoptero: pra cada um de 96 pontos da volta, o telhado mais alto num raio de 9 m (rotor de 4,7 m + vai-e-vem
+// de 2,5 m + folga) + 4 m de folga; depois espalha pros vizinhos (3 pontos pra cada lado = ~11 graus) pra ele subir ANTES do predio
+function heliProfile(M, R0) {
+  const N = 96, raw = new Array(N).fill(0), RR = 11; // 26/11: rotor 4,7 + vai-e-vem ate 5 + folga
+  for (let j = 0; j < N; j++) {
+    const a = j / N * TAU, x = Math.cos(a) * R0, z = Math.sin(a) * R0;
+    for (const bx of M.boxes || []) {
+      if (bx.kind === 'nogo') continue; // bloqueio invisivel de area (40 m): nao e predio
+      const dx = Math.max(bx.min[0] - x, 0, x - bx.max[0]), dz = Math.max(bx.min[2] - z, 0, z - bx.max[2]);
+      if (dx * dx + dz * dz < RR * RR && bx.max[1] + 4 > raw[j]) raw[j] = bx.max[1] + 4;
+    }
+  }
+  return raw.map((_, j) => { let m = 0; for (let d = -3; d <= 3; d++) m = Math.max(m, raw[(j + d + N) % N]); return m + 1.8; }); // +1,8: metade da altura do corpo (o centro fica acima do telhado + folga)
+}
 const COUNT_IN = 3.5;   // contagem 3, 2, 1 antes de soltar todo mundo
 const LOAD_WAIT = 15;   // espera maxima pelo carregamento do mais lento
 const AUTO_SPAWN = 5;
@@ -2770,8 +2945,11 @@ function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l
 
 // Jogo Rapido: modo sorteado quando nao tem partida aberta (dupla fica de fora: precisa de parceiro)
 // rankeada: so os modos competitivos (pedido dele 31/10)
-export const RANKED_MODES = ['ctf', 'dom', 'escort', 'heist', 'blitz_ctf', 'blitz_dom'];
-export const QUICK_MODES = ['ffa', 'tdm', 'pnb', 'blitz', 'blitz_ctf', 'blitz_dom', 'ctf', 'dom', 'escort', 'heist', 'smuggle', 'trem', 'gungame', 'infect', 'bomb', 'br', 'bounce'];
+// 25/11 (pedido dele): "Vale rank" em todos os modos PvP (so a Noite dos Borroes, PvE, fica de fora). A fila publica
+// da Rankeada continua sorteando so os competitivos (RANKED_QUEUE)
+export const RANKED_QUEUE = ['ctf', 'dom', 'escort', 'heist', 'blitz_ctf', 'blitz_dom'];
+export const RANKED_MODES = ['ffa', 'tdm', 'pnb', 'pnb_ffa', 'pnb_ctf', 'pnb_dom', 'blitz', 'blitz_ctf', 'blitz_dom', 'gungame', 'infect', 'bhop', 'ctf', 'dom', 'escort', 'heist', 'smuggle', 'trem', 'bomb', 'br', 'bounce', 'duo'];
+export const QUICK_MODES = ['ffa', 'tdm', 'pnb', 'pnb_ffa', 'pnb_ctf', 'pnb_dom', 'blitz', 'blitz_ctf', 'blitz_dom', 'ctf', 'dom', 'escort', 'heist', 'smuggle', 'trem', 'gungame', 'infect', 'bomb', 'br', 'bounce'];
 export const QUICK_BOTS = 11;
 
 // 08/11 (desempenho): servidor do multiplayer chama ao ligar; um mapa por vez com folga entre eles (nao trava quem ja chegou)

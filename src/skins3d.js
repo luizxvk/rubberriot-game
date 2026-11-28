@@ -2,7 +2,7 @@
 // SKIN_GLSL2 entra no mesmo skinColor de looks3d.js; buildSkinFx poe pecas 3D de verdade em volta do boneco (uma malha com copias por boneco).
 import * as THREE from 'three';
 
-export const SKIN_CODE2 = { nebulosa: 13, buraconegro: 14, lunar: 15, ossario: 16, caveiraneon: 17, opart: 18, vitral: 19, chuvadados: 20, circuito: 21, glitch: 22, lavalamp: 23, vinil: 24, rk_ferrugem: 25, rk_prata: 26, rk_folha: 27, rk_cristal: 28, rk_real: 29 };
+export const SKIN_CODE2 = { nebulosa: 13, buraconegro: 14, lunar: 15, ossario: 16, caveiraneon: 17, opart: 18, vitral: 19, chuvadados: 20, circuito: 21, glitch: 22, lavalamp: 23, vinil: 24, rk_ferrugem: 25, rk_prata: 26, rk_folha: 27, rk_cristal: 28, rk_real: 29, bilheteria: 30 }; // 25/11: bilheteria = de quem apoia a Rovex
 
 // fora do skinColor: desenho da caveira. Devolve a distancia; eye = distancia ate o olho
 export const SKIN_GLSL_HELP = /* glsl */`
@@ -123,6 +123,16 @@ export const SKIN_GLSL2 = /* glsl */`
     float a = sin(p.x * 7.0 + sin(p.y * 5.0) * 1.4) * sin(p.y * 7.0 + sin(p.x * 4.0) * 1.4), fil = smoothstep(0.12, 0.0, abs(a));
     glow = vec3(1.0, 0.78, 0.25) * fil * (0.4 + 0.4 * sin(t * 2.0 + p.y * 3.0)) + vec3(0.7, 0.35, 1.0) * fr * 0.6;
     return mix(vec3(0.17, 0.06, 0.3), vec3(1.0, 0.8, 0.3), fil);
+  }
+  if (k == 30) { // bilheteria (25/11, quem APOIA a Rovex): ingressos de papel creme com borda vermelha picotada, estrela dourada e um coracao vazado que brilha
+    vec2 u = vec2(p.y * 2.2 + t * 0.05, p.x * 1.4 + p.z * 1.4); vec2 id = floor(u), f = fract(u) - 0.5;
+    float edge = max(abs(f.x), abs(f.y)), border = smoothstep(0.38, 0.4, edge) * (1.0 - smoothstep(0.46, 0.48, edge));
+    float perf = step(0.44, abs(f.y)) * step(0.5, fract(f.x * 14.0 + 0.25));
+    vec2 hp = vec2(f.x * 1.1, f.y * 1.25 - 0.06); float ha = hp.x * hp.x + hp.y * hp.y - 0.02, hd = ha * ha * ha - hp.x * hp.x * hp.y * hp.y * hp.y * 8.0; float heart = 1.0 - smoothstep(-0.00002, 0.00002, hd);
+    vec3 c = mix(vec3(0.95, 0.91, 0.8), vec3(0.72, 0.12, 0.12), border); c = mix(c, vec3(0.15), perf * 0.8);
+    float beat = 0.6 + 0.4 * pow(abs(sin(t * 2.2 + c_h(vec3(id, 1.0)) * 6.0)), 6.0);
+    c = mix(c, vec3(1.0, 0.3, 0.38), heart); glow = vec3(1.0, 0.3, 0.38) * heart * beat * 0.9 + vec3(1.0, 0.8, 0.35) * border * 0.08;
+    return c;
   }
 `;
 

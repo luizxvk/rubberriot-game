@@ -5,8 +5,11 @@ import { TracerFx, TRACER_GLOW } from './tracerfx.js';
 import { BulletBatch, flatMat } from './bulletfx.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { onLookGlb, natalOn } from './lookglb.js';
+import { makeSnow } from './snowfx.js'; // 27/11 b: neve do mapa // 27/11 b: arvore de Natal da Vila
 import { ink, toon, outline, outlineInstanced, geo, freeGeos, PAL, hatchTexture, facadeTexture, tankTexture, wordTexture, mergeStatic, mergeMoving, splitByCell, outlineCells, OUTLINE_FAR, OUTLINE_CFG, mergedKit } from './toon.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { comicify, surfOf, setSurf, SURF, setComicMap, groundSurf, bakeShadow, clearShadow, SHADOW, bakeAO, clearAO, bakeEnv, clearEnv, reflectify, ENV } from './comictex.js';
 import { standable, floorAt } from '../shared/nav.js';
 import { buildGun, rocketMesh } from './arsenal.js';
 
@@ -26,6 +29,8 @@ const THEME = {
   feira: { sky: 0xe4dac0, ground: ['#d3c7a8', '#8d8064'], fog: [80, 250], trees: [] },
   largo: { sky: 0xd2d6d0, ground: ['#bcbfb4', '#686c62'], fog: [80, 260], trees: [] },
   cortejo: { sky: 0xdcd6c6, ground: ['#cdc6b6', '#7a7366'], fog: [80, 260], trees: [] },
+  // 27/11 b: Vila Pao de Mel (Natal): ceu de inverno, chao de neve, neve caindo; as arvores da Vila saem (a gigante do lago e o marco)
+  paodemel: { sky: 0xdde6ec, ground: ['#eef2f5', '#b7c3cc'], roads: true, snow: true, trees: [] },
   vila: { sky: 0xd8d4ca, ground: ['#cfc9bd', '#7e786e'], roads: true, trees: [[-12, -12], [12, 12], [-40, 14], [40, -14], [-30, 30], [30, -30]] },
   fabrica: { sky: 0xc9c4ba, ground: ['#bdb7ab', '#6e6a63'], hazard: true, trees: [] },
   fronteira: { sky: 0xdcd8cc, ground: ['#d3cdb8', '#8a8470'], paths: true, trees: [[-40, -36], [40, 36], [-62, 10], [62, -10], [-14, 50], [14, -50], [-56, -50], [56, 50]] },
@@ -39,12 +44,15 @@ const THEME = {
   // Vila Muamba (13/11 b): vila de reboco quente, terra batida na rua
   // Expresso Dourado (19/11): patio de trem no fim de tarde, cascalho dourado
   expresso: { sky: 0xe9cfa3, ground: ['#cbb48c', '#7d6a4c'], fog: [70, 220], trees: [] },
+  patio: { sky: 0xe7b98c, ground: ['#a8957a', '#5e5244'], fog: [70, 220], trees: [] }, // 26/11: Patio de Manobras (fim de tarde, cascalho e ferrugem)
+  serra: { sky: 0xcfe0e3, ground: ['#9aa874', '#5d6b44'], fog: [70, 220], trees: [] }, // 26/11: Estacao da Serra (ar frio, grama de montanha)
   muamba: { sky: 0xe6d8bc, ground: ['#cdbf9f', '#857659'], fog: [60, 200], trees: [] },
   docas: { sky: 0xf0b48c, ground: ['#b99c78', '#6d5a46'], fog: [50, 160], docks: true, trees: [] },
   // Xilindro (13/11): presidio de concreto, ceu de chumbo; chao de cimento do patio e do pavilhao
   xilindro: { sky: 0xc4c6c2, ground: ['#b8b6ae', '#6c6a64'], fog: [40, 140], trees: [] },
   // Estande Gargalhada (14/11): campo de tiro fechado, chao de serragem; nevoa longe (o fundo de 64 m tem que aparecer)
-  estande: { sky: 0x2a2420, ground: ['#b89a74', '#6b5236'], fog: [70, 160], trees: [] },
+  devlab: { sky: 0xd9dcd6, ground: ['#c9c8c0', '#7a7a72'], fog: [120, 280], trees: [] }, // 27/11: laboratorio do dev
+  estande: { sky: 0x2a2420, ground: ['#b89a74', '#6b5236'], fog: [70, 160], trees: [], indoor: 8.8 /* 27/11: barracao coberto, luz das luminarias do teto (abaixo de 8,8 m) */ },
   // Canyon Poeira (04/11): deserto grande, ceu de fim de tarde quente, areia dourada; nevoa longe (mapa aberto)
   deserto: { sky: 0xeed7ae, ground: ['#e3c48f', '#b08a52'], fog: [90, 300], desert: true, trees: [] },
   // refinaria: areia do deserto, ceu quente
@@ -66,13 +74,54 @@ const CONT_COLS = [0x9c4a36, 0x3f6a8a, 0x5f7f3e, 0xb08a3a, 0x7a4f7a, 0x4f7f7a, 0
 export const mapTrees = (M) => (THEME[M.theme] || THEME.vila).trees || [];
 
 // Monta o cenario do mapa M num grupo (troca de mapa = remove o grupo e monta outro)
+// Natal (27/11 b): mapas principais que ganham neve no chao, neve caindo e pisca-pisca em dezembro
+export const NATAL_MAPS = ['vila', 'fabrica', 'estaleiro', 'refinaria', 'becos', 'largo', 'xilindro']; // 27/11 (3): Xilindro entra (coberto: so pisca-pisca, sem chao nem neve caindo)
+// pisca-pisca: lampadas na beirada de cima de cada predio (caixas altas do mapa), uma a cada 0,9 m. UMA malha instanciada com a cor
+// por lampada (1 chamada de desenho), material basico 'aceso' e nenhuma luz de verdade (luz nova recompilaria o mapa inteiro)
+const XMAS_SKIP = new Set(['tank', 'tower', 'pillar', 'post', 'wall', 'crate', 'platform', 'step', 'bridge', 'rope', 'ringfloor', 'coretoroof', 'proof', 'nogo']); // proof = laje do Xilindro (luz em cima do teto ninguem ve); nogo = area proibida fora do mapa (40 m de altura)
+const XMAS_RAIL = new Set(['prail']); // 27/11 (3): corrimao da galeria do Xilindro (fino demais pro corte): uma fileira so, no meio dele
+const XMAS_COLS = [0xff3b30, 0xffd23f, 0x37d16a, 0x4a9dff, 0xff8a2a];
+function xmasLights(M) {
+  const pts = [], MAX = 1400, SP = 0.9;
+  const edge = (x0, z0, x1, z1, y) => { // fileira de lampadas de (x0,z0) a (x1,z1), caindo um pouco entre os pontos de amarra
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.floor(L / SP));
+    for (let i = 0; i < n && pts.length < MAX; i++) { const k = (i + 0.5) / n; pts.push(x0 + (x1 - x0) * k, y - 0.12 * Math.sin(k * Math.PI * Math.max(1, Math.round(L / 3))) ** 2, z0 + (z1 - z0) * k); }
+  };
+  for (const b of M.boxes) {
+    if (XMAS_SKIP.has(b.kind)) continue;
+    const v = b.vis || b, h = v.max[1] - v.min[1], w = v.max[0] - v.min[0], d = v.max[2] - v.min[2], y = v.max[1] + 0.06;
+    if (XMAS_RAIL.has(b.kind)) { const cx = (v.min[0] + v.max[0]) / 2, cz = (v.min[2] + v.max[2]) / 2; if (w > d) edge(v.min[0], cz, v.max[0], cz, y); else edge(cx, v.min[2], cx, v.max[2], y); continue; }
+    if (h < 2.4 || w < 2.4 || d < 2.4) continue; // 27/11 (3): 2,4 pra pegar o conteiner do Estaleiro (2,6 de altura)
+    const c = [[v.min[0], v.min[2]], [v.max[0], v.min[2]], [v.max[0], v.max[2]], [v.min[0], v.max[2]]];
+    for (let e = 0; e < 4; e++) edge(...c[e], ...c[(e + 1) % 4], y);
+  }
+  const n = pts.length / 3; if (!n) return null;
+  const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+  const m4 = new THREE.Matrix4(), col = new THREE.Color();
+  for (let i = 0; i < n; i++) { m4.makeTranslation(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); im.setMatrixAt(i, m4); im.setColorAt(i, col.setHex(XMAS_COLS[i % XMAS_COLS.length])); }
+  im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.raycast = () => {};
+  // 27/11 (3) LUZ4 (pedido dele: lampadas brilhando): um brilho somado em cima de cada lampada, na cor dela. UM Points (1 chamada a
+  // mais), mesmo material do halo das luminarias (mesmo programa de shader: nada novo pra compilar) e nenhuma luz de verdade
+  const pg = new THREE.BufferGeometry(), cols = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.setHex(XMAS_COLS[i % XMAS_COLS.length]).toArray(cols, i * 3);
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); pg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const glow = new THREE.Points(pg, new THREE.PointsMaterial({ map: glowTexWhite(), size: 0.9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+  glow.frustumCulled = false; glow.raycast = () => {};
+  const G = new THREE.Group(); G.name = 'xmasLights'; G.add(im, glow);
+  return G;
+}
 export function buildWorld(scene, M) {
   const dancers = [];
   const carGroups = [];
   const swayers = [];
   const root = new THREE.Group();
   scene.add(root);
-  const TH = THEME[M.theme] || THEME.vila;
+  // 27/11 b (pedido dele: mapas principais com Natal, chao de neve, neve caindo e luzes; tudo leve): em dezembro (e no localhost)
+  // esses mapas viram 'de neve': o chao troca de cor (custo zero), a neve cai pelo snowfx e um pisca-pisca contorna os telhados
+  const XMAS = natalOn() && NATAL_MAPS.includes(M.id), TH0 = THEME[M.theme] || THEME.vila;
+  const INDOOR = roofTop(M); // 27/11: mapa com laje (Estande, Xilindro): luz das luminarias do teto
+  const TH = XMAS && INDOOR == null ? { ...TH0, ground: ['#e8edf1', '#a7b4bf'], snow: true } : TH0; // coberto (Xilindro): so o pisca-pisca
+  preloadLamps(M); // 27/11: a luminaria da familia do mapa ja vem baixando (a noite acende sem esperar)
   const ARENA = M.arena;
   scene.background = new THREE.Color(TH.sky);
   scene.fog = new THREE.Fog(TH.sky, TH.fog ? TH.fog[0] : ARENA * 1.2, TH.fog ? TH.fog[1] : ARENA * 4);
@@ -82,19 +131,37 @@ export function buildWorld(scene, M) {
   const sun = new THREE.DirectionalLight(TH.dark ? 0x8fa0c8 : TH.docks ? 0xffc996 : 0xffffff, TH.dark ? 0.3 : 2.2); // escuro: luar fraco; cais: sol baixo e laranja
   sun.position.set(30, 60, 20);
   if (TH.docks) sun.position.set(-10, 22, -60);
+  if (INDOOR != null) { sun.position.set(6, 60, 4); sun.color.set(0xf4f8ff); } // 27/11 (pedido dele: Estande com as luzes brancas do teto e sombra): a luz desce das luminarias
   root.add(sun);
+  // 27/11 b (correcao dele): neve cai DO MAPA e so nos mapas de neve (THEME[x].snow; no dev, ?neve=1 liga em qualquer mapa pra ver)
+  // 27/11 b: a neve existe em todas as opcoes; a quantidade segue Efeitos (main.js)
+  // 27/11 (3) SNOW2 (pedido dele): em dezembro todo mapa aberto ganha a neve DESLIGADA (uOn 0) e o horario Dinamico liga no setDayK.
+  // Nunca invisivel: o aquecimento pula objeto invisivel e o shader compilaria no meio da partida
+  const snowOn = !!TH.snow || (import.meta.env.DEV && /[?&]neve=1/.test(location.search));
+  const snow = snowOn || (natalOn() && INDOOR == null && !TH.dark) ? makeSnow(1800, undefined, snowOn) : null;
+  if (snow) root.add(snow.obj); // 27/11 (3): esta linha estava dentro do comentario acima, a neve nunca entrava na cena
+  if ((XMAS || M.id === 'paodemel') && !FX_Q.low) { const L = xmasLights(M); if (L) root.add(L); } // 27/11 b: modo leve sem pisca-pisca
+  // Vila Pao de Mel: arvore de Natal gigante no meio do lago (tronco = caixa 'treetrunk') e as bengalas de doce (caixas 'candy'), do Blender
+  if (M.id === 'paodemel') {
+    onLookGlb('map', 'arvore', (G) => { if (!root.parent) return; const t = ink(G, 0xffffff, 0.06, { unique: true, vertexColors: true }); t.scale.setScalar(2.4); t.raycast = () => {}; root.add(t); });
+    onLookGlb('map', 'bengala', (G) => { if (!root.parent) return; const mat = toon(0xffffff, { unique: true, vertexColors: true }); for (const b of M.boxes) { if (b.kind !== 'candy') continue; const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, c = new THREE.Mesh(G, mat); outline(c, 0.03); c.position.set(cx, b.min[1], cz); c.rotation.y = Math.atan2(cx, cz) - Math.PI / 2; c.raycast = () => {}; root.add(c); } });
+  }
+  // 27/11 b (Natal N11, pedido dele): arvore de Natal em cima da caixa d'agua do centro da Vila (topo a 12,5 m; vista do menu e do
+  // lobby). Modelo do Blender (tools/blender/natal_itens.py), so enfeite: sem colisao, o mapa do servidor nao muda. Carrega no boot
+  if (M.id === 'vila' && natalOn()) onLookGlb('map', 'arvore', (G) => { if (!root.parent) return; const t = ink(G, 0xffffff, 0.04, { unique: true, vertexColors: true }); t.position.set(0, 14.7, 0); t.scale.setScalar(0.9); t.rotation.y = 0.4; /* ponta do telhado conico (8,5 + 4 + 2,6 m): em 12,5 ficava escondida dentro dele */ t.raycast = () => {}; root.add(t); });
 
   // chao: paralelepipedo rabiscado + estrada clara
-  const groundTex = hatchTexture(TH.ground[0], TH.ground[1], { density: 40, cross: true });
+  // 27/11 (pedido dele: "chao com textura unica, nada mixado"): o rabisco antigo (X cruzado) saiu; o chao tem SO o desenho de
+  // quadrinho do mapa (terra, ou areia no deserto/ilha), na cor de sempre do tema. Cada mapa desenha o seu (setComicMap)
+  setComicMap(M.id);
   // Floresta (03/11): o chao escuro do estudio fica so dentro dele; fora, chao de mato num plano com furo (nada sobreposto = sem piscar)
   const GS = M.forest ? (M.studio + 1) * 2 : M.quayZ ? ARENA * 2 + 2 : ARENA * 2 + 60;
-  groundTex.repeat.set(M.forest ? GS / 4 : ARENA / 2, M.forest ? GS / 4 : ARENA / 2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), toon(0xffffff, { map: groundTex }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), comicify(toon(new THREE.Color(TH.ground[0]).getHex(), { unique: true })));
   ground.rotation.x = -Math.PI / 2;
-  if (M.quayZ) { const qd = ARENA + 1 - M.quayZ; ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(GS, qd); ground.position.z = (M.quayZ + ARENA + 1) / 2; groundTex.repeat.set(GS / 4, qd / 4); } // Cais: chao so ate a borda; dali pra fora e mar
+  if (M.quayZ) { const qd = ARENA + 1 - M.quayZ; ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(GS, qd); ground.position.z = (M.quayZ + ARENA + 1) / 2; } // Cais: chao so ate a borda; dali pra fora e mar
+  setSurf(ground.geometry, groundSurf(M));
   root.add(ground);
-  const roadTex = hatchTexture('#e8e4da', '#a8a196', { density: 10 });
-  roadTex.repeat.set(2, 24);
+  const roadMat = comicify(toon(0xe8e4da, { unique: true })); // rua: so asfalto de quadrinho (era rabisco de hachura)
   const roads = TH.roads ? [[8, ARENA * 2, 0, 0], [ARENA * 2, 8, 0, 0], [6, ARENA * 2, -36, 0], [6, ARENA * 2, 36, 0]]
     : TH.paths ? [[7, ARENA * 2, 0, 0], [6, ARENA * 2, -44, 0], [6, ARENA * 2, 44, 0]] : M.roads || TH.roadList || [];
   if (TH.hazard) {
@@ -107,7 +174,7 @@ export function buildWorld(scene, M) {
     }
   }
   for (const [w, d, x, z] of roads) {
-    const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), toon(0xffffff, { map: roadTex }));
+    const r = new THREE.Mesh(setSurf(new THREE.PlaneGeometry(w, d), SURF.paving), roadMat);
     r.rotation.x = -Math.PI / 2; r.position.set(x, 0.01, z);
     root.add(r);
   }
@@ -245,6 +312,7 @@ export function buildWorld(scene, M) {
     }
     else if (b.kind === 'post') mesh = ink(new THREE.CylinderGeometry(w / 2, w / 2, h, 10), PAL.red, 0.04);
     else if (b.kind === 'pillar') mesh = ink(new THREE.CylinderGeometry(w / 2, w / 2 * 1.3, h, 8), PAL.dark, 0.04);
+    else if (b.kind === 'treetrunk' || b.kind === 'candy') continue; // 27/11 b: Vila Pao de Mel (o desenho e a arvore e a bengala do Blender)
     else if (b.kind === 'tank') { addTank(root, cx, b.min[1], cz, w, h, dancers); continue; }
     else if (b.kind === 'vat') {
       // tonel de tinta: cilindro com faixas e tinta vermelha borbulhando em cima
@@ -391,6 +459,12 @@ export function buildWorld(scene, M) {
   const studio = TH.dark ? tinteiroDecor(root, M.studio || ARENA) : null;
   const preForest = new Set(root.children); // o que e do estudio/mapa (a mata vem depois e fica de fora do recorte)
   const forest = M.forest ? forestDecor(root, M, forestTrees) : null;
+  if (M.theme === 'estaleiro') shipyardDecor(root, M);
+  // 27/11 b (print dele, Xilindro de dia com as luminarias acesas): luminaria do teto so acende de NOITE (setShadowK liga/desliga);
+  // de dia entra so o sol, por claraboias pintadas no teto com o feixe descendo, igual a Fabrica (visual: o teto do servidor nao muda)
+  const indoorG = INDOOR != null ? indoorLights(root, M) : null;
+  if (M.id === 'devlab') devGallery(root);
+  const shafts = INDOOR == null && !TH.dark ? sunShafts(root, M, sun.position) : INDOOR != null && !TH.dark ? indoorSun(root, M, sun.position) : null; // 27/11: raios de sol entrando pelas janelas (de dia) // 27/11: galeria com todos os assets (chega depois, por cima) // 27/11: ferrugem, oleo, placas, vagas e pocas
   if (TH.docks && !M.bh) docksDecor(root, M); // mar, borda de pedra do cais e o sol baixo (bunny hop nao tem cais: quayZ indefinido dava malha NaN; o mar la e o chao mortal)
   // Floresta (03/11, desempenho): o miolo do estudio vai num grupo proprio (juntado a parte). Da mata, atras da parede
   // de 12 m, ele nem aparece mas era desenhado (~550 chamadas olhando pro estudio); cull() some com ele la fora.
@@ -433,7 +507,9 @@ export function buildWorld(scene, M) {
   // sol com cara + nuvens (estudio de noite: lua cheia de desenho no lugar do sol, sem nuvem)
   const sunSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: TH.dark ? moonTexture() : sunTexture(), fog: false, transparent: true }));
   sunSpr.scale.set(36, 36, 1);
-  sunSpr.position.set(-90, 75, -120);
+  // 27/11 (Q2, revisao com a skill de luz: "toda luz tem fonte"): o sol desenhado ficava do lado oposto da luz (sombra gravada apontava
+  // PRO sol). Agora fica na mesma direcao da luz do sol (30, 60, 20), um pouco mais baixo no ceu (40 graus) pra continuar aparecendo
+  sunSpr.position.set(100, 100, 66);
   if (TH.docks) { sunSpr.position.set(-20, 16, -175); sunSpr.scale.set(48, 48, 1); sunSpr.material.color.set(0xffb27a); } // por do sol: sol grande e baixo no mar
   // o sol fica a 85 m da camera na mesma direcao e no mesmo tamanho aparente (04/11): a distancia de desenho curta (95 m)
   // cortava o sol e a lua, que moravam a 150-180 m
@@ -441,7 +517,7 @@ export function buildWorld(scene, M) {
   let sunBob = 0;
   root.add(sunSpr);
   const clouds = [];
-  for (let i = 0; i < (TH.dark ? 0 : 9); i++) {
+  for (let i = 0; i < (TH.dark || FX_Q.low ? 0 : 9); i++) { // 27/11 b: modo leve sem nuvens
     const c = makeCloud();
     c.position.set(-120 + i * 30, 40 + (i % 3) * 8, -60 + ((i * 37) % 120));
     root.add(c);
@@ -466,7 +542,8 @@ export function buildWorld(scene, M) {
   const day = { sky: TH.sky, h: [hemiL.color.getHex(), hemiL.groundColor.getHex(), hemiL.intensity], s: [sun.color.getHex(), sun.intensity], map: sunSpr.material.map };
   let nightOn = false, nightG = null;
   function setNight(on) {
-    on = !!on; if (on === nightOn) return; nightOn = on;
+    on = !!on; if (on === nightOn) return; nightOn = on; lastK = -1; // clima dinamico refaz a mistura depois da troca
+    shadowDay = on ? 0 : 1; setShadowK();
     const sky = on ? 0x1d2438 : day.sky;
     scene.background = new THREE.Color(sky); if (scene.fog) scene.fog.color.set(sky);
     hemiL.color.set(on ? 0x8494c8 : day.h[0]); hemiL.groundColor.set(on ? 0x221f24 : day.h[1]); hemiL.intensity = on ? 0.8 : day.h[2];
@@ -477,8 +554,48 @@ export function buildWorld(scene, M) {
     if (nightG) nightG.visible = on;
     // postes extras da noite tem colisao (08/11, pedido dele: passava por dentro); so existem enquanto e noite
     M.boxes = M.boxes.filter(b => !b.nightPost);
-    if (on && nightG) for (const [x, y, z] of nightG.userData.posts) M.boxes.push({ min: [x - 0.12, y, z - 0.12], max: [x + 0.12, y + 4.6, z + 0.12], kind: 'post', nightPost: true });
+    if (on && nightG) for (const [x, y, z, r = 0.12, h = 4.6] of nightG.userData.posts) M.boxes.push({ min: [x - r, y, z - r], max: [x + r, y + h, z + r], kind: 'post', nightPost: true }); // 27/11: tamanho da luminaria da familia
     paintNight(on);
+  }
+  // 26/11 noite (pedido dele: "modo dinamico de clima"): k = 0 dia ... 1 noite, passando pelo entardecer (ceu alaranjado no meio).
+  // Mistura ceu, nevoa, ceu/chao do hemisferio e o sol; luzes da noite, lua e janelas acesas ligam depois de 0,6 (setNight).
+  // So mexe em cor e intensidade (uniform): nenhum shader novo. Atualiza so quando k anda 0,004 (a partida anda devagar)
+  const DUSK = { sky: 0xe7a072, h0: 0xf0b48a, h1: 0x4a3a34, hi: 1.0, s: 0xffb070, si: 1.0 }, NIGHT = { sky: 0x1d2438, h0: 0x8494c8, h1: 0x221f24, hi: 0.8, s: 0xa8b8e6, si: 0.9 };
+  const cA = new THREE.Color(), cB = new THREE.Color(), bg = new THREE.Color(); let lastK = -1;
+  const mix3 = (out, d, du, n, k) => k < 0.5 ? out.copy(cA.set(d)).lerp(cB.set(du), k * 2) : out.copy(cA.set(du)).lerp(cB.set(n), (k - 0.5) * 2);
+  const num3 = (d, du, n, k) => k < 0.5 ? d + (du - d) * k * 2 : du + (n - du) * (k - 0.5) * 2;
+  // 27/11 (pedido dele: "fading linear", nao trocar de uma vez): o que acendia de uma vez aos 0,6 agora vem aos poucos.
+  // Sol some de 0,40 a 0,60 e a lua aparece de 0,60 a 0,80; halos/pocas de luz e janelas acendem de 0,45 a 0,80 (opacidade e
+  // brilho = uniform, nenhum shader novo). O cliente ja manda k andando um tico por quadro (main.js G.dayK)
+  const lin = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+  let glowList = null, nightOps = null, mapReady = false; const sunOp0 = sunSpr.material.opacity; ready.then(() => { mapReady = true; });
+  function nightFade(k) {
+    const n = lin(k, 0.45, 0.8);
+    if (n > 0 && !nightG) { nightG = nightLights(M); root.add(nightG); queueMicrotask(() => freeze(nightG)); } // cria antes da virada pra poder acender aos poucos
+    if (nightG) {
+      if (!nightOps) { nightOps = []; nightG.traverse(o => { const m = o.material; if (m?.transparent && !nightOps.some(e => e[0] === m)) nightOps.push([m, m.opacity]); }); }
+      for (const [m, op] of nightOps) m.opacity = op * n;
+      nightG.visible = n > 0; for (const c of nightG.children) if (c.isInstancedMesh) c.visible = nightOn; // poste de mentira: so com a colisao (setNight)
+    }
+    if (!glowList) { glowList = []; root.traverse(o => { if (!o.isMesh || !/^(map|vila)_/.test(o.name) || !o.material?.emissive) return; const kd = /glass|adobe_hole|lamp_glow/.test(o.name) ? 1 : /lamp_red/.test(o.name) ? 2 : /marble/.test(o.name) ? 3 : 0; if (kd && !glowList.some(e => e[0] === o.material)) glowList.push([o.material, kd]); }); }
+    for (const [m, kd] of glowList) { if (kd === 3) m.emissive.copy(m.color).multiplyScalar(0.42 * n); else m.emissive.setHex(kd === 1 ? 0xd8963a : 0xd8402e).multiplyScalar(n); }
+    const moon = k > 0.6, want = moon ? (setNight.moon ||= moonTexture()) : day.map;
+    if (sunSpr.material.map !== want) { sunSpr.material.map = want; sunSpr.material.needsUpdate = true; }
+    sunSpr.material.opacity = sunOp0 * (moon ? lin(k, 0.6, 0.8) : 1 - lin(k, 0.4, 0.6));
+  }
+  // sombra gravada (Q2): some junto com o sol no clima dinamico (0,35 a 0,60) e nao existe de noite
+  let shadowK = 0, shadowDay = 1, envOn = false;
+  function setShadowK() { if (shafts) { shafts.opacity = shadowDay; shafts.visible = shadowDay > 0.01; } if (indoorG) indoorG.visible = shadowDay < 0.5; if (shafts?.sky) shafts.sky.visible = shadowDay > 0.01; SHADOW.k.value = shadowK * shadowDay; if (envOn) ENV.k.value = TH.dark ? 0.35 : 0.35 + 0.65 * shadowDay; } // reflexo: a foto e de dia; de noite fica fraco
+  function setDayK(k) {
+    if (snow) snow.on = true; // 27/11 (3) SNOW2: horario Dinamico em dezembro = neve caindo (so troca um uniform)
+    k = Math.max(0, Math.min(1, k)); if (Math.abs(k - lastK) < 0.0005) return; lastK = k;
+    shadowDay = 1 - lin(k, 0.35, 0.6); setShadowK();
+    setNight(k > 0.6);
+    if (mapReady) nightFade(k);
+    mix3(bg, day.sky, DUSK.sky, NIGHT.sky, k);
+    if (!(scene.background?.isColor)) scene.background = new THREE.Color(); scene.background.copy(bg); if (scene.fog) scene.fog.color.copy(bg);
+    mix3(hemiL.color, day.h[0], DUSK.h0, NIGHT.h0, k); mix3(hemiL.groundColor, day.h[1], DUSK.h1, NIGHT.h1, k); hemiL.intensity = num3(day.h[2], DUSK.hi, NIGHT.hi, k);
+    mix3(sun.color, day.s[0], DUSK.s, NIGHT.s, k); sun.intensity = num3(day.s[1], DUSK.si, NIGHT.si, k);
   }
   // janelas acesas e banco iluminado (07/11, pedido dele: sem pesar na memoria): so liga o brilho (emissive) dos materiais
   // que o modelo do mapa ja tem: vidro das janelas = luz quente de dentro; marmore = fachada iluminada. Nada novo e criado
@@ -513,7 +630,21 @@ export function buildWorld(scene, M) {
   }
   ready.then(() => freeze(root)); // materiais do modelo em cache sao compartilhados: cada montagem acerta o estado (nada de janela acesa de dia)
   return {
-    root, ready, setNight,
+    root, ready, setNight, setDayK, snow,
+    // Q2 (27/11): sombra do sol gravada uma vez, depois do modelo do mapa no lugar (main.js chama no ready). Mapa escuro (estudio/floresta) nao tem
+    // Q2 parte 2: cantos escuros (todo mapa, ate o escuro) e reflexo (foto em volta do meio do mapa)
+    bakeShadow(renderer) {
+      if (!root.parent) return;
+      let y0 = -1, y1 = 8; for (const b of M.boxes) { if (b.min[1] < y0) y0 = b.min[1]; if (b.max[1] > y1) y1 = b.max[1]; }
+      const A = ARENA + 6, box = [-A, Math.max(-30, y0), -A, A, Math.min(70, y1), A];
+      if (FX_Q.low) { clearAO(); clearEnv(); clearShadow(); setShadowK(); return; } // 27/11 b: modo leve = sem cantos, reflexo e sombra gravada
+      try { bakeAO(renderer, box, root, 0.42, INDOOR); } catch (e) { clearAO(); console.warn('[cantos]', e); }
+      // reflexo: a foto sai 1,5 m acima do que estiver no meio do mapa (dentro de caixa/predio a foto saia preta)
+      let ey = 4; for (const b of M.boxes) if (b.min[0] < 1 && b.max[0] > -1 && b.min[2] < 1 && b.max[2] > -1 && b.max[1] < 40) ey = Math.max(ey, b.max[1] + 1.5);
+      try { bakeEnv(renderer, root, new THREE.Vector3(0, ey, 0), scene.background?.isColor ? scene.background.clone() : new THREE.Color(TH.sky)); envOn = true; } catch (e) { clearEnv(); console.warn('[reflexo]', e); }
+      if (TH.dark) clearShadow(); else { bakeShadow(renderer, root, sun.position, box, 0.85, INDOOR); shadowK = SHADOW.k0; }
+      setShadowK();
+    },
     // 13/11 (pedido dele: "a noite os bonecos ainda ficam esbranquiçados, precisa ficar a mesma cor do dia"): ganho por canal
     // = luz do dia / luz da noite (ceu + sol). O boneco multiplica a luz que recebe por isso e sai com a cor exata do dia
     nightGain() {
@@ -521,7 +652,7 @@ export function buildWorld(scene, M) {
       const d = L(day.h[0], day.h[2], day.s[0], day.s[1]), n = L(0x8494c8, 0.8, 0xa8b8e6, 0.9);
       return new THREE.Vector3(...['r', 'g', 'b'].map(k => Math.min(4, Math.max(0.6, d[k] / Math.max(1e-3, n[k])))));
     },
-    dispose() { M.boxes = M.boxes.filter(b => !b.nightPost && b.kind !== 'trunk'); scene.remove(root); freeGeos(root); }, // mapa velho sai da memoria de video
+    dispose() { clearShadow(); clearAO(); clearEnv(); M.boxes = M.boxes.filter(b => !b.nightPost && b.kind !== 'trunk'); scene.remove(root); freeGeos(root); }, // mapa velho sai da memoria de video
     // camera fora do estudio e longe da porta da floresta: o miolo nao aparece (parede de 12 m), nem desenha
     cull(p) {
       sunSpr.position.set(p.x + sunOff.x, p.y + sunOff.y + sunBob, p.z + sunOff.z); // sol/lua sempre dentro do desenho
@@ -537,6 +668,8 @@ export function buildWorld(scene, M) {
       sunSpr.material.rotation = Math.sin(t * 1.4) * 0.12;
       sunBob = Math.sin(beat) * 1.2 * sunK;
       studio?.update(t);
+      { const bl = nightG?.visible && nightG.userData.blink; if (bl) bl.visible = (t % 1.8) < 0.8; } // 27/11: aviso vermelho do portico piscando
+      { const fm = nightG?.visible && nightG.userData.flick; if (fm) fm.size = (fm.userData.s0 ||= fm.size) * (0.88 + 0.08 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 23.7)); } // 27/11: chama do querosene/tocha tremendo (so o tamanho: nenhum shader)
       forest?.update(t);
     },
   };
@@ -674,29 +807,356 @@ function glowTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   GLOW_TEX = new THREE.CanvasTexture(c); GLOW_TEX.colorSpace = THREE.SRGBColorSpace; return GLOW_TEX;
 }
+// luz branca (holofote): mesmo desenho do glowTex, sem o amarelo
+let GLOW_W = null;
+function glowTexWhite() {
+  if (GLOW_W) return GLOW_W;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(225,238,255,.55)'); gr.addColorStop(1, 'rgba(200,220,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  GLOW_W = new THREE.CanvasTexture(c); GLOW_W.colorSpace = THREE.SRGBColorSpace; return GLOW_W;
+}
+// ---------- Estaleiro: efeitos estaticos (27/11, pedido dele: escolheu os 8 da lista) ----------
+// Tudo desenhado uma vez: decalques numa malha so (atlas 4x4 de 128 px: ferrugem, oleo, linha branca e 13 placas de letra/numero
+// de estencil), pocas numa malha so. Sem colisao (sao pinturas a 1,5-2 cm das faces: nada no mesmo plano)
+const SY_LABELS = ['A1', 'A3', 'B2', 'B7', 'C3', 'C7', 'D4', 'E1', 'F5', 'G2', 'H6', 'K9', 'M4'];
+let SY_TEX = null;
+function shipyardAtlas() {
+  if (SY_TEX) return SY_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  // 0: ferrugem escorrendo (de cima pra baixo, em fios)
+  for (let k = 0; k < 9; k++) { const x = 14 + k * 11 + (k % 3) * 3, len = 50 + ((k * 37) % 70), gr = g.createLinearGradient(0, 4, 0, len); gr.addColorStop(0, 'rgba(120,52,22,.95)'); gr.addColorStop(1, 'rgba(120,52,22,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x, 4); g.lineTo(x + 7, 4); g.lineTo(x + 4, len); g.lineTo(x + 2, len); g.fill(); }
+  g.fillStyle = 'rgba(96,40,16,.9)'; g.fillRect(8, 2, 112, 8);
+  // 1: mancha de oleo (preta, borda irregular, um brilho de arco-iris de leve)
+  { const ox = 128 + 64, oy = 64; g.fillStyle = 'rgba(16,14,12,.85)'; g.beginPath(); for (let a = 0; a <= 24; a++) { const t = a / 24 * Math.PI * 2, r = 44 + Math.sin(t * 3) * 8 + Math.cos(t * 5) * 5; g.lineTo(ox + Math.cos(t) * r, oy + Math.sin(t) * r * 0.8); } g.fill();
+    g.strokeStyle = 'rgba(120,90,160,.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(ox - 6, oy - 4, 22, 14, 0.4, 0, Math.PI * 2); g.stroke(); }
+  // 2: branco cheio (linha de vaga no chao)
+  g.fillStyle = 'rgba(236,233,225,.92)'; g.fillRect(256 + 4, 4, 120, 120);
+  // 3..15: placas de estencil (letra + numero com os cortes do molde)
+  SY_LABELS.forEach((s, i) => {
+    const cx = ((i + 3) % 4) * 128, cy = Math.floor((i + 3) / 4) * 128;
+    g.fillStyle = 'rgba(236,230,214,.9)'; g.font = '900 86px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, cx + 64, cy + 68);
+    g.globalCompositeOperation = 'destination-out'; g.fillRect(cx + 4, cy + 62, 120, 5); g.fillRect(cx + 61, cy + 20, 5, 96); g.globalCompositeOperation = 'source-over';
+  });
+  SY_TEX = new THREE.CanvasTexture(c); SY_TEX.colorSpace = THREE.SRGBColorSpace; SY_TEX.anisotropy = 4; return SY_TEX;
+}
+// pocas: perto de onde a luz dos holofotes cai (mesmo sorteio no dia e na noite)
+function shipyardPuddles(M) {
+  let s = 77; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }, out = [];
+  for (let k = 0; k < 60 && out.length < 9; k++) { const x = (r() * 2 - 1) * (M.arena - 4), z = (r() * 2 - 1) * (M.arena - 4); if (!standable(M, x, z) || floorAt(M, x, z) > 0.05 || out.some(p => Math.hypot(p[0] - x, p[1] - z) < 6)) continue; out.push([x, z, 1.2 + r() * 1.3, 0.6 + r() * 0.6, r() * Math.PI]); }
+  return out;
+}
+function shipyardDecor(root, M) {
+  const q = [], cell = (i) => [(i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 4]; // canto de baixo-esquerda da celula (uv do three: v pra cima)
+  // quad: centro, eixo "u" (largura) e "v" (altura) no mundo, celula do atlas
+  const quad = (C, U, V, i) => { const [u0, v0] = cell(i), p = [], uv = []; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(C[0] + U[0] * a + V[0] * b, C[1] + U[1] * a + V[1] * b, C[2] + U[2] * a + V[2] * b); uv.push(u0 + (a + 1) / 8 - (a > 0 ? 0.004 : -0.004), v0 + (b + 1) / 8 - (b > 0 ? 0.004 : -0.004)); } q.push([p, uv]); };
+  let s = 9; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  let li = 0;
+  for (const b of M.boxes) {
+    if (b.kind !== 'container') continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w > d, top = b.max[1], c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+    for (const sd of [-1, 1]) {
+      const f = alongX ? (sd < 0 ? b.min[2] - 0.02 : b.max[2] + 0.02) : (sd < 0 ? b.min[0] - 0.02 : b.max[0] + 0.02), Lh = (alongX ? w : d) / 2;
+      const U = alongX ? [1, 0, 0] : [0, 0, 1], at = (t, y) => alongX ? [c[0] + t, y, f] : [f, y, c[2] + t];
+      for (let k = 0; k < 2; k++) { const t = (r() * 2 - 1) * (Lh - 0.6), hh = 0.6 + r() * 0.35; quad(at(t, top - hh - 0.08), U.map(x => x * 0.32), [0, hh, 0], 0); } // ferrugem escorrendo da quina de cima
+      if (sd > 0 || li % 2) { quad(at(Lh * 0.35, b.min[1] + 1.45), U.map(x => x * 0.55), [0, 0.55, 0], 3 + (li % SY_LABELS.length)); } // placa pintada
+    }
+    li++;
+    if (b.min[1] < 0.1) { // vaga no chao: cantoneiras brancas nas 4 quinas
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const x = sx < 0 ? b.min[0] - 0.35 : b.max[0] + 0.35, z = sz < 0 ? b.min[2] - 0.35 : b.max[2] + 0.35;
+        quad([x - sx * 0.55, 0.016, z], [0.6, 0, 0], [0, 0, 0.07], 2); quad([x, 0.017, z - sz * 0.55], [0.07, 0, 0], [0, 0, 0.6], 2);
+      }
+    }
+  }
+  for (let k = 0; k < 10; k++) { const x = (r() * 2 - 1) * (M.arena - 3), z = (r() * 2 - 1) * (M.arena - 3); if (!standable(M, x, z) || floorAt(M, x, z) > 0.05) continue; const sz = 0.7 + r() * 0.7, a = r() * Math.PI; quad([x, 0.014, z], [Math.cos(a) * sz, 0, Math.sin(a) * sz], [-Math.sin(a) * sz * 0.8, 0, Math.cos(a) * sz * 0.8], 1); } // oleo no chao
+  if (q.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap(x => x[0]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.flatMap(x => x[1]), 2)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, toon(0xffffff, { map: shipyardAtlas(), transparent: true, depthWrite: false, unique: true, side: THREE.DoubleSide })); m.name = 'shipyard_decals'; m.raycast = () => {}; m.renderOrder = 1; root.add(m);
+  }
+  // pocas d'agua: elipses escuras e um pouco azuladas (chao molhado), uma malha
+  const pg = shipyardPuddles(M).map(([x, z, a, b, rot]) => new THREE.CircleGeometry(1, 18).scale(a, b, 1).rotateZ(rot).rotateX(-Math.PI / 2).translate(x, 0.012, z));
+  if (pg.length) { const m = new THREE.Mesh(mergeGeometries(pg), new THREE.MeshBasicMaterial({ color: 0x1c2630, transparent: true, opacity: 0.32, depthWrite: false })); pg.forEach(g => g.dispose()); m.name = 'shipyard_puddles'; m.raycast = () => {}; root.add(m); }
+}
+// Estaleiro de noite (27/11, pedido dele com print: "nao deve ter esses postes, tem os holofotes e precisam estar acesos; luz branca;
+// se inspira na Shipment"): sem poste de mentira. Os 24 holofotes da capa do muro do cais (mapa.py seawall: um sim um nao entre as
+// boias) acendem: lente branca, halo, facho descendo pro patio e poca de luz branca no chao. Tudo junto = 4 chamadas de desenho
+function floodlights(G, M) {
+  const lens = [], halos = [], beams = [], pools = [], tex = glowTexWhite(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  for (const b of M.boxes) {
+    if (b.kind !== 'wall') continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], along = w > d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
+    const inner = (along ? cz : cx) > 0 ? -1 : 1, face = along ? (inner < 0 ? b.min[2] : b.max[2]) : (inner < 0 ? b.min[0] : b.max[0]);
+    const Lg = along ? w : d, a0 = along ? b.min[0] : b.min[2], n = Math.max(1, Math.floor(Lg / 4)), top = b.max[1];
+    for (let k = 1; k < n; k += 2) {
+      const t = a0 + (k + 0.5) * Lg / n, perp = face - inner * 0.6 + inner * 0.25, y = top + 2.475;
+      const P = (pp, yy) => along ? new THREE.Vector3(t, yy, pp) : new THREE.Vector3(pp, yy, t), dir = along ? new THREE.Vector3(0, 0, inner) : new THREE.Vector3(inner, 0, 0);
+      const ry = Math.atan2(dir.x, dir.z);
+      const L = P(perp + inner * 0.31, y); lens.push(new THREE.PlaneGeometry(0.5, 0.38).rotateY(ry).translate(L.x, L.y, L.z));
+      const H = P(perp + inner * 0.45, y); halos.push(new THREE.PlaneGeometry(3.4, 3.4).rotateY(ry).translate(H.x, H.y, H.z));
+      const T = P(perp + inner * 7.5, 0.06); pools.push(new THREE.CircleGeometry(4.4, 28).rotateX(-Math.PI / 2).translate(T.x, T.y, T.z));
+      // facho: cone aberto da lente ate a poca, claro em cima e sumindo embaixo (cor no vertice)
+      const len = v.copy(T).sub(L).length(), cone = new THREE.CylinderGeometry(0.22, 2.4, len, 14, 1, true), pos = cone.attributes.position, col = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const k2 = Math.pow((pos.getY(i) + len / 2) / len, 1.6) * 0.55; col[i * 3] = k2 * 0.92; col[i * 3 + 1] = k2 * 0.96; col[i * 3 + 2] = k2; }
+      cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      q.setFromUnitVectors(up, v.copy(L).sub(T).normalize()); cone.applyQuaternion(q); cone.translate((L.x + T.x) / 2, (L.y + T.y) / 2, (L.z + T.z) / 2); beams.push(cone);
+    }
+  }
+  if (!lens.length) return;
+  const add = (geos, mat, order) => { const m = new THREE.Mesh(mergeGeometries(geos), mat); geos.forEach(g => g.dispose()); m.frustumCulled = false; m.renderOrder = order; m.raycast = () => {}; G.add(m); };
+  add(lens, new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 1, side: THREE.DoubleSide, fog: false }), 0);
+  if (FX_Q.low) { for (const g of [...pools, ...beams]) g.dispose(); pools.length = 0; beams.length = 0; } // 27/11 b: modo leve = so o halo da luz
+  add(pools, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 1);
+  add(beams, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, side: THREE.DoubleSide }), 2); // facho fraco: atravessar nao cega a mira (leitura do shooter)
+  add(halos, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9, side: THREE.DoubleSide, fog: false }), 3);
+  // neblina baixa (vem do mar por cima do muro): faixa de 1,6 m colada no pe de cada muro, clara embaixo e sumindo em cima. 1 chamada
+  const fog = [];
+  for (const b of M.boxes) {
+    if (b.kind !== 'wall') continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], along = w > d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
+    const inner = (along ? cz : cx) > 0 ? -1 : 1, face = along ? (inner < 0 ? b.min[2] : b.max[2]) : (inner < 0 ? b.min[0] : b.max[0]);
+    for (const off of [0.6, 1.8]) {
+      const pl = new THREE.PlaneGeometry((along ? w : d) - 4, 1.6, 1, 1), pos = pl.attributes.position, col = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const k = pos.getY(i) < 0 ? 0.34 / off : 0; col[i * 3] = k * 0.8; col[i * 3 + 1] = k * 0.88; col[i * 3 + 2] = k; }
+      pl.setAttribute('color', new THREE.BufferAttribute(col, 3)); pl.translate(0, 0.8, 0);
+      if (along) pl.translate(cx, b.min[1], face + inner * off); else pl.rotateY(Math.PI / 2).translate(face + inner * off, b.min[1], cz);
+      fog.push(pl);
+    }
+  }
+  if (fog.length) add(fog, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, side: THREE.DoubleSide }), 2);
+  // luzes vermelhas de aviso no alto do portico (pontas da viga e topo das pernas), piscando devagar (world.update liga/desliga)
+  const red = [];
+  for (const b of M.boxes) { if (b.kind === 'gantry') { red.push(b.min[0] + 0.3, b.max[1] + 0.25, (b.min[2] + b.max[2]) / 2, b.max[0] - 0.3, b.max[1] + 0.25, (b.min[2] + b.max[2]) / 2); } }
+  if (red.length) {
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(red, 3));
+    const pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: tex, color: 0xff3020, size: 1.4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1, fog: false }));
+    pts.frustumCulled = false; G.userData.blink = pts; G.add(pts);
+  }
+  // brilho dos holofotes nas pocas: risco claro e comprido em cada poca, apontando pro muro mais perto (reflexo na agua parada)
+  const sh = [];
+  for (const [x, z, a, , rot] of shipyardPuddles(M)) {
+    const dx = Math.abs(x) > Math.abs(z) ? Math.sign(x) : 0, dz = dx ? 0 : Math.sign(z), ang = Math.atan2(dx, dz);
+    sh.push(new THREE.PlaneGeometry(0.22, a * 1.5).rotateX(-Math.PI / 2).rotateY(ang).translate(x, 0.02, z));
+  }
+  if (sh.length) add(sh, new THREE.MeshBasicMaterial({ color: 0x9fb4c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }), 1);
+}
+// ---------- raios de sol pelas janelas (27/11, pedido dele: "raios de luz entrando pelas janelas") ----------
+// Cada janela marcada no mapa (shared/map.js: win no peitoril) que da pro lado do sol ganha um facho inclinado na direcao da luz,
+// do vao ate o piso daquele andar (no maximo 6 m pra dentro), e o retangulo de luz no chao. Tudo numa malha (1 chamada), so de dia
+function sunShafts(root, M, sunPos) {
+  const L = sunPos.clone().normalize(), d = L.clone().negate(), out = [], col = new THREE.Color(0xfff1d0);
+  for (const b of M.boxes) {
+    if (b.sky) { // claraboia (vao no teto do galpao da Fabrica): retangulo horizontal descendo ate o chao
+      const S = b.sky, y = S.c[1], fl = floorAt(M, S.c[0], S.c[2]), s0 = (y - fl - 0.03) / -d.y;
+      const R4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => new THREE.Vector3(S.c[0] + a * S.w / 2, y, S.c[2] + c * S.l / 2)), F4 = R4.map(p => p.clone().addScaledVector(d, s0));
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; out.push([R4[i], 0.12], [R4[j], 0.12], [F4[j], 0.02], [R4[i], 0.12], [F4[j], 0.02], [F4[i], 0.02]); }
+      out.push([F4[0], 0.28], [F4[1], 0.28], [F4[2], 0.28], [F4[0], 0.28], [F4[2], 0.28], [F4[3], 0.28]);
+      continue;
+    }
+    const W = b.win; if (!W) continue;
+    const n = new THREE.Vector3(W.n[0], 0, W.n[1]); if (n.dot(L) < 0.15) continue; // janela de costas pro sol: nada entra
+    const C = new THREE.Vector3(...W.c), tg = new THREE.Vector3(-n.z, 0, n.x), floor = b.min[1], up = new THREE.Vector3(0, 1, 0);
+    const top = [C.clone().addScaledVector(tg, -W.w / 2).addScaledVector(up, W.h / 2), C.clone().addScaledVector(tg, W.w / 2).addScaledVector(up, W.h / 2)];
+    const bot = [C.clone().addScaledVector(tg, -W.w / 2).addScaledVector(up, -W.h / 2), C.clone().addScaledVector(tg, W.w / 2).addScaledVector(up, -W.h / 2)];
+    const land = (p) => { const s = Math.min(6, (p.y - floor - 0.03) / -d.y); return p.clone().addScaledVector(d, s); };
+    const T = top.map(land), B = bot.map(land);
+    const tri = (a, ka, b2, kb, c, kc) => out.push([a, ka], [b2, kb], [c, kc]);
+    const quad = (a, ka, b2, kb, c, kc, e, ke) => { tri(a, ka, b2, kb, c, kc); tri(a, ka, c, kc, e, ke); };
+    const kw = 0.16, kf = 0.03, kp = 0.3;
+    quad(top[0], kw, top[1], kw, T[1], kf, T[0], kf); quad(bot[0], kw, bot[1], kw, B[1], kf, B[0], kf); // faces de cima e de baixo do facho
+    quad(top[0], kw, bot[0], kw, B[0], kf, T[0], kf); quad(top[1], kw, bot[1], kw, B[1], kf, T[1], kf); // laterais
+    quad(T[0], kp, T[1], kp, B[1], kp, B[0], kp); // luz no chao
+  }
+  if (!out.length) return null;
+  const pos = new Float32Array(out.length * 3), cl = new Float32Array(out.length * 3);
+  out.forEach(([p, k], i) => { pos.set([p.x, p.y, p.z], i * 3); cl.set([col.r * k, col.g * k, col.b * k], i * 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 1 });
+  const m = new THREE.Mesh(g, mat); m.name = 'sun_shafts'; m.frustumCulled = false; m.raycast = () => {}; m.userData.async = true; root.add(m); // async: fica fora da fusao (some de noite)
+  return { get opacity() { return mat.opacity; }, set opacity(v) { mat.opacity = v; }, set visible(v) { m.visible = v; } };
+}
+
+// ---------- galeria do Laboratorio do Dev (27/11) ----------
+// Fileiras (de tras pra frente, lado leste da pista de teste): luminarias, props, armas (no tamanho real, a 1,2 m do chao) e chaveiros.
+// Cada asset com o nome do arquivo em cima. Materiais originais do arquivo (e pra conferir o asset cru)
+function devLabel(txt) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 48; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(20,18,16,.8)'; g.fillRect(0, 0, 256, 48); g.fillStyle = '#ece9e1'; g.font = '600 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt.slice(0, 22), 128, 25);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set(1.6, 0.3, 1); return sp;
+}
+function devGallery(root) {
+  const G = new THREE.Group(); G.name = 'devGallery'; root.add(G);
+  import('./devassets.json').then(({ default: L }) => {
+    const rows = [
+      { list: L.luz, x0: -24, z0: -52, dx: 5, perRow: 16, dz: 6, fit: 0, y: 0 },
+      { list: L.props, x0: -24, z0: -42, dx: 6, perRow: 13, dz: 7, fit: 5, y: 0 },
+      { list: L.armas, x0: -24, z0: -4, dx: 2.4, perRow: 33, dz: 3, fit: 0, y: 1.2 },
+      { list: L.chaveiros, x0: -24, z0: 10, dx: 1.6, perRow: 50, dz: 2.2, fit: 0.6, y: 1.0 },
+    ];
+    for (const R of rows) R.list.forEach((file, i) => {
+      const x = R.x0 + (i % R.perRow) * R.dx, z = R.z0 + Math.floor(i / R.perRow) * R.dz, name = file.split('/').pop().replace('.glb', '');
+      mapLoader().loadAsync(import.meta.env.BASE_URL + file).then(gl => {
+        if (!G.parent) return;
+        const o = gl.scene; o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), m = Math.max(sz.x, sz.y, sz.z) || 1;
+        const k = R.fit ? Math.min(1, R.fit / m) * (R.fit < 1 ? R.fit / m : 1) : 1; o.scale.setScalar(R.fit && R.fit < 1 ? R.fit / m : k);
+        o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o), c2 = b2.getCenter(new THREE.Vector3());
+        o.position.set(x - c2.x, R.y - b2.min.y, z - c2.z); G.add(o);
+        const lb = devLabel(name); lb.position.set(x, R.y + (b2.max.y - b2.min.y) + 0.45, z); G.add(lb);
+      }).catch(e => { const lb = devLabel('ERRO ' + name); lb.position.set(x, 1.2, z); G.add(lb); console.warn('[devlab]', file, e); });
+    });
+  });
+}
+
+// ---------- familias de luz por tema (27/11) ----------
+// model = tools/blender/luzes.py; col = cor da luz (halo, poca, facho); beam = facho (fwd: quanto anda pra frente ate o chao;
+// r = raio embaixo); flick = chama tremendo (querosene, tocha); string = varal de lampadas entre os postes (feira)
+const LAMP_FAM = {
+  cidade: { model: 'lampiao', col: 0xffc46a, beam: { fwd: 0, r: 2.3, a: 0.5 }, colR: 0.15, colH: 4.4 },
+  feira: { model: 'lampiao', col: 0xffb85a, beam: null, string: true, colR: 0.15, colH: 4.4 },
+  banco: { model: 'globo', col: 0xfff0d2, beam: null, halo: 2.2, colR: 0.25, colH: 4.4 },
+  bonde: { model: 'bonde', col: 0xffb46a, beam: { fwd: 0, r: 2.4, a: 0.5 }, colR: 0.15, colH: 4.6 },
+  fabrica: { model: 'gaiola', col: 0xf2ffd8, beam: { fwd: 2.2, r: 2.0, a: 0.4 }, mount: 'wall', halo: 1.8 },
+  refinaria: { model: 'sodio', col: 0xff9a3c, beam: { fwd: 1.2, r: 3.0, a: 0.5 }, colR: 0.3, colH: 6.2 },
+  cadeia: { model: 'vigia', col: 0xe8f0ff, beam: { fwd: 9, r: 3.2, a: 0.55 }, corners: true, colR: 0.6, colH: 6.8, halo: 3.6 },
+  faroeste: { model: 'querosene', col: 0xff9040, beam: null, flick: true, halo: 2.2, pool: 3.2, colR: 0.12, colH: 3 },
+  trem: { model: 'ferrovia', col: 0xffd27a, beam: { fwd: 0, r: 2.2, a: 0.45 }, colR: 0.18, colH: 4.2 },
+  ilha: { model: 'tocha', col: 0xff8a3a, beam: null, flick: true, halo: 2, pool: 3, colR: 0.08, colH: 2.4 },
+  porto: { model: 'lampiao', col: 0xeef4ff, beam: { fwd: 0, r: 2.6, a: 0.45 }, colR: 0.15, colH: 4.4 }, // Cais: os postes do mapa com luz branca
+};
+const THEME_FAM = { vila: 'cidade', becos: 'cidade', largo: 'cidade', cortejo: 'cidade', feira: 'feira', muamba: 'feira', ferradura: 'banco', moeda: 'banco', bonde: 'bonde', fabrica: 'fabrica', refinaria: 'refinaria', xilindro: 'cadeia', fronteira: 'faroeste', deserto: 'faroeste', expresso: 'trem', patio: 'trem', serra: 'trem', ilha: 'ilha', docas: 'porto' };
+const lampFamily = (M) => LAMP_FAM[THEME_FAM[M.theme] || THEME_FAM[M.id] || 'cidade'];
+// luminaria: uma malha so com a cor de cada peca no vertice; m_luz* = de onde a luz sai
+const LAMPS = new Map();
+function lampModel(id) {
+  if (LAMPS.has(id)) return LAMPS.get(id);
+  const p = new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/src/luz_' + id + '.glb').then(gl => {
+    gl.scene.updateMatrixWorld(true); const parts = [], marks = [];
+    gl.scene.traverse(o => {
+      if (/^m_luz/.test(o.name)) marks.push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+      if (!o.isMesh) return;
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      const c = o.material?.color || new THREE.Color(0x333333), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g.index ? g.toNonIndexed() : g);
+    });
+    return parts.length ? { geo: mergeGeometries(parts), marks } : null;
+  }).catch(e => { console.warn('luz_' + id + '.glb nao carregou', e); return null; });
+  LAMPS.set(id, p); return p;
+}
+export const preloadLamps = (M) => { const F = lampFamily(M), T = THEME[M.theme] || {}; if (F?.model && !T.dark && roofTop(M) == null) lampModel(F.model); };
+// mapa coberto: a laje mais baixa (proof) menos 20 cm = ate onde as fotos de sombra/altura enxergam (o teto fica de fora). null = ceu aberto
+function roofTop(M) { let y = Infinity; for (const b of M.boxes) if (b.kind === 'proof') y = Math.min(y, b.min[1]); return y < Infinity ? y - 0.2 : (THEME[M.theme] || {}).indoor ?? null; }
+// Estande e Xilindro (27/11): as luminarias penduradas do teto (mapa.py proof: 3 fileiras, x -13,8 / 0 / 13,8, a cada 6 m) acesas o tempo todo:
+// halo branco em cada uma e poca de luz no chao embaixo (a sombra reta vem da foto do sol de cima, sem o teto)
+function indoorLights(root, M) {
+  const L = [], G = new THREE.Group(); G.name = 'indoorLamps'; G.visible = false; root.add(G); // comeca de dia (apagada)
+  for (const roof of M.boxes) { if (roof.kind !== 'proof') continue; for (const x of [-13.8, 0, 13.8]) for (let z = roof.min[2] + 3; z < roof.max[2] - 2; z += 6) L.push({ p: [x, roof.min[1] - 0.15, z], g: floorAt(M, x, z), ry: 0 }); } // mesma conta do mapa.py proof
+  if (!L.length) return null;
+  lampFX(G, { col: 0xf4f8ff, beam: null, halo: 1.7, pool: 3.6 }, L, null);
+  return G;
+}
+// claraboias do dia nos mapas com laje: um vao claro pintado no teto entre as luminarias + o feixe de sol (sunShafts) descendo dele
+function indoorSun(root, M, sunPos) {
+  const sky = [];
+  for (const roof of M.boxes) { if (roof.kind !== 'proof') continue; for (const x of [-6.9, 6.9]) for (let z = roof.min[2] + 6; z < roof.max[2] - 4; z += 12) sky.push({ sky: { c: [x, roof.min[1] - 0.02, z], w: 2.4, l: 3.4 } }); }
+  if (!sky.length) return null;
+  const sh = sunShafts(root, { ...M, boxes: sky }, sunPos);
+  const geos = sky.map(({ sky: S }) => new THREE.PlaneGeometry(S.w, S.l).rotateX(Math.PI / 2).translate(S.c[0], S.c[1], S.c[2]));
+  const quad = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); geos.forEach(g => g.dispose());
+  quad.name = 'skylights'; quad.raycast = () => {}; quad.userData.async = true; root.add(quad);
+  if (sh) sh.sky = quad;
+  return sh;
+}
+let LAMP_MAT = null;
+export const lampMat = () => LAMP_MAT ||= toon(0xffffff, { vertexColors: true, unique: true }); // o mesmo do aquecimento (comictex: instancia toon com cor no vertice)
+// pontos na face de dentro dos 4 muros do mapa (luminaria de parede), a 3,2 m do chao, virados pro meio
+function wallMounts(M, out, step) {
+  for (const b of M.boxes) {
+    if (b.kind !== 'wall') continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], along = w > d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
+    const inner = (along ? cz : cx) > 0 ? -1 : 1, face = along ? (inner < 0 ? b.min[2] : b.max[2]) : (inner < 0 ? b.min[0] : b.max[0]);
+    const a0 = (along ? b.min[0] : b.min[2]) + 4, a1 = (along ? b.max[0] : b.max[2]) - 4, n = Math.max(1, Math.round((a1 - a0) / step));
+    for (let k = 0; k <= n; k++) { const t = a0 + (a1 - a0) * k / n, y = b.min[1] + 3.2; out.push(along ? [t, y, face, inner > 0 ? 0 : Math.PI, b.min[1]] : [face, y, t, inner > 0 ? Math.PI / 2 : -Math.PI / 2, b.min[1]]); } // 5o = chao (poca)
+  }
+}
+// luz de cada ponto: halo (nuvem de pontos virada pra camera), poca no chao e facho; uma chamada de cada por lote
+function lampFX(G, F, lights, _) {
+  if (!lights.length) return;
+  const col = new THREE.Color(F.col), tex = glowTexWhite(), hp = [], hc = [], pools = [], beams = [];
+  for (const L of lights) {
+    hp.push(...L.p); hc.push(col.r, col.g, col.b);
+    const fx = Math.sin(L.ry) * (F.beam?.fwd || 0), fz = Math.cos(L.ry) * (F.beam?.fwd || 0), T = new THREE.Vector3(L.p[0] + fx, L.g + 0.05, L.p[2] + fz);
+    pools.push(new THREE.CircleGeometry(F.pool || 4.2, 24).rotateX(-Math.PI / 2).translate(T.x, T.y, T.z));
+    if (F.beam) {
+      const S = new THREE.Vector3(...L.p), len = S.distanceTo(T), cone = new THREE.CylinderGeometry(0.18, F.beam.r, len, 12, 1, true), pos = cone.attributes.position, c = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const k = Math.pow((pos.getY(i) + len / 2) / len, 1.6) * F.beam.a; c[i * 3] = col.r * k; c[i * 3 + 1] = col.g * k; c[i * 3 + 2] = col.b * k; }
+      cone.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      cone.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), S.clone().sub(T).normalize())); cone.translate((S.x + T.x) / 2, (S.y + T.y) / 2, (S.z + T.z) / 2); beams.push(cone);
+    }
+  }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
+  const halo = new THREE.Points(pg, new THREE.PointsMaterial({ map: tex, size: F.halo || 2.8, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+  halo.frustumCulled = false; halo.raycast = () => {}; if (F.flick) G.userData.flick = halo.material; G.add(halo);
+  const add = (geos, mat) => { if (!geos.length) return; const m = new THREE.Mesh(mergeGeometries(geos), mat); geos.forEach(g => g.dispose()); m.frustumCulled = false; m.raycast = () => {}; G.add(m); };
+  if (FX_Q.low) { for (const g of [...pools, ...beams]) g.dispose(); pools.length = 0; beams.length = 0; } // 27/11 b: modo leve = so o halo da luz
+  add(pools, new THREE.MeshBasicMaterial({ map: tex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  add(beams, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, side: THREE.DoubleSide }));
+  if (F.string && lights.length > 1) festoon(G, lights, col, tex);
+}
+// varal de lampadas (feira): fio caindo em curva entre postes vizinhos (ate 16 m) e uma lampada a cada 0,9 m. Fio = 1 linha, lampadas = 1 nuvem
+function festoon(G, lights, col, tex) {
+  const seg = [], bulbs = [], used = new Set();
+  for (let i = 0; i < lights.length; i++) {
+    let best = -1, bd = 16;
+    for (let j = 0; j < lights.length; j++) { if (j === i || used.has(j + ':' + i)) continue; const d = Math.hypot(lights[i].p[0] - lights[j].p[0], lights[i].p[2] - lights[j].p[2]); if (d < bd && d > 2) { bd = d; best = j; } }
+    if (best < 0) continue; used.add(i + ':' + best);
+    const A = lights[i].p, B = lights[best].p, n = Math.max(4, Math.round(bd / 0.9)), sag = 0.12 * bd;
+    let prev = null;
+    for (let k = 0; k <= n; k++) { const t = k / n, p = [A[0] + (B[0] - A[0]) * t, A[1] - 0.4 + (B[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; if (prev) seg.push(...prev, ...p); if (k > 0 && k < n) bulbs.push(p[0], p[1] - 0.08, p[2]); prev = p; }
+  }
+  if (!seg.length) return;
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  const line = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x1b1916, transparent: true, opacity: 1 })); line.frustumCulled = false; G.add(line);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
+  const pts = new THREE.Points(bg, new THREE.PointsMaterial({ map: tex, color: col, size: 0.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1 })); pts.frustumCulled = false; G.add(pts);
+}
 function nightLights(M) {
   const G = new THREE.Group(), tex = glowTex();
+  if (roofTop(M) != null) { G.userData.posts = []; return G; } // coberto: as luminarias do teto ja estao acesas (indoorLights)
+  if (M.theme === 'estaleiro') { floodlights(G, M); G.userData.posts = []; return G; } // holofotes no lugar dos postes
   const halo = (x, y, z, s, op = 0.9) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); G.add(sp); };
   const poolMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const pool = (x, y, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), poolMat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.04, z); G.add(m); };
   const glowPlane = (x, y, z, w, h, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); };
-  // 08/11 (pedido dele: todo mapa a noite, reciclando): acende os postes que o mapa ja tem; mapa sem poste ganha uns de mentira (uma malha, copias) nas zonas, bases e nascimentos
-  const spots = [], extra = [];
+  // 08/11 (pedido dele: todo mapa a noite, reciclando): acende os postes que o mapa ja tem; mapa sem poste ganha uns nas zonas, bases e nascimentos.
+  // 27/11 (pedido dele: "cada mapa com sua caracteristica de props de iluminacao; temas parecidos usam o mesmo"): o poste de mentira
+  // virou a luminaria da FAMILIA do tema (tools/blender/luzes.py), com a cor de luz dela, facho e poca. Tudo junto: halos = 1 nuvem de
+  // pontos, pocas = 1 malha, fachos = 1 malha, luminarias = 1 instancia (era 1 chamada por halo e por poca, ate 80)
+  const F = lampFamily(M), spots = [], extra = [];
   for (const b of M.boxes) { const h = b.max[1] - b.min[1]; if (b.kind === 'lamp' || (b.kind === 'post' && h >= 3.5 && h <= 6)) spots.push([(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2, b.min[1]]); }
-  if (spots.length < 16) {
-    const add = (x, z) => { if (podiumClear(M, x, z) || !standable(M, x, z) || !spots.every(s => Math.hypot(s[0] - x, s[2] - z) > 7)) return; const y = floorAt(M, x, z); spots.push([x, y + 4.2, z, y]); extra.push([x, y, z]); };
+  if (F.mount === 'wall') wallMounts(M, extra, 9); // gaiola: na face de dentro do muro, a cada ~9 m
+  else if (spots.length < 16) {
+    const add = (x, z) => { if (podiumClear(M, x, z) || !standable(M, x, z) || !spots.every(s => Math.hypot(s[0] - x, s[2] - z) > 7) || !extra.every(s => Math.hypot(s[0] - x, s[2] - z) > 7)) return; extra.push([x, floorAt(M, x, z), z, Math.atan2(-x, -z)]); }; // virada pro meio do mapa
+    if (F.corners) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(a * (M.arena - 3), b * (M.arena - 3)); // vigia: torres nos cantos
     for (const q of M.zones || []) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(q.pos[0] + a * (q.r + 1.5), q.pos[2] + b * (q.r + 1.5));
     for (const p of Object.values(M.flagBase || {})) for (const [a, b] of [[-1, -1], [1, 1]]) add(p[0] + a * 5, p[2] + b * 5);
     for (const s of M.spawns?.ffa || []) add(s[0] + 2.5, s[1] + 2.5);
-    if (extra.length) {
-      const g = mergeGeometries([new THREE.CylinderGeometry(0.07, 0.1, 4.2, 6).translate(0, 2.1, 0), new THREE.BoxGeometry(0.42, 0.42, 0.42).translate(0, 4.4, 0)]), inst = new THREE.InstancedMesh(g, toon(0x1f1d1a), extra.length), d = new THREE.Object3D();
-      extra.forEach(([x, y, z], i) => { d.position.set(x, y, z); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); });
-      inst.frustumCulled = false; G.add(inst);
-    }
   }
-  G.userData.posts = extra;
-  const every = Math.max(1, spots.length / 40); // no maximo 40 luzes por mapa: cada halo e uma chamada de desenho
-  for (let i = 0; i < spots.length; i += every) { const [x, top, z, y0] = spots[Math.floor(i)]; halo(x, top + 0.25, z, 2.8); pool(x, y0, z, 4.2); }
+  // colisao do poste novo (setNight): [x, y, z, meia largura, altura]; luminaria de parede nao tem
+  G.userData.posts = F.mount === 'wall' ? [] : extra.map(([x, y, z]) => [x, y, z, F.colR, F.colH]);
+  const lights = spots.map(([x, top, z, y0]) => ({ p: [x, top + 0.25, z], g: y0, ry: 0 })); // postes do proprio mapa
+  lampFX(G, F, lights, null);
+  if (extra.length) lampModel(F.model).then(L => { // a luminaria chega (ja pre-carregada no buildWorld): instancia + luz de cada uma
+    if (!L) return;
+    const inst = new THREE.InstancedMesh(L.geo, lampMat(), extra.length), d = new THREE.Object3D(), more = [];
+    extra.forEach(([x, y, z, ry, gy = y], i) => {
+      d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+      for (const m of L.marks) { const w = m.clone().applyMatrix4(d.matrix); more.push({ p: w.toArray(), g: gy, ry }); }
+    });
+    inst.frustumCulled = false; inst.visible = G.userData.on !== false; G.add(inst);
+    lampFX(G, F, more, null);
+  });
   if (M.id === 'ferradura') {
     glowPlane(0, 5, 14.5, 5.6, 3.8, 0); // porta da frente (no vao, longe das faces da parede)
     for (const sx of [-1, 1]) glowPlane(sx * 16.5, 4.5, 0, 3.6, 2.8, Math.PI / 2); // portas dos lados
@@ -882,7 +1342,7 @@ export const LASER_BODY = null; // 07/11 (pedido dele): a Bico Longo (pistol_5) 
 // bala visivel: risco curto que voa da boca ate o impacto. seg = comprimento do risco (m), speed = m/s na
 // tela (bem abaixo da real, pra dar pra ver; cada tiro da rajada vira uma bala, a cadencia vira um fio)
 const BULLET = {
-  pistol: { seg: 0.35, speed: 120 }, smg: { seg: 0.35, speed: 115 }, rifle: { seg: 0.5, speed: 150 }, lmg: { seg: 0.5, speed: 150 },
+  pistol: { seg: 0.35, speed: 120 }, smg: { seg: 0.35, speed: 115 }, rifle: { seg: 0.5, speed: 150 }, lmg: { seg: 0.5, speed: 150 }, special: { seg: 0.3, speed: 90 },
   shotgun: { seg: 0.25, speed: 100 }, sniper: { seg: 0.9, speed: 240 }, minigun: { seg: 0.4, speed: 130 },
 };
 const LASER_BOLT = { seg: 1.3, speed: 85 }; // raio comprido e mais lento que bala (de cinema)
@@ -1000,7 +1460,7 @@ class SplatBatch {
   }
   add(pos, size, color) {
     const c = this.cols.get(color) || this.cols.set(color, new THREE.Color(color)).get(color);
-    if (this.p.length >= SPLAT_MAX * 2) this.p.shift();
+    if (this.p.length >= (FX_Q.low ? SPLAT_MAX / 2 : SPLAT_MAX * 2)) this.p.shift(); // 27/11 b: modo leve = metade das pocas
     this.p.push({ x: pos[0], y: (pos[1] || 0) + 0.03, z: pos[2], s: size, rz: Math.random() * 6, f: Math.floor(Math.random() * SPLAT_N), t: 0, c });
   }
   update(dt) {
@@ -1009,7 +1469,7 @@ class SplatBatch {
     for (const m of L) if (m.parent !== this.scene) this.scene.add(m);
     let w = 0;
     for (const P of this.p) {
-      P.t += dt; const k = P.t / SPLAT_LIFE; if (k >= 1) continue;
+      P.t += dt; const k = P.t / (FX_Q.low ? SPLAT_LIFE * 0.4 : SPLAT_LIFE); if (k >= 1) continue; // 27/11 b: modo leve = somem em ~3,6 s
       this.p[w++] = P;
       const m = L[P.f], i = n[P.f]; if (i >= SPLAT_MAX) continue;
       const sc = P.s * Math.min(1, k * 40);
@@ -1259,6 +1719,19 @@ export class FX {
 
   nadeMesh(kind) {
     if (kind === 'rocket') return rocketMesh(); // foguete da Bazuca
+    if (kind === 'xm25' || kind === 'bolt') { // Especiais (25/11): granada do XM25 e flecha da Besta (frente no -Z)
+      const g = new THREE.Group();
+      if (kind === 'xm25') {
+        const b = ink(geo(THREE.CylinderGeometry, 0.04, 0.04, 0.1, 10), 0xc9a34a, 0.006); b.rotation.x = Math.PI / 2; g.add(b);
+        const t = ink(geo(THREE.SphereGeometry, 0.04, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a3632, 0.006); t.rotation.x = -Math.PI / 2; t.position.z = -0.05; g.add(t);
+      } else {
+        const s = ink(geo(THREE.CylinderGeometry, 0.008, 0.008, 0.62, 6), 0x2a2622, 0.003); s.rotation.x = Math.PI / 2; g.add(s);
+        const tip = ink(geo(THREE.ConeGeometry, 0.02, 0.07, 6), 0xcfd4d6, 0.003); tip.rotation.x = -Math.PI / 2; tip.position.z = -0.34; g.add(tip);
+        for (const a of [0, Math.PI * 2 / 3, Math.PI * 4 / 3]) { const f = ink(geo(THREE.BoxGeometry, 0.003, 0.04, 0.1), 0xc8402e, 0); f.position.set(Math.sin(a) * 0.02, Math.cos(a) * 0.02, 0.26); f.rotation.z = -a; g.add(f); }
+        g.userData.noTrail = true;
+      }
+      return g;
+    }
     const g = new THREE.Group();
     if (kind === 'frag') {
       const b = ink(geo(THREE.SphereGeometry, 0.11, 10, 8), 0x3f4a32, 0.012); b.scale.set(1, 1.25, 1); g.add(b);
@@ -1320,7 +1793,24 @@ export class FX {
     return g;
   }
 
+  // 27/11 b (Galinheiro, pedido dele: 'aumenta o muzzle'): clarao do cano visto de cima. 8 estrelas fixas (sprite aditivo) que se
+  // revezam: nada criado por tiro, sem luz nova (luz a mais recompila o mapa inteiro). Aquecido no warmGuns
+  muzzle(pos, dir, big = 1) {
+    const P = this.mz ||= (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.22, 'rgba(255,225,140,.95)'); gr.addColorStop(0.5, 'rgba(255,150,40,.45)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
+      x.fillStyle = gr; x.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 26 : 64; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.closePath(); x.fill(); // estrela de 7 pontas
+      const tex = new THREE.CanvasTexture(c), out = [];
+      for (let i = 0; i < 8; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; s.renderOrder = 4; s.raycast = () => {}; this.scene.add(s); out.push({ s, t: 1, life: 1, size: 1 }); }
+      out.i = 0; return out;
+    })();
+    const m = P[P.i = (P.i + 1) % P.length];
+    m.s.position.set(pos.x + dir.x * 0.3, pos.y + dir.y * 0.3, pos.z + dir.z * 0.3);
+    m.t = 0; m.life = 0.07; m.size = (1.5 + Math.random() * 0.5) * big; m.s.material.rotation = Math.random() * Math.PI * 2; m.s.material.opacity = 1;
+    m.s.scale.set(m.size, m.size, 1); m.s.visible = true;
+  }
   update(dt) {
+    if (this.mz) for (const m of this.mz) { if (!m.s.visible) continue; m.t += dt; const k = m.t / m.life; if (k >= 1) { m.s.visible = false; continue; } const sc = m.size * (1 + k * 0.6); m.s.scale.set(sc, sc, 1); m.s.material.opacity = 1 - k; }
     this.tfx?.update(dt); this.bb?.update(dt); this.pb?.update(dt); this.sb?.update(dt); this.hb?.update(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i];
@@ -1337,7 +1827,7 @@ export class FX {
 function docksDecor(root, M) {
   const A = M.arena, QZ = M.quayZ;
   // mar: um plano grande embaixo de tudo, com riscos de brilho do sol (faixas claras paradas: barato)
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(A * 2 + 400, A * 2 + 400), toon(0x6f8a92, { unique: true, emissive: 0x1c1410 }));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(A * 2 + 400, A * 2 + 400), reflectify(toon(0x6f8a92, { unique: true, emissive: 0x1c1410 }), 0.45)); sea.userData.noBake = true; // Q2: mar com reflexo gravado (fora das fotos de sombra e altura)
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.9; root.add(sea);
   const glint = toon(0xf3c48d, { unique: true, emissive: 0x5a3a20 });
   for (let i = 0; i < 26; i++) { const g = new THREE.Mesh(geo(THREE.PlaneGeometry, 1, 1), glint); const z = -70 - i * 4.2, w = 6 + (i % 5) * 3 - i * 0.12; g.scale.set(Math.max(2, w), 0.5, 1); g.rotation.x = -Math.PI / 2; g.position.set(-20 + ((i * 37) % 17) - 8, -0.84, z); root.add(g); } // reflexo do sol no mar (6 cm acima da agua)
@@ -1802,8 +2292,8 @@ function tripoModel(file) {
 
 // ---------- mapas modelados no Blender (06/11) ----------
 // pecas que o .glb NAO desenha (ficam as do jogo): carro do Tripo (chega depois) e o frontao com a placa pintada em canvas
-const MAP_KEEP = { expresso: ['truck'], ferradura: ['car', 'marble+sign'], moeda: ['car', 'mintsign'], tinteiro: ['rock', 'log'], ilha: ['ringfloor', 'rope', 'post'], deserto: ['truck'], trapiche: ['car', 'truck'], becos: ['car', 'truck'], feira: ['car', 'truck'], largo: ['car', 'truck'], cortejo: ['car', 'truck'] }; // tinteiro: a floresta fica a do jogo
-const MAP_GLB = { expresso: 'expresso.glb', telhados: 'telhados.glb', picadeiro: 'picadeiro.glb', caixotes: 'caixotes.glb', montagem: 'montagem.glb', nanquim: 'nanquim.glb', estande: 'estande.glb', xilindro: 'xilindro.glb', trapiche: 'trapiche.glb', vila: 'vila.glb', fronteira: 'fronteira.glb', estaleiro: 'estaleiro.glb', fabrica: 'fabrica.glb', refinaria: 'refinaria.glb', ferradura: 'ferradura.glb', docas: 'docas.glb', tinteiro: 'tinteiro.glb', moeda: 'moeda.glb', bonde: 'bonde.glb', apito: 'apito.glb', ilha: 'ilha.glb', deserto: 'deserto.glb', becos: 'becos.glb', feira: 'feira.glb', largo: 'largo.glb', cortejo: 'cortejo.glb' }; // 06/11: Fronteira remodelada no Blender (tools/blender/mapa.py)
+const MAP_KEEP = { expresso: ['truck'], patio: ['truck'], serra: ['truck'], ferradura: ['car', 'marble+sign'], moeda: ['car', 'mintsign'], tinteiro: ['rock', 'log'], ilha: ['ringfloor', 'rope', 'post'], deserto: ['truck'], trapiche: ['car', 'truck'], becos: ['car', 'truck'], feira: ['car', 'truck'], largo: ['car', 'truck'], cortejo: ['car', 'truck'] }; // tinteiro: a floresta fica a do jogo
+const MAP_GLB = { paodemel: 'paodemel.glb' /* 27/11 b: Natal */, patio: 'patio.glb', serra: 'serra.glb', /* 26/11: mapas novos de Roubo ao Trem */ expresso: 'expresso.glb', telhados: 'telhados.glb', picadeiro: 'picadeiro.glb', caixotes: 'caixotes.glb', montagem: 'montagem.glb', nanquim: 'nanquim.glb', estande: 'estande.glb', xilindro: 'xilindro.glb', trapiche: 'trapiche.glb', vila: 'vila.glb', fronteira: 'fronteira.glb', estaleiro: 'estaleiro.glb', fabrica: 'fabrica.glb', refinaria: 'refinaria.glb', ferradura: 'ferradura.glb', docas: 'docas.glb', tinteiro: 'tinteiro.glb', moeda: 'moeda.glb', bonde: 'bonde.glb', apito: 'apito.glb', ilha: 'ilha.glb', deserto: 'deserto.glb', becos: 'becos.glb', feira: 'feira.glb', largo: 'largo.glb', cortejo: 'cortejo.glb' }; // 06/11: Fronteira remodelada no Blender (tools/blender/mapa.py)
 const MAP_CELL = 40, MAP_SPLIT_MIN = 12000; // so malha pesada de verdade e dividida (celula de 40 m): dividir as leves gastava mais em chamadas de desenho do que economizava em triangulos (ver mapModel)
 const MAP_THIN_FAR = 42; // celular: contorno de acabamento (moldura e vidro) so ate aqui; numa tela pequena nem da pra ver e sao centenas de milhares de triangulos
 const MAPM = new Map(), MAPG = new Map(); // MAPG: modelo ja pronto (o mapa monta direto com ele, sem as caixas antes)
@@ -1848,8 +2338,16 @@ function trimMapCache(keep) {
     MAPG.delete(f); MAPM.delete(f);
   }
 }
+// Q2 (27/11): peca solta do mapa. Vidro = reflexo gravado (sem sombra: e fino); marmore = encerado (reflexo fraco) com sombra e
+// cantos escuros; o resto (lampada, janela de adobe) ganha sombra e cantos escuros pelo material de quadrinho
+function soloMat(name, col, sf) {
+  if (/glass/.test(name)) return reflectify(toon(col, { unique: true }), 0.55);
+  const m = comicify(toon(col, { unique: true }));
+  return /marble/.test(name) && !sf ? reflectify(m, 0.22) : m;
+}
 export function mapModel(file) {
   if (MAPM.has(file)) return MAPM.get(file);
+  const mapId = file.replace(/\.glb$/, ''); // 27/11: estilo das casas muda por mapa (surfOf)
   const p = mapLoader().loadAsync(import.meta.env.BASE_URL + 'models/maps/' + file).then(gl => {
     const g = new THREE.Group();
     gl.scene.updateMatrixWorld(true);
@@ -1865,7 +2363,7 @@ export function mapModel(file) {
         for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
         const c = o.material?.color || new THREE.Color(0xffffff), n = geo.attributes.position.count, col = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-        geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); merged.push(geo);
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); setSurf(geo, surfOf(o.name, mapId)); merged.push(geo); // 27/11: tipo de superficie (textura de quadrinho)
         return;
       }
       const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.computeVertexNormals();
@@ -1873,20 +2371,21 @@ export function mapModel(file) {
       const glass = /glass/.test(o.name);
       const th = glass ? 0.02 : 0.045, tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
       if (tris > MAP_SPLIT_MIN) { // 09/11: malha grande vira pedacos por celula: so entra no desenho o que a camera enxerga (o Largo desenhava 500 mil triangulos olhando pra uma parede)
-        const mat = toon(col, { unique: true }), parts = new Map();
+        const sf = glass || o.material?.map ? 0 : surfOf(o.name, mapId); if (sf) setSurf(geo, sf);
+        const mat = soloMat(o.name, col, sf), parts = new Map(); // 27/11: rabisco de quadrinho; Q2: sombra, cantos escuros e reflexo gravados
         for (const [key, c] of splitByCell(geo, MAP_CELL)) { const m = new THREE.Mesh(c, mat); m.name = o.name; m.userData.keep = true; parts.set(key, m); g.add(m); }
         outlineCells(parts, geo, th, MAP_CELL);
         return;
       }
-      const m = new THREE.Mesh(geo, toon(col, { unique: true })); m.name = o.name; // nome do material do Blender (a noite acende vidro e marmore por ele)
+      const m = new THREE.Mesh(geo, soloMat(o.name, col, 0)); m.name = o.name; // nome do material do Blender (a noite acende vidro e marmore por ele)
       outline(m, th);
       g.add(m);
     });
     if (merged.length) {
       const all = mergeGeometries(merged); for (const m of merged) m.dispose();
-      const mat = toon(0xffffff, { vertexColors: true, unique: true }), parts = new Map();
+      const mat = comicify(toon(0xffffff, { vertexColors: true, unique: true })), parts = new Map(); // 27/11: texturas de quadrinho pelo tipo de superficie
       for (const [key, c] of splitByCell(all, MAP_CELL)) { const m = new THREE.Mesh(c, mat); m.name = 'map_merged'; m.userData.keep = true; parts.set(key, m); g.add(m); }
-      const hull = all.clone(); hull.deleteAttribute('color');
+      const hull = all.clone(); hull.deleteAttribute('color'); hull.deleteAttribute('surf');
       outlineCells(parts, hull, 0.045, MAP_CELL); all.dispose();
     }
     if (g.children.length) { MAPG.set(file, g); trimMapCache(file); }

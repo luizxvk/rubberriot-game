@@ -18,6 +18,7 @@ export const ACTIONS = [
   ['breath', 'k_breath', ['ShiftLeft'], 'L3'], // segurar a respiracao na luneta (08/11): divide com correr, que nao vale mirando
   ['boost', 'k_boost', ['KeyJ'], null], // usar a proxima ficha de XP em dobro do Bolso (06/11)
   ['quick', 'k_quick', ['KeyY'], 'DOWN'], // Chat Rapido (10/11): o direcional pra baixo era do inspecionar (que segue na tecla I e remapeavel)
+  ['camFp', 'k_camFp', ['KeyO'], null], ['camTop', 'k_camTop', ['KeyK'], null], // 27/11 b (pedido dele): Galinheiro, primeira pessoa e camera aerea (apertar de novo volta)
 ];
 export const PAD_BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_FIXED = ['SELECT', 'START'];

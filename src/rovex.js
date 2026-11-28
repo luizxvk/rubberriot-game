@@ -83,7 +83,7 @@ export async function loadMe() {
   try {
     const u = await call('/users/me', { timeout: 5000 });
     // elite = assinatura Elite da Rovex ativa (o servidor ja confere a validade)
-    me = u && u.id ? { id: String(u.id), name: ((u.displayName || '').trim() || u.name || 'Player').slice(0, 24), elite: !!u.isElite, email: typeof u.email === 'string' ? u.email : '', zions: Number.isFinite(u.zions) ? u.zions : null, zionsPoints: Number.isFinite(u.zionsPoints) ? u.zionsPoints : null, vaultPoints: Number.isFinite(u.vaultPoints) ? u.vaultPoints : 0 } : null; // saldo de Zions Points mostrado na loja
+    me = u && u.id ? { id: String(u.id), name: ((u.displayName || '').trim() || u.name || 'Player').slice(0, 24), elite: !!u.isElite, supporter: !!u.isSupporter, email: typeof u.email === 'string' ? u.email : '', zions: Number.isFinite(u.zions) ? u.zions : null, zionsPoints: Number.isFinite(u.zionsPoints) ? u.zionsPoints : null, vaultPoints: Number.isFinite(u.vaultPoints) ? u.vaultPoints : 0 } : null; // saldo de Zions Points mostrado na loja
   } catch { me = null; }
   if (me && NO_ELITE) me.elite = false;
   applyEliteTest();
@@ -101,6 +101,13 @@ export async function friendRooms() {
   if (!token()) return [];
   const j = await call('/games/rubber-riot/salas-amigos', { timeout: 5000 });
   return Array.isArray(j?.salas) ? j.salas : [];
+}
+// 27/11 b (pedido dele): 'jogando agora' por modo (publico, so numeros; a Rovex guarda 15 s). Falhou = {} (cartao sem numero)
+let jogT = 0, jogP = null;
+export function playingNow() {
+  if (jogP && Date.now() - jogT < 15000) return jogP;
+  jogT = Date.now();
+  return (jogP = fetch(API + '/games/rubber-riot/jogando', { signal: AbortSignal.timeout(4000) }).then(r => (r.ok ? r.json() : {})).then(j => j?.modos || {}).catch(() => ({})));
 }
 export const invite = (friendId, room) => call('/games/rubber-riot/invite', { method: 'POST', body: { friendId, room } });
 // Loja (03/11): o que a conta comprou (me.rrOwned) e os saldos; comprar desconta Zions Points no servidor da Rovex
@@ -235,7 +242,7 @@ export async function vaultCheckout(tierId) {
 // ---------- save na conta ----------
 // a conta manda: logou, o save dela entra no lugar do local. Conta sem save herda o
 // progresso local, a nao ser que ele seja de OUTRA conta deste navegador.
-const KEYS = ['rr_progress_v1', 'rr_loadouts_v1', 'rr_variants_v1', 'rr_challenges_v1', 'rr_settings', 'rr_lang', 'rr_look_v1'];
+const KEYS = ['rr_progress_v1', 'rr_loadouts_v1', 'rr_variants_v1', 'rr_challenges_v1', 'rr_settings', 'rr_lang', 'rr_look_v1', 'rr_figs_v1']; // 26/11: Figurinhas
 const OWNER = 'rr_owner';
 const GUEST_MIG = 'rr_guest_mig'; // 16/11: save do guest esperando o servidor aceitar a migracao
 const ls = {
@@ -252,6 +259,8 @@ export function keepEarned(localRaw, cloudRaw) {
   const a = J(localRaw), b = J(cloudRaw); let changed = false;
   for (const [k, v] of Object.entries(a.career || {})) if (v > ((b.career ||= {})[k] || 0)) { b.career[k] = v; changed = true; }
   for (const [k, v] of Object.entries(a.bps || {})) if (v && !(b.bps ||= {})[k]) { b.bps[k] = v; changed = true; }
+  // 27/11: desafio de camuflagem por arma (degrau i e progresso p): fica o mais adiantado
+  for (const [k, v] of Object.entries(a.cg || {})) { const w = (b.cg ||= {})[k]; if (v && (!w || v.i > w.i || (v.i === w.i && v.p > w.p))) { b.cg[k] = v; changed = true; } }
   return changed ? JSON.stringify(b) : null;
 }
 

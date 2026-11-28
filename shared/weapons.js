@@ -6,10 +6,13 @@ export const WEAPONS = {
   rifle:   { name: 'Trovão',     slot: 3, dmg: 34, rate: 0.1, mag: 30, reserve: 150, reload: 1.7, spread: 0.014, /* 04/11: mais preciso que a pistola de longe */ auto: true, zoom: 1.6, kick: 0.026, range: 300, recoil: [[1.2, 0], [1.1, 0.15], [1, 0.3], [0.9, 0.35], [0.8, 0.1], [0.8, -0.25], [0.8, -0.4], [0.7, -0.2]] },
   // Metralhadora (04/11, pedido dele: categoria nova): pente enorme, recarga longa, anda e mira mais devagar
   lmg:     { name: 'Metralhadora', slot: 8, dmg: 23 /* 04/11 (hotfix, pedido dele): era 31 */, moveK: 0.72, runK: 0.62, slideK: 0.6 /* so com ela na mao: anda, corre e escorrega bem mais devagar */, heat: { shots: 45, cool: 0.42, wait: 0.35, kick: 0.8 } /* 05/11 (pedido dele): 45 tiros seguidos superaquece e trava ate esfriar; o coice cresce com o calor */, rate: 0.085, mag: 100, reserve: 200, reload: 4.2, spread: 0.028, auto: true, zoom: 1.45, kick: 0.046 /* 05/11 (pedido dele): era 0,024 */, range: 240, recoil: [[1.1, 0.25], [1, -0.3], [1.1, 0.35], [0.9, -0.35], [1, 0.2], [0.9, -0.25]] },
-  shotgun: { name: 'Bacamarte',  slot: 4, dmg: 17, pellets: 10, rate: 0.7, mag: 6, reserve: 36, reload: 1.9, spread: 0.085, auto: false, zoom: 1.2, kick: 0.11, range: 45, recoil: [[1, 0.1]] },
+  shotgun: { name: 'Bacamarte',  slot: 4, dmg: 17, pellets: 10, rate: 0.7, mag: 6, reserve: 36, reload: 1.9, spread: 0.085, auto: false, zoom: 1.2, kick: 0.2, range: 45, recoil: [[1, 0.1]] }, /* 26/11 noite (pedido dele: recuo de FPS real): kick 0.11 -> 0.2 */
   minigun: { name: 'Moedor',     slot: 5, dmg: 19, rate: 0.028, mag: 140, reserve: 280, reload: 2.6, spread: 0.05, auto: true, zoom: 1, kick: 0.02, spin: 0.35, noAds: true, range: 200, recoil: [[0.25, 0.25], [0.25, -0.25], [0.3, 0.18], [0.25, -0.2]] }, // 07/11 (pedido dele): bem menos coice, um pouco mais de dano (era 16)
   melee:   { name: 'Lâmina', slot: 7, dmg: 150, rate: 0.7, mag: Infinity, reserve: Infinity, reload: 0, spread: 0, auto: false, zoom: 1, kick: 0.02, range: 1.7, melee: true, noAds: true, recoil: [[0, 0]] },
   sniper:  { name: 'Luneta',     slot: 6, dmg: 150, rate: 1.05, mag: 5, reserve: 25, reload: 2.1, spread: 0.04, adsSpread: 0, auto: false, zoom: 4, kick: 0.16, range: 400, recoil: [[1, 0.15]] },
+  // Especiais (25/11, pedido dele): base = Pistola de Silicone (10 de dano, so segurando, coice altissimo pelo perfil). XM25 e Besta
+  // mudam tudo pelo BODY_TRAITS (proj: o tiro vira projetil que o servidor voa: granada em parabola / flecha com queda)
+  special: { name: 'Especial', slot: 10, dmg: 10, rate: 0.07, mag: 40, reserve: 200, reload: 2.4, spread: 0.035, auto: true, zoom: 1.2, kick: 0.05, range: 45, recoil: [[1, 0.35], [1.1, -0.35], [1, 0.2]] },
   // punhos (battle royale): 3 socos derrubam quem esta sem colete (34 x 3 = 102)
   // Bazuca (03/11, sequencia de 6 abates): 2 foguetes; acerto direto derruba, a explosao pega quem estiver perto
   rpg:     { name: 'Bazuca', slot: 9, dmg: 0, rate: 0.9, mag: 1, reserve: 1, reload: 1.8, spread: 0, auto: false, zoom: 1, kick: 0.16, range: 300, rocket: true, noAds: true, recoil: [[2.4, 0]] }, // sem mirar (pedido dele 03/11)
@@ -33,7 +36,7 @@ export const GUN_LADDER = [
 // mais escadas (pedido dele 30/10): a partida sorteia uma; todas com 18 degraus e lamina no fim.
 // 'sorteio' monta uma escada nova a cada partida (classe por degrau fixa, modelo sorteado)
 const L = (...ids) => ids.map(body => ({ wpn: wpnOfBody(body), body }));
-export function wpnOfBody(b) { if (b.startsWith('wsk_')) return Object.values(WSKINS).find(w => w.body === b)?.wpn || 'rifle'; return b.startsWith('lmg') ? 'lmg' : b.startsWith('melee') ? 'melee' : b.startsWith('subfusil') ? 'smg' : b.startsWith('fusil') ? 'rifle' : b.startsWith('pistol') ? 'pistol' : b.startsWith('shotgun') ? 'shotgun' : 'sniper'; }
+export function wpnOfBody(b) { if (b.startsWith('wsk_')) return Object.values(WSKINS).find(w => w.body === b)?.wpn || 'rifle'; return b.startsWith('special') ? 'special' : b.startsWith('lmg') ? 'lmg' : b.startsWith('melee') ? 'melee' : b.startsWith('subfusil') ? 'smg' : b.startsWith('fusil') ? 'rifle' : b.startsWith('pistol') ? 'pistol' : b.startsWith('shotgun') ? 'shotgun' : 'sniper'; }
 export const GG_LADDERS = {
   classic: GUN_LADDER,
   ww2: L('pistol_9', 'pistol_8', 'pistol_7', 'subfusil_6', 'subfusil_2', 'subfusil_1', 'fusil_5', 'fusil_6', 'shotgun_1', 'sniper_3', 'sniper_0', 'subfusil_8', 'fusil_3', 'pistol_5', 'pistol_6', 'melee_11', 'melee_1'),
@@ -43,6 +46,9 @@ export const GG_LADDERS = {
   novas: L('pistol_10', 'pistol_9', 'subfusil_13', 'subfusil_1', 'subfusil_5', 'fusil_13', 'fusil_11', 'fusil_12', 'shotgun_3', 'subfusil_9', 'shotgun_2', 'sniper_4', 'sniper_2', 'pistol_3', 'pistol_8', 'melee_7', 'melee_1'),
   pesada: L('pistol_3', 'pistol_7', 'subfusil_10', 'subfusil_1', 'fusil_13', 'fusil_4', 'fusil_12', 'fusil_3', 'shotgun_3', 'shotgun_1', 'shotgun_2', 'sniper_2', 'sniper_0', 'pistol_6', 'pistol_10', 'melee_12', 'melee_3'),
   // 13/11: escada da leva nova do TastyTony (Psiu ate a Pederneira)
+  // 26/11 (pedido dele): as 12 do TastyTony da leva 25/11 em escadas proprias
+  trinca: L('pistol_13', 'pistol_5', 'subfusil_14', 'subfusil_9', 'lmg_6', 'fusil_15', 'fusil_3', 'lmg_8', 'shotgun_8', 'shotgun_9', 'lmg_7', 'shotgun_10', 'sniper_9', 'sniper_11', 'sniper_12', 'pistol_8', 'melee_3', 'melee_7'),
+  longe: L('pistol_6', 'pistol_9', 'subfusil_10', 'subfusil_15', 'fusil_12', 'fusil_6', 'lmg_7', 'sniper_7', 'shotgun_9', 'subfusil_4', 'sniper_8', 'shotgun_8', 'sniper_10', 'sniper_12', 'pistol_12', 'pistol_7', 'melee_11', 'melee_1'),
   leva: L('pistol_12', 'pistol_14', 'subfusil_16', 'subfusil_14', 'subfusil_15', 'fusil_16', 'fusil_14', 'fusil_15', 'shotgun_6', 'subfusil_13', 'fusil_5', 'shotgun_5', 'sniper_6', 'sniper_5', 'pistol_13', 'pistol_15', 'melee_7', 'melee_1'),
   curta: L('pistol_2', 'pistol_1', 'subfusil_13', 'subfusil_2', 'subfusil_6', 'subfusil_4', 'shotgun_3', 'shotgun_2', 'fusil_11', 'subfusil_7', 'shotgun_1', 'fusil_6', 'sniper_1', 'sniper_4', 'pistol_4', 'pistol_9', 'melee_14', 'melee_9'),
 };
@@ -50,7 +56,7 @@ const GG_POOL = {
   pistol: ['pistol_1', 'pistol_2', 'pistol_3', 'pistol_4', 'pistol_5', 'pistol_6', 'pistol_7', 'pistol_8', 'pistol_9', 'pistol_12', 'pistol_13', 'pistol_14'],
   smg: ['subfusil_1', 'subfusil_2', 'subfusil_3', 'subfusil_4', 'subfusil_5', 'subfusil_6', 'subfusil_7', 'subfusil_8', 'subfusil_9', 'subfusil_10', 'subfusil_13', 'subfusil_14', 'subfusil_15', 'subfusil_16'], // Tamborzao (subfusil_12) saiu do jogo (04/11)
   rifle: ['fusil_1', 'fusil_2', 'fusil_3', 'fusil_4', 'fusil_5', 'fusil_6', 'fusil_7', 'fusil_11', 'fusil_12', 'fusil_13', 'fusil_14', 'fusil_15', 'fusil_16'],
-  shotgun: ['shotgun_1', 'shotgun_2', 'shotgun_3', 'shotgun_4', 'shotgun_5', 'shotgun_6', 'shotgun_7'], sniper: ['sniper_0', 'sniper_1', 'sniper_2', 'sniper_3', 'sniper_4', 'sniper_6'], lmg: ['lmg_1', 'lmg_2', 'lmg_3', 'lmg_4', 'lmg_5'],
+  shotgun: ['shotgun_1', 'shotgun_2', 'shotgun_3', 'shotgun_4', 'shotgun_5', 'shotgun_6', 'shotgun_7', 'shotgun_8', 'shotgun_9', 'shotgun_10'], sniper: ['sniper_7', 'sniper_8', 'sniper_9', 'sniper_10', 'sniper_11', 'sniper_12', 'sniper_0', 'sniper_1', 'sniper_2', 'sniper_3', 'sniper_4', 'sniper_6'], lmg: ['lmg_1', 'lmg_2', 'lmg_3', 'lmg_4', 'lmg_5', 'lmg_6', 'lmg_7', 'lmg_8'],
   melee: ['melee_0', 'melee_1', 'melee_3', 'melee_4', 'melee_7', 'melee_9', 'melee_11', 'melee_12', 'melee_14'],
 };
 const GG_SHAPE = ['pistol', 'pistol', 'smg', 'smg', 'smg', 'rifle', 'rifle', 'rifle', 'shotgun', 'smg', 'rifle', 'shotgun', 'sniper', 'sniper', 'pistol', 'pistol', 'melee', 'melee'];
@@ -65,7 +71,7 @@ export function ggPickLadder() {
   return { id, list };
 }
 export const SPAWN_KIT = ['pistol', 'smg'];
-export const PRIMARIES = ['smg', 'rifle', 'shotgun', 'sniper', 'lmg'];
+export const PRIMARIES = ['smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special']; // 25/11: Especiais
 export const BOT_HP = 80;
 // sala: no maximo 16 (gente + bots). Bots abrem vaga pra quem chega; sala com 16 pessoas recusa.
 export const MAX_PLAYERS = 16;
@@ -78,7 +84,10 @@ export const SOON_MODES = ['borroes', 'arte']; // 13/11 (pedido dele): PvE fora 
 export const BLITZ_BASE = { blitz: 'tdm', blitz_ctf: 'ctf', blitz_dom: 'dom' };
 // 19/11 (pedido dele): modo hardcore "Preto no Branco": regras do Mata-Mata, metade da vida (morre mais rapido), sem HUD (so o placar),
 // sem minimapa, sem nome de quem e do time e sem contador de municao. XP em dobro no lancamento (HC.xp)
-export const HC_BASE = { pnb: 'tdm' }, HC = { hp: 0.5, xp: 2 };
+export const HC_BASE = { pnb: 'tdm', pnb_ffa: 'ffa', pnb_ctf: 'ctf', pnb_dom: 'dom' }, HC = { hp: 0.5, xp: 2 }; // 25/11 (pedido dele): playlist Hardcore
+export const HC_MODES = Object.keys(HC_BASE);
+// 25/11 (pedido dele): Pulo do Gato vai pro Especial e vale XP em dobro
+export const BHOP_XP = 2;
 export const BLITZ_XP = 2;
 
 // granadas: G = fragmentacao, F = flash
@@ -127,6 +136,9 @@ export const SKILLS = {
   // Fantasma (10/11, pedido dele): dirigivel, radar espiao, bigornas, aviao, mao e sentinela nao te acham; fora do anel de
   // passos e tiros do inimigo; seus passos nao fazem barulho
   fantasma: { lvl: 24, ghost: true, icon: 'visibility_off' },
+  // Ombro de Estivador (25/11, pedido dele): arma pesada (Metralhadora, minigun, Especiais) sem lentidao nenhuma e desliza com ela
+  estivador: { lvl: 28, heavy: true, icon: 'fitness_center' },
+  ventania: { lvl: 7, tac: true, icon: 'air' }, // 26/11 noite (pedido dele): Pe de Vento = disparada (toque duplo no correr), so com a skill
 };
 export const SKILL_SLOTS = 3; // 03/11 (hotfix, pedido dele): 3o espaco de skill
 // Battle royale: colete absorve parte do dano; iris (zona) fecha em fases; o dirigivel solta caixotes.
@@ -180,7 +192,7 @@ export const FIELD = {
   // Gancho do Palco (13/11, pedido dele: gancho estilo Titanfall). O gancho de bengala do vaudeville que puxava o artista do
   // palco: mira numa ponta de estrutura ate range m, prende e puxa a speed m/s; barra cheia = uses lancadas seguidas.
   // Solta sozinho perto da ponta (sobe na beirada) ou no pulo (mantem o embalo). Quem anda e o cliente; o servidor confere alcance e visao
-  hook: { lvl: 11, need: 220, range: 34, speed: 26, uses: 2, maxT: 2.2, cd: 3, icon: 'phishing' }, // cd (13/11, pedido dele): 3 s entre uma ganchada e outra
+  hook: { lvl: 11, need: 500 /* 26/11 (pedido dele): 500 pts */, range: 34, speed: 26, uses: 2, maxT: 2.2, cd: 3, icon: 'phishing' }, // cd (13/11, pedido dele): 3 s entre uma ganchada e outra
 };
 export const FIELD_IDS = Object.keys(FIELD);
 export const BLAST = ['frag', 'anvil', 'blimp', 'bomb', 'rpg'];
@@ -188,9 +200,17 @@ export const hasSkill = (p, id) => !!p?.skills?.includes(id);
 
 // fora da fila (01/11, pedido dele): radar, bigorna e torta chamam na hora; so o dirigivel espera a vez
 export const STREAK_FREE = ['milk', 'uav', 'talc', 'anvil', 'anvline', 'nuke', 'rpg', 'plane', 'train', 'hand', 'sentry'];
+// 26/11 noite (pedido dele): helicoptero e dirigivel no ar ao mesmo tempo (um nao trava o outro). lock = streakLock do servidor (snap.sLock)
+export const STREAK_SKY_PAIR = { heli: ['blimp'], blimp: ['heli'] };
+export const streakOpen = (k, lock) => STREAK_FREE.includes(k) || !lock || (STREAK_SKY_PAIR[k] || []).includes(lock.kind);
 // 02/11 (pedido dele): mais sequencias no clima do jogo; cada um leva STREAK_PICK (escolhe na aba do Arsenal).
 // Leite Turbinado = vida cheia + colete; Nuvem de Talco = apaga o minimapa do inimigo; Linha de Bigornas =
 // fileira de bigornas cruzando onde o inimigo esta. Ordem aqui = ordem na tela (por abates)
+export const PROJ = { // Especiais (25/11): projeteis que o servidor voa
+  xm25: { speed: 34, grav: 14, life: 2.6, radius: 6 /* 26/11 (pedido dele): airburst maior */, dmg: 85, gap: 0.8 },        // granada em parabola: explode ao bater (sem acerto direto que derruba)
+  bolt: { speed: 85, grav: 5, life: 3, dmg: 100, near: 20, far: 80, min: 0.55, gap: 1.1 },
+  rocket: { speed: 46, grav: 0, life: 3.5, gap: 1.6, radius: 4.5 }, // 26/11 (pedido dele I18): Bazuca virou Especial (special_4); raio e dano continuam em RPG (rocketBoom) // flecha: 100 ate 20 m, cai ate 55% em 80 m; balistica (cai com a gravidade)
+};
 export const STREAKS = {
   milk: { kills: 2, armor: 60 },
   uav: { kills: 3, time: 25 },
@@ -198,6 +218,8 @@ export const STREAKS = {
   anvil: { kills: 5 },
   blimp: { kills: 7, time: 22, dmg: 14, hp: 1200 }, // da pra derrubar a tiro (hp)
   anvline: { kills: 9, n: 12, gap: 3.2 },
+  // Helicoptero (25/11, pedido dele): rodeia o mapa baixo (h m), metralha quem ele ve; da pra derrubar a tiro (hp) e cai girando
+  heli: { kills: 10, time: 30, h: 22, r: 0.36, spin: 0.3, rate: 0.2, dmg: 8, hit: 0.45, hp: 900 },
   // Sentinela (04/11, pedido dele): torreta no chao que mira e atira sozinha; menos dano que o dirigivel (que da 14 a
   // cada 0,55 s acertando 60%), da pra destruir a tiro (hp), dura time s. Fica marcada no HUD e no minimapa
   sentry: { kills: 8, time: 90 /* 04/11 (hotfix, pedido dele): 1min30 e some sozinha */, dmg: 7, rate: 0.5, hit: 0.5, range: 30, hp: 850 }, // 04/11: mais vida (era 380)
@@ -220,6 +242,7 @@ export const gadgetOf = (lo) => (lo?.handle && GADGETS[lo.handle] && lo.body ===
 export const STREAK_PICK = 4;
 export const STREAK_DEFAULT = ['uav', 'anvil', 'blimp', 'nuke'];
 // lista que vale: so sequencia que existe, sem repetir, no maximo STREAK_PICK, na ordem de abates; vazia = padrao
+export const RPG = STREAKS.rpg; delete STREAKS.rpg; // 26/11 (pedido dele): Bazuca nao e mais sequencia (vai pra Especiais); os dados do foguete continuam aqui
 export const pickStreaks = (list) => { const ok = Array.isArray(list) ? [...new Set(list.filter(k => STREAKS[k]))].slice(0, STREAK_PICK) : []; return (ok.length ? ok : STREAK_DEFAULT).sort((a, b) => STREAKS[a].kills - STREAKS[b].kills); };
 
 export const MODES = {
@@ -232,6 +255,9 @@ export const MODES = {
   // 19/11 (pedido dele): Bunny Hop. So faca, ninguem da dano; percurso suspenso, caiu volta pro inicio; melhor tempo vence
   bhop:     { name: 'Pulo do Gato',      teams: false, limit: 0,   time: 480, desc: 'Só faca: pule de plataforma em plataforma até a chegada. Caiu, volta pro início. Melhor tempo vence.' },
   pnb:      { name: 'Preto no Branco',   teams: true,  limit: 40,  base: 'tdm', desc: 'Mata-Mata sem tela: só o placar. Metade da vida, sem minimapa, sem munição na tela e sem nome do time. XP em dobro.' },
+  pnb_ffa:  { name: 'Preto no Branco: Contra Todos', teams: false, limit: 20, base: 'ffa', desc: 'Contra Todos sem tela: metade da vida, sem minimapa e sem munição na tela. XP em dobro.' },
+  pnb_ctf:  { name: 'Preto no Branco: Bandeira', teams: true, limit: 3, base: 'ctf', desc: 'Captura a Bandeira sem tela: metade da vida, sem minimapa. XP em dobro.' },
+  pnb_dom:  { name: 'Preto no Branco: Dominação', teams: true, limit: 150, base: 'dom', desc: 'Dominação sem tela: metade da vida, sem minimapa. XP em dobro.' },
   blitz:    { name: 'Blitz',             teams: true,  limit: 75,  desc: '16 contra 16 na Fronteira. 75 nocautes do time vencem.' },
   blitz_ctf: { name: 'Blitz: Bandeira',  teams: true,  limit: 3,   desc: '16 contra 16 na Fronteira ou no Canyon Poeira. Captura a bandeira, 3 capturas.' },
   blitz_dom: { name: 'Blitz: Dominação', teams: true,  limit: 200, desc: '16 contra 16 na Fronteira ou no Canyon Poeira. Segure A, B e C.' },
@@ -252,6 +278,9 @@ export const MODES = {
   duo:      { name: 'Último de Pé: Dupla', teams: true,  limit: 0,   time: 900, desc: 'Battle royale em dupla. Caiu, o parceiro te reergue com a bomba de bicicleta. Ultima dupla de pé vence.' },
   // cooperativo contra ondas de viloes (shared/borroes.js); vermelho = a gente, azul = os borroes; sem tempo
   borroes:  { name: 'Noite dos Borrões: Rascunho', teams: true,  limit: 0,   time: 0,   desc: 'Cooperativo: todo mundo começa com a Estalo; pontos compram armas da parede, portas, leite e a Caixa de Surpresas.' },
+  // 27/11 (pedido dele): Galinheiro = a Noite dos Borroes vista de cima (camera alta que segue, anda pra um lado e atira pro outro;
+  // troca pra primeira pessoa a qualquer hora). Core roda como 'borroes' (borTop): ondas, pontos, portas e chefoes iguais
+  galinheiro: { name: 'Galinheiro', teams: true, limit: 0, time: 0, desc: 'A Noite dos Borrões vista de cima: anda pra um lado, atira pro outro. Troca pra primeira pessoa quando quiser.' },
   // mesma noite (core roda como 'borroes' com borArt): cada um com as armas do Arsenal, ate a onda que o host escolher
   arte:     { name: 'Noite dos Borrões: Arte-Final', teams: true,  limit: 20,  time: 0,   desc: 'Cooperativo com as suas armas: sobreviva até a onda escolhida (10 a 50) pra vencer.' },
 };
@@ -270,10 +299,14 @@ export const HEIST = { rounds: 4, time: 180, crack: 15, crackR: 5.5, bags: 8, ba
 // o comeco, mas pesadas: anda a 60% e sem correr). Meta 80 mil: da pra fechar so com dinheiro, so que as joias encurtam o caminho
 // 19/11 b (pedido dele): o trem CHEGA. Rodada comeca sem ele; em arriveAt s sai do tunel oeste e freia em arriveDur s; abre as portas;
 // faltando closeAt s fecha (quem esta dentro e jogado pra fora), closeDur s depois parte (quem ficou dentro morre) em leaveDur s pro tunel leste. off = distancia escondida
-export const TRAIN_HEIST = { arriveAt: 15, soonAt: 7, arriveDur: 8, closeAt: 20, closeDur: 6, leaveDur: 9, off: 82, crack: 12, crackR: 4.2, bags: 9, cash: 6, bagValue: 10000, jewelValue: 20000, quota: 80000, jewelSlow: 0.6, vanR: 3.5 };
+export const TRAIN_HEIST = { arriveAt: 15, soonAt: 7, arriveDur: 8, closeAt: 20, closeDur: 6, leaveDur: 9, off: 82, crack: 12, crackR: 4.2, bags: 12, cash: 5, jewels: 4, bagValue: 10000, jewelValue: 20000, mailValue: 15000, quota: 120000, jewelSlow: 0.6, vanR: 3.5,
+  // 25/11 (pedido dele): meta 120 mil (era 80) e saque em 3 vagoes (5 malotes no forte, 4 joias no luxo, 3 malotes do correio no breque = 175 mil).
+  // Cada vagao de saque chega lacrado: segura `plant` s no ponto da porta pra plantar; o pavio dura `fuse` s; a defesa segura `defuse` s pra
+  // desarmar. Explodiu: so a porta daquele vagao abre (quem estiver a `blastR` m leva `blastDmg`)
+  plant: 5, defuse: 5, fuse: 20, siteR: 2.2, blastR: 4.5, blastDmg: 140 };
 export const SMUGGLE = { crack: 0.01, bags: 8, bagValue: 1, quota: 5, bankBonus: 25, carrySlow: 0.6, vanR: 3.2, passR: 16, passCone: 0.5, passT: 0.55 };
 // 13/11 (pedido dele): PB ja vem com silenciador e nao troca bocal. Tiro abafado = bocal silenciador OU corpo com silenciador de fabrica
-export const INTEGRAL_SIL = ['pistol_12', 'fusil_16']; // PB e AS Val
+export const INTEGRAL_SIL = ['pistol_12', 'fusil_16', 'sniper_7', 'sniper_12']; export const SIL_AS_RIFLE = ['sniper_7', 'sniper_12']; /* 25/11 (pedido dele): som do silenciador dos fuzis */ // PB, AS Val; 25/11: VKS e VSS (silenciador de fabrica, nao troca bocal)
 export const isSilenced = (lo) => !!lo && (String(lo.muzzle || '').startsWith('silencer') || INTEGRAL_SIL.includes(lo.body));
 export const BOMB = { round: 100, fuse: 35, plant: 3.2, defuse: 6, siteR: 3.4, defuseR: 1.9, blast: 9, roundEnd: 4.5, swapAfter: 3 };
 
@@ -290,8 +323,13 @@ export function botSkill(d) {
 // Perfil de cada modelo (corpo): modo de tiro e o que muda em relacao a arma base.
 // mode: auto | semi | burst (burst = quantos tiros por puxada). rate > 1 = mais lento; hip < 1 = quadril melhor.
 export const BODY_TRAITS = {
+  // Especiais (25/11): multiplicadores sobre WEAPONS.special (rate 0,07 / mag 40 / reload 2,4)
+  special_1: { mode: 'auto', kick: 5, hip: 1.1, res: 40 }, /* 26/11 noite (pedido dele: reserva pequena, 3 no maximo nas de projetil): 1 pente */                                                     // Pistola de Silicone: so segurando, 10 de dano, coice altissimo
+  special_2: { mode: 'semi', rate: 12, mag: 0.125, reload: 1.1, kick: 3.2, proj: 'xm25', noAds: true, res: 3 }, // XM25: 5 granadas, sem mirar, parabola
+  special_4: { mode: 'semi', rate: 13, mag: 0.025, reload: 0.75, kick: 3.2, proj: 'rocket', noAds: true, res: 3 }, // Rojao (bazuca, 26/11): 1 foguete, sem mirar, acerto direto derruba
+  special_3: { mode: 'semi', rate: 17, mag: 0.025, reload: 0.85, kick: 2, proj: 'bolt', res: 3 },              // Besta: 1 flecha, 100 de dano caindo com a distancia
   pistol_1: { mode: 'semi' },
-  pistol_2: { mode: 'auto', rate: 0.5, dmg: 0.62, kick: 0.7, hip: 0.9 },          // pistola automatica
+  pistol_2: { mode: 'auto', rate: 0.8, dmg: 0.45, kick: 0.7, hip: 0.9 },          // pistola automatica (26/11 noite, pedido dele: cadencia e dano bem menores; era rate 0.5 / dmg 0.62)
   pistol_3: { mode: 'semi', rate: 1.9, dmg: 1.8, kick: 3.4, hip: 1.2 },           // canhao de mao (07/11, pedido dele: coice de Deagle, sobe bem a cada tiro)
   pistol_4: { mode: 'burst', burst: 3, rate: 0.55, dmg: 0.8 },
   pistol_5: { mode: 'semi', rate: 1.4, dmg: 1.4, spread: 0.6, hip: 1.3 },         // cano longo, mira de longe
@@ -333,12 +371,25 @@ export const BODY_TRAITS = {
   sniper_3: { mode: 'bolt', rate: 0.88, dmg: 0.95, kick: 1.1 },                  // ping velho (WW2): ferrolho mais agil que o padrao
   sniper_4: { mode: 'bolt', rate: 1, dmg: 1.05, kick: 1.05 },
   // metralhadoras (04/11): Britadeira (M249) mais leve e rapida; Rolo Compressor (M60) bate mais forte e pesa mais
-  lmg_1: { rate: 0.92, dmg: 0.92, kick: 0.95, adsTime: 1.35, move: 0.92 },
-  lmg_2: { rate: 1.12, dmg: 1.15, kick: 1.12, adsTime: 1.5, move: 0.88, mag: 0.8 },
+  lmg_1: { rate: 0.92, dmg: 0.92, kick: 0.95, adsTime: 1.35, move: 1 }, // 25/11 (pedido dele: cada LMG com a sua lentidao): media
+  lmg_2: { rate: 1.12, dmg: 1.15, kick: 1.12, adsTime: 1.5, move: 0.84, mag: 0.8 }, // 25/11: pesada
   // 13/11 (pedido dele): leva nova do TastyTony. Cada uma com um jeito proprio; numero entre parenteses = balas no pente
-  lmg_3: { rate: 0.86, dmg: 0.9, kick: 1, spread: 1.05, adsTime: 1.25, move: 0.95 },                                   // Debulhadora (M249): a mais rapida e leve (100)
-  lmg_4: { rate: 1.2, dmg: 1.2, kick: 0.88, spread: 0.85, adsTime: 1.45, move: 0.88, mag: 0.47, reload: 0.8 },          // Vitrola (Lewis): disco de 47, firme e certeira, troca o disco rapido
-  lmg_5: { rate: 1.45, dmg: 1.35, kick: 1.3, spread: 1.1, adsTime: 1.3, move: 0.92, mag: 0.2, reload: 0.55 },           // Lua Minguante (Chauchat): meia-lua de 20, lenta e pesada
+  lmg_3: { rate: 0.86, dmg: 0.9, kick: 1, spread: 1.05, adsTime: 1.25, move: 1.12 },                                   // Debulhadora (M249): a mais rapida e leve (100)
+  lmg_4: { rate: 1.2, dmg: 1.2, kick: 0.88, spread: 0.85, adsTime: 1.45, move: 0.92, mag: 0.47, reload: 0.8 },          // Vitrola (Lewis): disco de 47, firme e certeira, troca o disco rapido
+  // 25/11 (pedido dele): leva Sketchfab do TastyTony. Cada uma com um jeito proprio (numero entre parenteses = balas no pente)
+  sniper_7: { mode: 'bolt', rate: 1.05, dmg: 1, kick: 0.8, spread: 0.8, adsTime: 0.95, rangeK: 0.75 },                 // Bocejo (VKS): silenciada, coice baixo, cai com a distancia
+  sniper_8: { mode: 'bolt', rate: 1.15, dmg: 1.15, kick: 1.15, adsTime: 1.15, move: 0.95 },                            // Farol (M200): longe e forte, pesada
+  sniper_9: { mode: 'bolt', rate: 0.92, dmg: 0.98, kick: 0.95, adsTime: 0.95 },                                        // Varapau (XR-86): agil
+  sniper_10: { mode: 'bolt', rate: 1.6, dmg: 1.5, kick: 1.8, adsTime: 1.4, move: 0.85, mag: 0.4, reload: 1.3 },          // Jacaré (Alligator 14,5): 2 no pente, derruba de 1, lenta
+  sniper_11: { mode: 'bolt', rate: 1.05, dmg: 1.08, kick: 1, adsTime: 1.05 },                                           // Bengala (L115A3): a classica
+  sniper_12: { mode: 'semi', rate: 0.28, dmg: 0.48, kick: 0.5, spread: 0.8, mag: 2, reload: 1, rangeK: 0.7 },          // Cochicho (VSS): semi silenciada de perto/media (10)
+  shotgun_8: { mode: 'semi', rate: 1.1, dmg: 1, kick: 1.2, mag: 2.34, reload: 1.6 },                                     // Gaita (KSG): dois tubos (14)
+  shotgun_9: { mode: 'semi', rate: 0.9, dmg: 1.05, kick: 1.4, mag: 1.34 },                                               // Trovoada (SPAS-12): (8)
+  shotgun_10: { mode: 'semi', rate: 0.6, dmg: 0.9, kick: 1.3, reload: 1.2 },                                             // Roleta (SIX12): tambor de 6, rapida
+  lmg_6: { rate: 0.95, dmg: 1, kick: 1.05, adsTime: 1.3, move: 0.96 },                                                   // Tamborim (RPD): tambor de 100, equilibrada
+  lmg_7: { rate: 1.25, dmg: 1.2, kick: 0.9, spread: 0.85, adsTime: 1.35, move: 0.88, mag: 0.47, reload: 0.8 },         // Prato Raso (DP-28): prato de 47, lenta e certeira
+  lmg_8: { rate: 0.8, dmg: 0.85, kick: 0.6, spread: 0.9, adsTime: 1.15, move: 1.06 },                                    // Maratona (Ultimax): a de menos coice, leve
+  lmg_5: { rate: 1.45, dmg: 1.35, kick: 1.3, spread: 1.1, adsTime: 1.3, move: 0.76, mag: 0.2, reload: 0.55 },           // Lua Minguante (Chauchat): meia-lua de 20, lenta e pesada
   fusil_14: { mode: 'auto', rate: 1.1, dmg: 1.08, kick: 0.95, spread: 0.9, adsTime: 0.95, mag: 0.67 },                 // Cartola (EM2): bullpup agil (20)
   fusil_15: { mode: 'auto', rate: 1.15, dmg: 1.2, kick: 1.25, spread: 0.85, adsTime: 1.08, move: 0.97, mag: 0.67 },    // Trombone (RM277): bate forte, coice grande (20)
   fusil_16: { mode: 'auto', rate: 0.8, dmg: 0.88, kick: 0.85, hip: 0.95, mag: 0.67, rangeK: 0.75 },                     // Sussurro (AS Val): silenciador de fabrica, cospe rapido, alcance menor (20)

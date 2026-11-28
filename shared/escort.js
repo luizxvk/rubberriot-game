@@ -39,6 +39,7 @@ function escSwap(c) {
   E.r1 = { d: E.d, done: E.d >= E.len, used: E.used };
   Object.assign(E, { round: 2, atk: 'blue', d: 0, next: 0, state: 'wait', idleT: 0, ot: false, used: 0, passed: false });
   c.time = ESCORT.time;
+  c.clearRoundFx?.(); // 25/11: sequencias da rodada anterior somem
   for (const p of c.players.values()) c.spawn(p); // todo mundo renasce na hora do lado novo (sem tela de morte)
   c.freezeT = 5;
   c.event({ k: 'escRound', n: 2, atk: 'blue', mark: Math.round(E.r1.d / E.len * 100), done: E.r1.done });

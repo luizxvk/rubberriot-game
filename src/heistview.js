@@ -119,6 +119,25 @@ function ticket(text, color) {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
 }
+// 25/11 (pedido dele): bomba cartoon na porta do vagao de saque. Lacrado = contorno PONTILHADO (a tinta enche de baixo pra cima
+// enquanto alguem segura pra plantar/desarmar); plantada = bomba cheia vermelha com o pavio aceso e a contagem. Redesenha so quando muda
+function bombCanvas(st, prog, n, cv) {
+  const S = 256, c = cv || document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), ink = '#141210', paper = '#f4efe2', red = '#a83a2c';
+  g.clearRect(0, 0, S, S);
+  const cx = 124, cy = 146, r = 74;
+  const body = () => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.rect(cx + 34, cy - r - 14, 34, 30); };
+  g.save(); g.translate(8, 8); body(); g.fillStyle = 'rgba(20,18,16,0.85)'; g.fill(); g.restore(); // sombra chapada
+  body(); g.fillStyle = st === 1 ? red : paper; g.fill();
+  if (prog > 0) { g.save(); body(); g.clip(); g.fillStyle = st === 1 ? paper : ink; const h = (2 * r + 30) * prog; g.fillRect(0, cy + r - h, S, h); g.restore(); } // tinta subindo (plantar) ou papel voltando (desarmar)
+  g.lineWidth = 9; g.strokeStyle = ink; g.lineJoin = 'round'; g.lineCap = 'round';
+  if (st === 0) g.setLineDash([16, 13]); body(); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(cx + 51, cy - r - 14); g.bezierCurveTo(cx + 60, cy - r - 52, cx + 96, cy - r - 30, cx + 92, cy - r - 62); g.lineWidth = 7; if (st === 0) g.setLineDash([10, 10]); g.stroke(); g.setLineDash([]); // pavio
+  if (st === 1) { g.fillStyle = '#f2c14e'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, rr = i % 2 ? 9 : 22; g.lineTo(cx + 92 + Math.cos(a) * rr, cy - r - 64 + Math.sin(a) * rr); } g.closePath(); g.fill(); g.lineWidth = 4; g.stroke(); } // faisca
+  g.beginPath(); g.arc(cx - 26, cy - 28, 16, Math.PI * 1.1, Math.PI * 1.75); g.lineWidth = 8; g.strokeStyle = st === 1 ? paper : ink; g.stroke(); // brilho de desenho
+  if (st === 1 && n != null) { g.font = '400 82px "Bowlby One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = ink; g.strokeText(String(n), cx, cy + 6); g.fillStyle = paper; g.fillText(String(n), cx, cy + 6); }
+  return c;
+}
 function label(text, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ticket(text, color), transparent: true, depthTest: false, fog: false, toneMapped: false }));
   s.renderOrder = 8; s.scale.set(4.1, 4.1 * 208 / 512, 1);
@@ -179,6 +198,29 @@ export class HeistView {
     this.vLbl = label(t('trVault'), '#a83a2c'); this.vLbl.position.set(H.vault[0], H.vault[1] + 5.4, H.vault[2]); this.root.add(this.vLbl);
     this.jLbl = label(t('trLux'), '#b8862a'); this.jLbl.position.set(H.lux[0], H.lux[1] + 5.4, H.lux[2]); this.root.add(this.jLbl);
     this.nLbl = label(t('smTruck'), '#2e7d32'); this.nLbl.position.set(H.van[0], H.van[1] + 4.5, H.van[2]); this.root.add(this.nLbl);
+    // 25/11: um marcador de bomba por vagao de saque (pontos vem do mapa: siteOf) + anel de gomos no chao (mesmo material dos gomos do cofre)
+    this.cars = [];
+    if (H.cars && this.siteOf) for (let i = 0; i < 3; i++) {
+      const at = this.siteOf(i); if (!at) continue;
+      const cv = bombCanvas(0, 0, null), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+      spr.renderOrder = 8; spr.scale.set(1.7, 1.7, 1); spr.position.set(at[0], at[1] + 2.2, at[2]); this.root.add(spr);
+      // 26/11 (pedido dele): moldura pontilhada EM VOLTA de cada porta de acesso (nao no chao). Um InstancedMesh por vagao (1 desenho);
+      // a cor de cada traco diz o estado (apagado, enchendo, plantada)
+      const doors = this.doorsOf ? this.doorsOf(i) : [], dash = [];
+      for (let di = 0; di < doors.length; di++) { const D = doors[di], x0 = D.x - D.w / 2 - 0.08, x1 = D.x + D.w / 2 + 0.08, y0 = D.y0 + 0.04, y1 = D.y1 + 0.08, z = D.face + D.sgn * 0.04;
+        const side = (ax, ay, bx, by) => { const L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(L / 0.34)); for (let q = 0; q < n; q++) { const u = (q + 0.5) / n; dash.push({ di, x: ax + (bx - ax) * u, y: ay + (by - ay) * u, z, rot: Math.atan2(by - ay, bx - ax) }); } };
+        side(x0, y0, x1, y0); side(x1, y0, x1, y1); side(x1, y1, x0, y1); side(x0, y1, x0, y0); }
+      const inst = new THREE.InstancedMesh(this.dashGeo ||= new THREE.BoxGeometry(0.2, 0.07, 0.03), this.dashMat ||= new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), Math.max(1, dash.length));
+      const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), ez = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+      dash.forEach((o, j) => { qt.setFromAxisAngle(ez, o.rot); m4.compose(pv.set(o.x, o.y, o.z), qt, one); inst.setMatrixAt(j, m4); inst.setColorAt(j, this.segOff.color); });
+      inst.count = dash.length; inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true; inst.frustumCulled = false; this.root.add(inst);
+      const ring = [inst];
+      spr.position.set(doors[0]?.x ?? at[0], (doors[0]?.y1 ?? at[1] + 2) + 0.9, doors[0] ? doors[0].face + doors[0].sgn * 0.3 : at[2]);
+      const lbl = label(t('trCar_' + ['mail', 'lux', 'vault'][i]), '#a83a2c'); lbl.scale.multiplyScalar(0.7); lbl.position.set(at[0], at[1] + 3.6, at[2]); this.root.add(lbl);
+      lbl.position.set(spr.position.x, spr.position.y + 1.3, spr.position.z);
+      this.cars.push({ spr, tex, cv, ring, lbl, sig: '', doors, dash, baseY: spr.position.y });
+    }
   }
   // passe no ar: arco do ponto de quem jogou ate o colega (ou ate o chao)
   pass(e) { this.flights ||= []; this.flights.push({ from: e.from, to: e.to, at: e.at, dur: e.dur || 0.55, t: 0 }); }
@@ -194,10 +236,10 @@ export class HeistView {
     this.H = H; this.posOf = posOf; this.myId = myId;
     const k = Math.round(H.crack * SEG);
     this.segs.forEach((m, i) => { m.material = H.open || i < k ? this.segOn : this.segOff; });
-    for (const [id, st, carrier, pos, , jw] of H.bags) {
+    for (const [id, st, carrier, pos, , jw, ml] of H.bags) {
       let b = this.bags.get(id);
       if (!b) { b = this.smuggle ? kit('crate', crateMesh) : jw ? kit('jewel', jewelMesh) : kit('bag', bagMesh); b.userData.jw = !!jw; this.root.add(b); this.bags.set(id, b); }
-      b.userData.st = st; b.userData.carrier = carrier; b.userData.pos = pos; b.userData.slot = id;
+      b.userData.st = st; b.userData.carrier = carrier; b.userData.pos = pos; b.userData.slot = id; b.userData.ml = !!ml;
     }
   }
 
@@ -243,16 +285,30 @@ export class HeistView {
 
   updateTrain(dt, time) {
     const H = this.H, blink = H.state === 'contest' && Math.floor(time * 4) % 2, here = (this.trainSt ?? 2) === 2; // trem parado e aberto
-    for (const m of this.segs) m.visible = here && !blink && !H.open; // aberto: os gomos saem (o piso do vagao fica limpo)
-    this.vLbl.visible = this.jLbl.visible = here; // sem trem na estacao: sem placa de cofre/joias
+    for (const m of this.segs) m.visible = here && !blink && !H.open && !H.cars; // aberto: os gomos saem (o piso do vagao fica limpo); com bombas o forte nao arromba
+    if (this.cars && H.cars) H.cars.forEach(([st, prog, n, d], i) => { // 25/11: bomba por vagao
+      const C = this.cars[i]; if (!C) return;
+      const show = here && st !== 2; C.spr.visible = C.lbl.visible = show; for (const m of C.ring) m.visible = show;
+      if (!show) return;
+      const q = Math.round(prog * 10) / 10, sig = st + '|' + q + '|' + (st === 1 ? n : '');
+      const dI = Math.max(0, d ?? -1), sig2 = sig + '|' + dI;
+      if (sig2 !== C.sig) { C.sig = sig2; bombCanvas(st, q, st === 1 ? n : null, C.cv); C.tex.needsUpdate = true;
+        const I = C.ring[0], mine = C.dash.filter(o => o.di === dI).length; let k = 0; // tracos da porta em uso enchem com o progresso; plantada = todos acesos
+        C.dash.forEach((o, j) => { const on = o.di === dI && (st === 1 || (k++ < q * mine)); I.setColorAt(j, on ? this.segOn.color : this.segOff.color); }); if (I.instanceColor) I.instanceColor.needsUpdate = true;
+        const D = C.doors[dI]; if (D) { C.spr.position.x = D.x; C.spr.position.z = D.face + D.sgn * 0.3; C.baseY = D.y1 + 0.9; C.lbl.position.set(D.x, D.y1 + 2.2, C.spr.position.z); } }
+      C.spr.position.y = C.baseY + (st === 1 ? Math.sin(time * 9) * 0.05 : Math.sin(time * 2.4) * 0.12); // plantada treme; lacrada flutua
+    });
+    this.vLbl.visible = this.jLbl.visible = here && !H.cars; // sem trem na estacao: sem placa de cofre/joias (com bombas, a placa vai no ponto da bomba)
     this.vanRing.material.opacity = 0.45 + Math.sin(time * 4) * 0.2;
-    let nj = 0, nc = 0;
+    let nj = 0, nc = 0, nm = 0;
     for (const b of this.bags.values()) {
       const u = b.userData;
-      b.visible = u.st !== 3 && !(u.st === 1 && u.carrier === this.myId) && (u.st !== 0 || ((u.jw || H.open) && here));
+      const cb = H.cars ? H.cars[u.ml ? 0 : u.jw ? 1 : 2]?.[0] === 2 : u.jw || H.open; // 25/11: no vagao lacrado o saque fica escondido atras da porta
+      b.visible = u.st !== 3 && !(u.st === 1 && u.carrier === this.myId) && (u.st !== 0 || (cb && here));
       if (!b.visible) continue;
       if (u.st === 0) { // joias em cima das vitrines (parede norte do luxo); malotes no piso, de frente pro cofre
-        if (u.jw) { const k = nj++; b.position.set(H.lux[0] + (k % 2 ? 2.2 : -2.2) + (k > 1 ? 0.7 : 0), H.lux[1] + 1.27, H.lux[2] + 2.45); b.rotation.y = 0; }
+        if (u.jw) { const k = nj++; b.position.set(H.lux[0] + (k % 2 ? 2.2 : -2.2) + (k > 1 ? 0.7 : 0), H.lux[1] + 1.27 + (k > 1 ? 0 : 0), H.lux[2] + 2.45); b.rotation.y = 0; }
+        else if (u.ml && H.mail) { const k = nm++; b.position.set(H.mail[0] + (k % 2) * 0.75, H.mail[1] + 0.4 + Math.floor(k / 2) * 0.7, H.mail[2] - 1.2); } // 25/11: malotes do correio no breque
         else { const k = nc++; b.position.set(H.vault[0] + (k % 3 - 1) * 0.75, H.vault[1] + 0.4 + Math.floor(k / 3) * 0.7, H.vault[2] + 1.1); }
       } else if (u.st === 1) {
         const p = this.posOf?.(u.carrier) || u.pos;
@@ -344,7 +400,8 @@ export class HeistView {
   }
   freeParts() {
     this.segGeo?.dispose(); this.segOff?.dispose(); this.segOn?.dispose(); this.vanRingGeo?.dispose(); this.vanRing?.material.dispose();
-    for (const l of [this.vLbl, this.nLbl, this.jLbl]) { l?.material.map?.dispose(); l?.material.dispose(); }
+    for (const l of [this.vLbl, this.nLbl, this.jLbl, ...(this.cars || []).flatMap(C => [C.lbl, C.spr])]) { l?.material.map?.dispose(); l?.material.dispose(); }
+    this.bombSegGeo?.dispose(); this.bombSegGeo = null; this.cars = null;
     if (this.van?.userData.own) for (const o of this.van.userData.own) o.dispose();
   }
 }

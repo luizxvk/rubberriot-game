@@ -40,6 +40,21 @@ export function fieldUse(c, p, m) {
   else if (p.field === 'hole') { const a = [p.pos[0], floorAt(c.M, p.pos[0], p.pos[2]), p.pos[2]]; c.holes.push({ id: ++seq, a, b: holeExit(c.M, a), t: F.dur, owner: p.id }); } // b = saida ja sorteada (09/11): fica desenhada no chao
   else if (p.field === 'stim') { if (p.hp >= (p.maxHp || 100) && !(p.burn)) { c.send(p.id, { t: 'ev', k: 'fieldFail', id: p.id }); return; } p.stimT = F.dur; p.burn = null; }
   else if (p.field === 'vest') { if ((p.armor || 0) >= F.armor) { c.send(p.id, { t: 'ev', k: 'fieldFail', id: p.id }); return; } p.armor = F.armor; }
+  else if (p.field === 'hook' && typeof m.foe === 'string') { // 25/11 (pedido dele): gancho no INIMIGO puxa ele ate 2,2 m da sua frente
+    const v = c.players.get(m.foe), chest = v && [v.pos[0], v.pos[1] + 1.1, v.pos[2]];
+    const d = chest ? Math.hypot(chest[0] - eye[0], chest[1] - eye[1], chest[2] - eye[2]) : Infinity;
+    if (!v || !v.alive || v.down > 0 || v.inRing || !c.enemies(p, v) || d > F.range + 2 || d < 3 || !hasLOS(c.M, eye, chest)) { c.send(p.id, { t: 'ev', k: 'fieldFail', id: p.id, why: 'hookFar' }); return; }
+    if ((c.clock || 0) < (p.hookNext || 0)) { c.send(p.id, { t: 'ev', k: 'fieldFail', id: p.id, why: 'hookCd' }); return; }
+    p.hookNext = (c.clock || 0) + F.cd;
+    const dx = v.pos[0] - p.pos[0], dz = v.pos[2] - p.pos[2], L = Math.hypot(dx, dz) || 1;
+    const to = [p.pos[0] + dx / L * 2.2, p.pos[1] + 0.2, p.pos[2] + dz / L * 2.2].map(x => Math.round(x * 100) / 100);
+    v.mvSkip = Math.max(v.mvSkip || 0, (c.clock || 0) + F.maxT + 1); // a puxada passa do limite de velocidade do anti-trapaca
+    if (v.bot) { v.hookPull = { to, t: 0, stuck: 0, prevD: Infinity, yank: 1 }; if (v.ai) v.ai.path = null; } // bot: o servidor puxa (botHookTick); gente: o cliente dela puxa
+    p.hookUses = (p.hookUses ?? F.uses) - 1;
+    const left = p.hookUses > 0 ? p.hookUses : 0; if (!left) { p.hookUses = undefined; p.fieldCharge = 0; }
+    c.event({ k: 'field', id: p.id, kind: 'hook', at: chest.map(x => Math.round(x * 100) / 100), foe: v.id, to, left });
+    return;
+  }
   else if (p.field === 'hook') { // 13/11: Gancho do Palco. to = ponta mirada; confere alcance e visao (volta 30 cm pro olho: o ponto e na superficie)
     const to = Array.isArray(m.to) && m.to.length === 3 && m.to.every(Number.isFinite) ? m.to : null;
     const d = to ? Math.hypot(to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]) : Infinity;

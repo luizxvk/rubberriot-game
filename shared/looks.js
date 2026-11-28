@@ -48,6 +48,7 @@ export const LOOKS = {
     { id: 'sorvete', lvl: 1, r: 1, shop: true },  // duas bolas de sorvete com cereja
     { id: 'alavanca', lvl: 1, r: 2, shop: true }, // alavanca de fliperama
     { id: 'cogumelo', lvl: 1, r: 1, shop: true }, // chapeu de cogumelo
+    { id: 'noel', lvl: 1, r: 2, adv: 1 },        // 27/11 b: Touca de Noel (porta 1 do Calendario do Advento)
     { id: 'boina', lvl: 1, r: 2, elite: true },   // boina de diretor: so com Elite ativo (10/11; o Pass segue mostrando no nivel 50)
   ],
   eyes: [
@@ -133,6 +134,7 @@ LOOKS.skin = [
   { id: 'opart', lvl: 1, r: 1, shop: true }, { id: 'vitral', lvl: 1, r: 2, shop: true },
   { id: 'chuvadados', lvl: 1, r: 2, elite: true, wasShop: true }, { id: 'circuito', lvl: 1, r: 1, shop: true }, { id: 'glitch', lvl: 1, r: 2, elite: true, wasShop: true },
   { id: 'lavalamp', lvl: 1, r: 1, shop: true }, { id: 'vinil', lvl: 1, r: 1, shop: true },
+  { id: 'bilheteria', lvl: 1, r: 2, supporter: true }, // 25/11 (pedido dele): so de quem apoia a Rovex (no jogo ou na plataforma)
   // exclusivas da Rankeada, uma por elo
   { id: 'rk_ferrugem', lvl: 1, r: 1, rank: 0 }, { id: 'rk_prata', lvl: 1, r: 1, rank: 1 }, { id: 'rk_folha', lvl: 1, r: 2, rank: 2 }, { id: 'rk_cristal', lvl: 1, r: 2, rank: 3 }, { id: 'rk_real', lvl: 1, r: 2, rank: 4 },
 ];
@@ -144,12 +146,17 @@ LOOKS.face = [
   { id: 'fantasma', lvl: 1, r: 2, shop: true }, // mascara de caveira (07/11, so na Loja)
   { id: 'bandido', lvl: 1, r: 1, shop: true }, { id: 'mocinho', lvl: 1, r: 1, shop: true }, { id: 'palhaco', lvl: 1, r: 1, shop: true }, { id: 'gas', lvl: 1, r: 2, shop: true }, { id: 'luchador', lvl: 1, r: 2, shop: true }, // 08/11 (pedido dele): mais mascaras, so na Loja
   { id: 'olhoroxo', lvl: 1, r: 1, rank: 0 }, // rankeada, tema ringue (05/11)
+  { id: 'cachecol', lvl: 1, r: 1, adv: 12 }, // 27/11 b: Cachecol listrado (porta 12 do Advento; preso no pescoco)
+  { id: 'chiclete', lvl: 1, r: 1, shop: true }, { id: 'cicatriz', lvl: 1, r: 1, shop: true }, { id: 'suor', lvl: 1, r: 1, shop: true }, // 26/11 (pedido dele item 37): Chiclete, Cicatriz, Suor Frio
 ];
 LOOKS.charm = [
   { id: 'none', lvl: 1, r: 0 }, { id: 'bilhete', lvl: 1, r: 0, pass: true }, { id: 'estatueta', lvl: 1, r: 0, pass: true },
   { id: 'torta', lvl: 1, r: 1, pass: true }, { id: 'rolo', lvl: 1, r: 1, pass: true }, { id: 'camera', lvl: 1, r: 1, pass: true }, { id: 'lampada', lvl: 1, r: 1, pass: true }, { id: 'cadeira', lvl: 1, r: 2, pass: true }, { id: 'megafone', lvl: 1, r: 2, pass: true }, { id: 'bigorna', lvl: 1, r: 2, pass: true },
   { id: 'dado', lvl: 1, r: 1, shop: true }, { id: 'pato', lvl: 1, r: 1, shop: true }, { id: 'locomotiva', lvl: 1, r: 1, shop: true }, { id: 'relogio', lvl: 1, r: 1, shop: true }, // 19/11: Maria-Fumaca e Relogio de Bolso (Tripo, so na Loja)
   { id: 'sino', lvl: 1, r: 1, rank: 1 }, // rankeada, tema ringue (05/11)
+  // 27/11 (pedido dele): 2 por pacote da Loja (Blender: tools/blender/charms_pacotes.py), so vendem no pacote
+  { id: 'satelite', lvl: 1, r: 1, shop: true, pack: 'estelar' }, { id: 'modulo', lvl: 1, r: 1, shop: true, pack: 'estelar' }, { id: 'globoneve', lvl: 1, r: 1, shop: true, pack: 'natalino' }, { id: 'enfeite', lvl: 1, r: 1, shop: true, pack: 'natalino' },
+  { id: 'capitel', lvl: 1, r: 1, shop: true, pack: 'marmore' }, { id: 'gude', lvl: 1, r: 1, shop: true, pack: 'marmore' }, { id: 'cavalinho', lvl: 1, r: 1, shop: true, pack: 'madeira' }, { id: 'ioio', lvl: 1, r: 1, shop: true, pack: 'madeira' },
 ];
 // chaveiro de ouro da arma (07/11, pedido dele): miniatura do modelo, dourada, de quem virou mestre dela (masteryDone).
 // Malha reduzida e leve: public/models/src/charm_mst_<corpo>.glb (tools/blender/charm_mst.py)
@@ -158,7 +165,8 @@ LOOKS.death = [
   { id: 'derrete', lvl: 1, r: 0 }, // padrao (10/11, pedido dele): derrete numa poca de borracha, igual aos viloes
   { id: 'pancake', lvl: 1, r: 0 }, { id: 'tabua', lvl: 1, r: 0, pass: true }, { id: 'fita', lvl: 1, r: 1, pass: true }, { id: 'anjo', lvl: 1, r: 2, elite: true }, { id: 'sanfona', lvl: 1, r: 1, pass: true },
   { id: 'balao', lvl: 1, r: 2, shop: true }, { id: 'mola', lvl: 1, r: 2, shop: true }, { id: 'foguete', lvl: 1, r: 2, shop: true }, { id: 'apagado', lvl: 1, r: 2, shop: true }, // 19/11: Foguetorio e Apagado (so na Loja) { id: 'nocaute', lvl: 1, r: 2, rank: 2 },
-  { id: 'caixao', lvl: 1, r: 2, elite: true, wasShop: true }, // Volta pro Caixao: so com Elite ativo (10/11, pedido dele; era da Loja)
+  { id: 'caixao', lvl: 1, r: 2, elite: true, wasShop: true },
+  { id: 'cortina', lvl: 1, r: 2, shop: true }, { id: 'alcapao', lvl: 1, r: 2, shop: true }, { id: 'piao', lvl: 1, r: 1, shop: true }, // 26/11 (pedido dele item 36): Fim de Ato, Alcapao, Piao // Volta pro Caixao: so com Elite ativo (10/11, pedido dele; era da Loja)
 ];
 export const DEFAULT_LOOK = { hat: 'bowler', eyes: 'classic', glove: 'classic', gloveCol: '#faf8f2', shirt: '#141210', pattern: 'plain', fx: 'none', skin: 'none', face: 'none', charm: 'none', death: 'derrete' };
 

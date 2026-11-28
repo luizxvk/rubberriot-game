@@ -5,13 +5,13 @@ import { LETHALS, TACTICALS, NADES } from '../shared/weapons.js';
 import { MODES, WEAPONS, PRIMARIES, BLUEPRINTS, bodyTrait, SKILLS, SKILL_SLOTS, AMMO, AMMO_IDS, FIELD, FIELD_IDS, STREAKS, STREAK_PICK, pickStreaks } from '../shared/weapons.js';
 import { STREAK_SVG, NADE_SVG } from './hud.js';
 import { openHudScale } from './hudscale.js';
-import { TRIGGERS, getVariants, saveVariants, VARIANT_MAX } from './arsenal.js';
+import { TRIGGERS, getVariants, saveVariants, VARIANT_MAX, SPECIAL_SCOPED, CONV_KITS } from './arsenal.js';
 // variante do jogador vale SO no modelo em que foi salva (02/11: aparecia em todas as armas da categoria).
 // Devolve a variante equipada nesta montagem, ou null se ela e de outro modelo / foi apagada
 const cvOf = (cat, lo) => (lo?.cv && (getVariants()[cat] || []).find(v => v.id === lo.cv && v.lo.body === lo.body)) || null;
 import { SKILL_ICONS } from './skillicons.js';
 import { screenTour } from './hometour.js'; // tours das telas (07/11); a dica-balao 'skills' saiu
-import { missionsToday, MIS_ZP, misKey } from './challenges.js';
+import { missionsToday, MIS_ZP, misKey, CAMO_LADDER, camoChState, camoChProg } from './challenges.js';
 import { UNLOCKS, dailyToday, unlockState, msToReset, LOCKED_BY, unlockProg, unlockActive, eliteToday, BP_ORDER, tutorialState, togglePick, unlockPinned, pendingUnlocks } from './challenges.js';
 import { TRACER_STYLES } from './world.js';
 import { audio } from './audio.js';
@@ -32,7 +32,7 @@ import { DANCE_IDS, DANCE_INFO } from '../shared/looks.js';
 import { DANCES } from './dances.js';
 import { danceOpen, wornDances, bannerOpen } from './lookstore.js';
 import { bannerHtml } from './banners.js';
-import { TRIGGER_LVL, CANTED_LVL, AMMO_LVL, MUZZLE_LVL, BODY_MIN_LVL, DEBUG, progressInfo, wpnInfo, wpnLevel, partReq, partUnlocked, camoUnlocked, setUnlockAll, onProgress, reqProgress, bpUnlocked, doPrestige } from './progress.js';
+import { TRIGGER_LVL, CANTED_LVL, AMMO_LVL, MUZZLE_LVL, BODY_MIN_LVL, DEBUG, progressInfo, wpnInfo, wpnLevel, partReq, partUnlocked, camoUnlocked, cgCam, setUnlockAll, onProgress, reqProgress, bpUnlocked, doPrestige } from './progress.js';
 import { PICK_MAPS as MAP_IDS } from '../shared/map.js'; // a ilha e so do battle royale (nao aparece na escolha)
 import { kbBinds, padBinds, setKb, setPad, resetBinds, keyName, padName, ACTIONS, PAD_BTN, FIXED_KEYS } from './binds.js';
 import { t, wName, modeName, modeDesc, getLang, setLang } from './i18n.js';
@@ -68,9 +68,8 @@ export function applyCrosshair(el, S, ctx = null) {
   el.className = 'cross x-' + shape;
   el.style.setProperty('--xc', S.xhairColor || XH_COLORS[0]);
 }
-const PAINT_LVL0 = 2, PAINT_STEP = 2, PAINT_FREE = 26; // cor i abre no nivel da arma 2 + 2i; cor livre no 26 (07/11)
-const PAINTS = ['#a83a2c', '#d9822b', '#e3c14a', '#5f8f3a', '#2f6b5a', '#2f5b8a', '#5b3f8a', '#c45b8f', '#ece9e1', '#6e6a63', '#2a2724'];
-
+import { figAlbum, figCard, figTotal, figMaxTotal } from './figs.js'; // 26/11: Figurinhas (album no Perfil)
+const SABER_COLS = ['#a83a2c', '#d9822b', '#e3c14a', '#5f8f3a', '#2f6b5a', '#2f5b8a', '#5b3f8a', '#c45b8f', '#ece9e1']; // 25/11: cores do brilho do sabre (a pintura de arma saiu)
 export function initMenus(o) {
   const ui = { screen: 'home' };
   const screens = ['home', 'mp', 'arsenal', 'skills', 'settings', 'controls', 'challenges', 'look', 'profile', 'shop', 'friends', 'divisions'];
@@ -186,14 +185,16 @@ export function initMenus(o) {
     goMp({ room, join: true });
   };
   $('goTutorial').onclick = () => { audio.play('ui_click', { ui: true }); o.onTutorial(); };
+  // 25/11 (pedido dele): primeira vez, o tutorial tem botao proprio no Jogar (some depois de aberto uma vez)
+  const tutSeen = () => { try { return !!localStorage.getItem('rr_tutorial_seen') || !!localStorage.getItem('rr_tutorial_done'); } catch { return true; } };
+  $('playTut').hidden = tutSeen();
+  $('playTut').onclick = () => { audio.play('ui_click', { ui: true }); $('playTut').hidden = true; o.onTutorial(); };
   // tela dividida (01/11): so PC, 2 a 4 controles; abre a pagina ?split (ela hospeda uma tela por controle)
   $('goSplit').hidden = isTouch;
   $('goSplit').onclick = () => { audio.play('ui_click', { ui: true }); const q = new URLSearchParams(location.search); q.set('split', '1'); location.href = location.pathname + '?' + q; };
   $('goSolo').onclick = () => {
     audio.play('ui_click', { ui: true });
-    // primeira vez que o jogador comeca: o treino abre no lugar (so uma vez; depois fica em Treino e Desafios)
-    let seen = true; try { seen = !!localStorage.getItem('rr_tutorial_seen') || !!localStorage.getItem('rr_tutorial_done'); } catch { /* */ }
-    if (!seen) { o.onTutorial(); return; }
+    // 25/11: o Jogar vai sempre pra partida; o tutorial da primeira vez e o botao #playTut do lado
     const c = lastCfg();
     o.onSolo({ mode: c.mode || 'ffa', map: c.map || 'auto', bots: Number.isFinite(c.bots) ? c.bots : 7, difficulty: c.difficulty || 1, limit: c.limit || 0, time: c.time || 0 });
   };
@@ -275,6 +276,12 @@ export function initMenus(o) {
     ['range', 'vo', 's_vo', 0, 1, 0.05, v => v > 0 ? Math.round(v * 100) + '%' : t('s_voOff')], // narrador (06/11): 0 = desligado
     ['toggle', 'voSubs', 's_voSubs'], // legenda do narrador (06/11): ligada por padrao
     ['range', 'grain', 's_grain', 0, 1, 0.05, v => Math.round(v * 100) + '%'],
+    // 27/11 (pedido dele): aba Acessibilidade. 0% = desligado
+    ['range', 'shakeK', 's_shakeK', 0, 1.5, 0.05, v => v > 0 ? Math.round(v * 100) + '%' : t('s_voOff')],
+    ['range', 'fireShakeK', 's_fireShakeK', 0, 1.5, 0.05, v => v > 0 ? Math.round(v * 100) + '%' : t('s_voOff')],
+    ['range', 'bobK', 's_bobK', 0, 1, 0.05, v => v > 0 ? Math.round(v * 100) + '%' : t('s_voOff')],
+    ['range', 'flashK', 's_flashK', 0.2, 1, 0.05, v => Math.round(v * 100) + '%'],
+    ['toggle', 'retroPx', 's_retroPx'], // 27/11 (pedido dele): tela retro pixelada, so liga/desliga (ligada = 50%)
     ['range', 'res', 's_res', 0.4, 1, 0.05, v => Math.round(v * 100) + '%'],
     // FSR 1.0 (14/11, pedido dele): como ampliar a cena quando a Resolucao fica abaixo de 100%
     ['seg', 'upscale', 's_upscale', [['off', 'up_off'], ['fsr', 'up_fsr']]],
@@ -333,12 +340,12 @@ export function initMenus(o) {
   // abas (pills) dos Ajustes (03/11): cada opcao no seu grupo; toque so aparece no celular
   const GROUP = { sens: 'ctrl', adsSens: 'ctrl', mouseSmooth: 'ctrl', mouseAccel: 'ctrl', rawMouse: 'ctrl', gunSway: 'ctrl', invertY: 'ctrl', aimAssist: 'play', touchSens: 'touch', touchAdsSens: 'touch', adsMode: 'play', holdCrouch: 'play', leanMode: 'play', autoSprint: 'play', padSens: 'pad', padAdsSens: 'pad', padSmooth: 'pad', padAccel: 'pad',
     autoFire: 'play', adsFireBtn: 'touch', fireLBtn: 'touch', hudMode: isTouch ? 'touch' : 'game', autoChute: 'play', autoReload: 'play', dmgNums: 'play', modeTips: 'game',
-    hideOtherFx: 'video', gfxPreset: 'video', fpsCap: 'video', dynRes: 'video', fxQ: 'video', fov: 'video', vmFov: 'video', fovScale: 'video', grain: 'video', res: 'video', upscale: 'video', fsrSharp: 'video', texQ: 'video', winMode: 'video', winSize: 'video', angle: 'video', film: 'video', scopeQ: 'video', retglow: 'video', outl: 'video', chars: 'video', draw: 'video', aa: 'video', showFps: 'video', telemetry: 'video',
+    hideOtherFx: 'video', gfxPreset: 'video', fpsCap: 'video', dynRes: 'video', fxQ: 'video', fov: 'video', vmFov: 'video', fovScale: 'video', grain: 'acc', shakeK: 'acc', fireShakeK: 'acc', bobK: 'acc', flashK: 'acc', retroPx: 'acc', res: 'video', upscale: 'video', fsrSharp: 'video', texQ: 'video', winMode: 'video', winSize: 'video', angle: 'video', film: 'video', scopeQ: 'video', retglow: 'video', outl: 'video', chars: 'video', draw: 'video', aa: 'video', showFps: 'video', telemetry: 'video',
     master: 'audio', music: 'audio', sfx: 'audio', vo: 'audio', voSubs: 'audio', lang: 'game', threatRing: 'game', xhair: 'game', unlockAll: 'game', eliteTest: 'game' };
   const grp = (d) => { const g = GROUP[d[0] === 'xhair' ? 'xhair' : d[0] === 'hudscale' ? 'hudMode' : d[0] === 'autogfx' ? 'gfxPreset' : d[0] === 'retglow' ? 'retglow' : d[1]] || 'game'; return isTouch && g === 'ctrl' ? 'touch' : g; };
   // celular: Toque primeiro; Controle so com um controle ligado. PC: Teclado e mouse, Controle. Comandos gerais (agachar, inverter) vao na 1a aba
   const padOn = () => [...(navigator.getGamepads?.() || [])].some(Boolean);
-  const TABS = isTouch ? ['touch', ...(padOn() ? ['pad'] : []), 'play', 'video', 'audio', 'game'] : ['ctrl', 'pad', 'play', 'video', 'audio', 'game']; // play: Jogabilidade (09/11, pedido dele)
+  const TABS = isTouch ? ['touch', ...(padOn() ? ['pad'] : []), 'play', 'video', 'audio', 'acc', 'game'] : ['ctrl', 'pad', 'play', 'video', 'audio', 'acc', 'game']; // 27/11: acc = Acessibilidade // play: Jogabilidade (09/11, pedido dele)
   let setTab = TABS[0];
   const sl = $('settingsList');
   S.lang = getLang();
@@ -378,7 +385,7 @@ export function initMenus(o) {
   };
   const buildSettings = () => { sl.innerHTML = `<nav class="set-tabs" role="tablist">${TABS.map(g => `<button role="tab" data-sg="${g}" aria-selected="${g === setTab}">${t('sg_' + g)}</button>`).join('')}</nav><div class="set-body">` + (setTab === 'video' ? recBanner() : '') + defs.filter(d => grp(d) === setTab).map(d => {
     if (d[0] === 'range') return `<label class="field"><span>${t(d[2])} <b data-out="${d[1]}"></b></span><input type="range" data-k="${d[1]}" min="${d[3]}" max="${d[4]}" step="${d[5]}"></label>`;
-    if (d[0] === 'retglow') return `<div class="field rg-field"><span>${t('s_retGlow')} <b id="rgOut">${Math.round((S.retGlow ?? 1) * 100)}%</b></span><div class="rg-row"><canvas id="rgPrev" width="240" height="160" aria-label="${t('s_retGlowPrev')}"></canvas><input type="range" id="rgIn" min="0" max="1" step="0.05" value="${S.retGlow ?? 1}" aria-label="${t('s_retGlow')}"></div></div>`;
+    if (d[0] === 'retglow') return `<div class="field rg-field"><span>${t('s_retGlow')} <b id="rgOut">${Math.round((S.retGlow ?? 0.1) * 100)}%</b></span><div class="rg-row"><canvas id="rgPrev" width="240" height="160" aria-label="${t('s_retGlowPrev')}"></canvas><input type="range" id="rgIn" min="0" max="1" step="0.05" value="${S.retGlow ?? 1}" aria-label="${t('s_retGlow')}"></div></div>`;
     if (d[0] === 'autogfx') return `<div class="field"><span>${t('s_autoGfx')} <b id="agOut"></b></span><button type="button" class="hs-open" id="agRun">${t('autoGfxBtn')}</button></div>`;
     if (d[0] === 'hudscale') return `<div class="field"><span>${t('s_hudScale')} <b id="hsOut">${Math.round((S.hudScale || 1) * 100)}%</b></span><button type="button" class="hs-open" id="hsOpen">${t('hsPreview')}</button></div>`;
     if (d[0] === 'xhair') return `<div class="field xh-field"><span>${t('s_xhair')}</span><div class="xh-row"><div class="xh-prev" aria-hidden="true"><div class="cross" id="xhPrev">${XH_CROSS}</div></div><div class="xh-opts"><div class="seg" data-seg="xhair">${XHAIRS.map(x => `<button data-v="${x}">${t('xh_' + x)}</button>`).join('')}</div><div class="xh-cols" role="group" aria-label="${t('s_xhairColor')}">${XH_COLORS.map(c => `<button data-xc="${c}" style="background:${c}" aria-label="${t('s_xhairColor')} ${c}"></button>`).join('')}</div></div></div></div>`;
@@ -397,7 +404,7 @@ export function initMenus(o) {
       if (d[0] === 'range') { sl.querySelector(`[data-k="${d[1]}"]`).value = S[d[1]]; sl.querySelector(`[data-out="${d[1]}"]`).textContent = d[6](Number(S[d[1]])); }
       if (d[0] === 'seg') sl.querySelectorAll(`[data-seg="${d[1]}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === S[d[1]]));
       if (d[0] === 'toggle') sl.querySelector(`[data-t="${d[1]}"]`).setAttribute('aria-checked', !!S[d[1]]);
-      if (d[0] === 'retglow') { const i = sl.querySelector('#rgIn'); if (i) { i.value = S.retGlow ?? 1; sl.querySelector('#rgOut').textContent = Math.round((S.retGlow ?? 1) * 100) + '%'; o.retPreview?.(sl.querySelector('#rgPrev')); } }
+      if (d[0] === 'retglow') { const i = sl.querySelector('#rgIn'); if (i) { i.value = S.retGlow ?? 0.1; sl.querySelector('#rgOut').textContent = Math.round((S.retGlow ?? 0.1) * 100) + '%'; o.retPreview?.(sl.querySelector('#rgPrev')); } }
       if (d[0] === 'xhair') {
         sl.querySelectorAll('[data-seg="xhair"] button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.xhair || 'cross')));
         sl.querySelectorAll('[data-xc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.xc === (S.xhairColor || XH_COLORS[0])));
@@ -407,10 +414,10 @@ export function initMenus(o) {
   };
   // predefinicoes graficas (10/11): o que cada uma acerta
   const GFX_PRESETS = {
-    perf: { res: 0.6, aa: 'off', draw: 'near', outl: 'eco', chars: 'low', grain: 0.3, fxQ: 'low', dynRes: true, scopeQ: 'fast' },
-    bal: { res: 0.8, aa: '2x', draw: 'mid', outl: 'near', chars: 'mid', grain: 0.6, fxQ: 'mid', dynRes: true, scopeQ: 'fast' },
-    qual: { res: 0.9, aa: '4x', draw: 'far', outl: 'near', chars: 'high', grain: 0.6, fxQ: 'high', dynRes: false, scopeQ: 'full' },
-    ultra: { res: 1, aa: '8x', draw: 'far', outl: 'full', chars: 'high', grain: 0.6, fxQ: 'high', dynRes: false, scopeQ: 'full' },
+    perf: { res: 0.6, aa: 'off', draw: 'near', outl: 'eco', chars: 'low', grain: 0.3, fxQ: 'low', dynRes: true, scopeQ: 'fast', texQ: 'low' }, // 27/11 b: texturas entram nos predefinidos (Desempenho = Baixa, pixelizada e sem desenho)
+    bal: { res: 0.8, aa: '2x', draw: 'mid', outl: 'near', chars: 'mid', grain: 0.6, fxQ: 'mid', dynRes: true, scopeQ: 'fast', texQ: 'auto' },
+    qual: { res: 0.9, aa: '4x', draw: 'far', outl: 'near', chars: 'high', grain: 0.6, fxQ: 'high', dynRes: false, scopeQ: 'full', texQ: 'high' },
+    ultra: { res: 1, aa: '8x', draw: 'far', outl: 'full', chars: 'high', grain: 0.6, fxQ: 'high', dynRes: false, scopeQ: 'full', texQ: 'high' },
   };
   const GFX_KEYS = new Set(Object.keys(GFX_PRESETS.perf));
   // ajuste automatico (14/11, pedido dele: "definir sozinho, mais pro minimo ou pro maximo"): nota da placa (integrada / dedicada
@@ -477,8 +484,8 @@ export function initMenus(o) {
   // ---------- arsenal ----------
   let loadouts = getLoadouts();
   let cat = 'rifle', slot = 'body', picking = false; // picking = painel mostrando as opcoes de um slot
-  const CATS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'melee'];
-  const SLOTS = ['bp', 'body', 'scope', 'visual', 'charger', 'handle', 'muzzle', 'trigger', 'conv', 'laser', 'ammo', 'tracer', 'camo', 'accent']; // 13/11: 'paint' entrou no 'accent' (botao Pintura)
+  const CATS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'special', 'melee']; // 25/11: Especiais
+  const SLOTS = ['bp', 'body', 'visual', 'scope', 'charger', 'handle', 'muzzle', 'trigger', 'conv', 'laser', 'ammo', 'tracer', 'camo', 'accent']; // 13/11: 'paint' entrou no 'accent' (botao Pintura)
   const SLOT_LABEL = { bp: 'slot_bp', body: 'slot_body', scope: 'slot_scope', ret: 'slot_ret', visual: 'slot_visual', canted: 'slot_canted', charger: 'slot_charger', handle: 'slot_handle', muzzle: 'slot_muzzle', trigger: 'slot_trigger', conv: 'slot_conv', laser: 'slot_laser', ammo: 'slot_ammo', tracer: 'slot_tracer', camo: 'slot_camo', paint: 'slot_paint', accent: 'slot_paint' };
 
   // desafios: diarios (3) e carreira (Bronze/Prata/Ouro)
@@ -719,7 +726,7 @@ export function initMenus(o) {
   let lookTab = 'banner', lookTeam = 'red', lookPeek = null;
   // Ver progresso (05/11, pedido dele): debaixo da barra de nivel, o que esta arma abre e em que nivel. So peca que abre por nivel da
   // arma; o que vem de desafio ou de nivel de jogador fica de fora. Mesmas contas do picker, entao os dois nunca discordam.
-  let ulkOpen = false, visTab = 'charm', stkSel = -1; // stkSel: adesivo da arma em edicao (arrastar na arma 3D)
+  let ulkOpen = false, visTab = 'camo' /* 26/11: Visual abre na Camuflagem */, stkSel = -1; // stkSel: adesivo da arma em edicao (arrastar na arma 3D)
   const kcOwned = (id) => id === 'none' || !!progressInfo().unlockAll || shopOwned('kc:' + id);
   const stkOwned = (id) => STK_FREE.includes(id) || !!progressInfo().unlockAll || shopOwned('stk:' + id);
   function unlockItems(lo, C) {
@@ -763,7 +770,7 @@ export function initMenus(o) {
     $('lookGrid').classList.toggle('swatches', swatch);
     $('lookGrid').innerHTML = LOOKS[lookTab].filter(it => !it.mastery).map(it => { /* chaveiro de ouro: so no Arsenal, na propria arma */
       const open = lookOpen(lookTab, it.id), on = cur[lookTab] === it.id, peek = lookPeek === it.id;
-      const lock = open ? '' : `<small class="lk-lock">${it.shop ? t('shopOnly') : it.pass ? t('lookPass') : it.elite ? t('lookElite') : it.acct ? t('lookAcct') : it.rank != null ? t('rkLock', { t: t('rk_' + TIERS[it.rank].id) }) : it.ch ? t('lookCh') + ': ' + t('ch_' + it.ch, { n: (UNLOCKS.find(u => u.id === it.ch) || {}).n }) : t('lookLvl', { n: it.lvl })}</small>`;
+      const lock = open ? '' : `<small class="lk-lock">${it.adv ? t('advLock', { n: it.adv }) : it.supporter ? t('supporterOnly') : it.shop ? t('shopOnly') : it.pass ? t('lookPass') : it.elite ? t('lookElite') : it.acct ? t('lookAcct') : it.rank != null ? t('rkLock', { t: t('rk_' + TIERS[it.rank].id) }) : it.ch ? t('lookCh') + ': ' + t('ch_' + it.ch, { n: (UNLOCKS.find(u => u.id === it.ch) || {}).n }) : t('lookLvl', { n: it.lvl })}</small>`;
       const rar = `<i class="lk-r r${it.r}">${t('rar' + it.r)}</i>` + (isNew('look|' + lookTab + '|' + it.id) ? newPill(t('chNew')) : '');
       if (swatch) return `<button class="lk-it sw ${on ? 'on' : ''} ${open ? '' : 'locked'} ${peek ? 'peek' : ''}" data-id="${it.id}" style="--c:${it.id}" aria-label="${it.id}">${it.elite ? '<i class="lk-r r2">Elite</i>' : it.acct ? '<i class="lk-r r2">Rovex</i>' : ''}${lock}</button>`;
       return `<button class="lk-it ${on ? 'on' : ''} ${open ? '' : 'locked'} ${peek ? 'peek' : ''}" data-id="${it.id}"><b class="${t('lk_' + lookTab + '_' + it.id).split(' ').some(w => w.length > 9) ? 'lk-long' : ''}">${t('lk_' + lookTab + '_' + it.id)}</b>${rar}${lock}</button>`;
@@ -918,7 +925,7 @@ export function initMenus(o) {
     $('catTabs').querySelectorAll('button').forEach(b => b.onclick = () => { cat = b.dataset.c; slot = 'body'; picking = false; preview = null; audio.play('ui_click', { ui: true }); renderSmith(); });
     // aba Sequencias (02/11, pedido dele): troca o gunsmith pela escolha das sequencias de abate
     const stk = cat === 'streaks' || cat === 'nades';
-    $('equipBar').hidden = stk; $('smith').hidden = stk; $('stkPane').hidden = !stk; if (stk) $('smithHint').hidden = true;
+    $('equipBar').hidden = stk; $('smith').hidden = stk; $('stkPane').hidden = !stk; $('stkStage').hidden = !stk; o.smithHide?.(stk); if (stk) $('smithHint').hidden = true; // 25/11: sem arma no palco nas Granadas/Sequencias
     if (cat === 'nades') { renderNadePick(); return; }
     if (stk) { renderStreakPick(); return; }
     // equipar: principal escolhida aqui, pistola sempre como secundaria
@@ -944,21 +951,22 @@ export function initMenus(o) {
     // so mostra o pente quando o corpo aceita mais de um
     // lamina: so modelo e camuflagem; pente so quando o corpo aceita mais de um
     const hasBp = BP_ORDER.some(id => BLUEPRINTS[id].wpn === cat);
-    const slots = cat === 'melee' ? ['body', isSaber(lo.body) ? 'accent' : 'camo'] /* sabre: so a cor do brilho */ : SLOTS.filter(s => (s !== 'canted' || cantedFits(cat, lo.body)) && (s !== 'charger' || chargerOptions(lo.body, cat).length > 1) && (s !== 'bp' || hasBp || cat !== 'melee') && (s !== 'conv' || convOptions(lo.body).length) && (s !== 'muzzle' || muzzleOptions(lo.body).length) && (s !== 'trigger' || cat === 'pistol')); // kit e bocal so no modelo que tem
+    const slots = cat === 'special' ? (SPECIAL_SCOPED.includes(lo.body) ? ['body', 'visual', 'scope'] : ['body', 'visual']) /* 26/11: Besta com mira */ /* 25/11 (pedido dele): Especiais so com cosmeticos */ : cat === 'melee' ? ['body', 'visual'] /* 26/11: camuflagem / brilho do sabre dentro do Visual */ : SLOTS.filter(s => s !== 'camo' && s !== 'accent' /* 26/11 (itens 23/24): dentro do Visual */ && (s !== 'canted' || cantedFits(cat, lo.body)) && (s !== 'charger' || chargerOptions(lo.body, cat).length > 1) && (s !== 'bp' || hasBp || cat !== 'melee') && (s !== 'conv' || convOptions(lo.body).length) && (s !== 'muzzle' || muzzleOptions(lo.body).length) && (s !== 'trigger' || cat === 'pistol')); // kit e bocal so no modelo que tem
     if (!slots.includes(slot)) slot = 'body';
     // 19/11 (pedido dele): variante pronta (de elite/pacote) nao se edita; so a Montagem livre (ou a variante que a pessoa montou e deu nome)
     const bpLock = cat !== 'melee' && !!(lo.bp || lo.ws) && !(cvOf(cat, lo) && lo.cvName);
-    if (bpLock && slot !== 'bp') { slot = 'bp'; picking = false; }
+    if (bpLock && slot !== 'bp' && slot !== 'body') { slot = 'bp'; picking = false; } // 25/11 (pedido dele): o Corpo (Receiver) troca de arma, fica livre
     $('slotList').innerHTML = slots.map(s => {
-      const disabled = s === 'handle' && !C.handles.length, locked = bpLock && s !== 'bp';
+      const disabled = s === 'handle' && !C.handles.length, locked = bpLock && s !== 'bp' && s !== 'body';
       let val;
       if (s === 'bp') val = lo.ws && !lo.bp && !(cvOf(cat, lo) && lo.cvName) ? `<i class="cmini ws-dot"></i> ${t('ws_' + lo.ws)}` : cvOf(cat, lo) && lo.cvName ? `${esc(lo.cvName)} <em class="cv-pill">${t('cvPill')}</em>` : lo.bp ? `<i class="cmini" style="background:${CAMO_SWATCH[BLUEPRINTS[lo.bp].lo.camo]}"></i> ${t(lo.bp)}` : t('bpNone');
       else if (s === 'camo') { const cm = CAMOS.find(c => c.id === (lo.camo || 'none')) || CAMOS[0]; val = `<i class="cmini" style="background:${CAMO_SWATCH[cm.id]}"></i> ${t('camo_' + cm.id)}`; }
       else if (s === 'ammo') val = `<svg class="am-ico" viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICONS[AMMO[lo.ammo]?.icon || 'radio_button_unchecked']}</svg> ${t('am_' + (lo.ammo || 'none'))}`;
       else if (s === 'tracer') val = `<i class="trsw tr-${lo.tracer || 'chalk'}"></i> ${t('tr_' + (lo.tracer || 'chalk'))}`;
-      else if (s === 'visual') val = t('lk_charm_' + (getLook().charm || 'none'));
+      else if (s === 'visual') { const cm = CAMOS.find(c => c.id === (lo.camo || 'none')) || CAMOS[0], n = cat === 'melee' ? 0 : getStickers(lo.body).length; val = cat === 'melee' && isSaber(lo.body) ? (lo.accent ? `<i class="cmini" style="background:${lo.accent}"></i> ` : '') + t('lk_charm_' + (getLook().charm || 'none')) : `<i class="cmini" style="background:${CAMO_SWATCH[cm.id]}"></i> ${t('camo_' + cm.id)}${n ? ` <em class="vis-n">${t('visStkN', { n })}</em>` : ''}`; } // 26/11: o botao mostra a camuflagem (a parte que mais aparece) e quantos adesivos
       else if (s === 'ret') val = lo.scope ? `<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${RET_COLORS[lo.retColor || 'red']};vertical-align:-1px;border:2px solid currentColor"></i> ${t('ret_' + (lo.ret || 'auto'))}` : t('ret_none');
-      else if (s === 'paint' || s === 'accent') val = lo[s] ? `<i style="display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;background:${lo[s]};vertical-align:-2px"></i> ${(s === 'accent' && (lo.pat2 || lo.pat)) ? t('stamp_' + (lo.pat2 || lo.pat)) : lo[s]}` : (s === 'accent' && (lo.pat2 || lo.pat)) ? t('stamp_' + (lo.pat2 || lo.pat)) : t('original');
+      else if (s === 'accent' && cat === 'melee' && isSaber(lo.body)) val = lo.accent ? `<i class="cmini" style="background:${lo.accent}"></i>` : t('original'); /* sabre: cor do brilho */
+      else if (s === 'paint' || s === 'accent') val = (lo.pat2 || lo.pat) ? `<i class="cmini" style="background-image:url(${stampThumb(lo.pat2 || lo.pat)})"></i> ${t('stamp_' + (lo.pat2 || lo.pat))}` : t('original'); // 25/11: cor saiu, so a estampa/pintura escolhida
       else val = partName(s, s === 'charger' ? (lo.charger || nativePart(lo.body, 'charger')) : lo[s]);
       return `<button class="slot slot-${s} ${s === 'bp' && (lo.bp || cvOf(cat, lo)) ? 'set' : ''} ${disabled ? 'disabled' : ''} ${locked ? 'locked' : ''}" data-s="${s}" ${disabled || locked ? 'aria-disabled="true"' : ''}><small>${t(SLOT_LABEL[s])}${anyNew(s === 'visual' ? 'look|charm|' : 'arsenal|' + cat + '|' + s + '|') ? newPill(t('chNew')) : ''}</small><span>${val}</span></button>`;
     }).join('');
@@ -971,6 +979,8 @@ export function initMenus(o) {
     $('slotList').hidden = picking; $('pickWrap').hidden = !picking;
     { let seen = false; try { seen = !!localStorage.getItem('rr_smith_hint'); } catch { /* */ } const hn = $('smithHint'); if (hn.parentElement !== document.body) document.body.appendChild(hn); /* 08/11: dentro do cartao (com transform) o 'fixed' caia em cima das pecas no celular deitado */ hn.hidden = picking || seen; }
     $('smith').classList.toggle('picking', picking);
+    document.body.classList.toggle('vis-mode', picking && slot === 'visual'); // 26/11 (itens 23/24): tela propria do Visual (status e nome saem, a arma cresce)
+    if (!(picking && slot === 'visual')) stkTools(null);
     $('pickTitle').textContent = t(SLOT_LABEL[slot]);
     $('pickBack').onclick = () => { picking = false; preview = null; audio.play('ui_back', { ui: true, vol: 0.6 }); renderSmith(); };
     const view = !preview ? lo : preview.k === 'bp' ? { ...lo, ...bpLoadout(preview.v) }
@@ -1073,6 +1083,16 @@ export function initMenus(o) {
   // campos da montagem que entram na variante (tudo que muda a arma; o 'saved' por modelo nao)
   const CV_KEYS = ['body', 'scope', 'charger', 'handle', 'laser', 'muzzle', 'trigger', 'conv', 'ammo', 'tracer', 'camo', 'paint', 'accent', 'pat', 'pat2', 'ret', 'retColor', 'ret45', 'retColor45', 'bp', 'ws'];
   const cvPick = (lo) => Object.fromEntries(CV_KEYS.filter(k => lo[k] != null).map(k => [k, lo[k]]));
+  // 25/11 (bug dele): sair de uma variante deixava as pecas dela na outra. A Montagem livre de cada modelo fica guardada
+  // (lo.freeBy[corpo]) antes de equipar qualquer variante; voltar pra livre (ou trocar de variante) parte dela, ou do padrao
+  const isFree = (lo) => !lo.bp && !lo.cv && !lo.ws;
+  function stashFree(lo) { if (lo.body && isFree(lo)) { lo.freeBy ||= {}; lo.freeBy[lo.body] = cvPick(lo); } }
+  function clearBuild(lo) {
+    for (const k of CV_KEYS) if (k !== 'body' && k !== 'ws') delete lo[k];
+    delete lo.cv; delete lo.cvName;
+    const f = lo.freeBy?.[lo.body]; if (f) for (const [k, v] of Object.entries(f)) if (k !== 'body' && k !== 'bp' && k !== 'ws') lo[k] = v;
+    if (cat === 'sniper' && !lo.scope) lo.scope = nativePart(lo.body, 'scope');
+  }
   // skins de MODELO da Loja (04/11): aparecem como variante com o nome delas, so no modelo que elas trocam
   function wsHtml(lo) {
     const ids = wsFor(lo.body);
@@ -1097,7 +1117,7 @@ export function initMenus(o) {
     const all = getVariants(), list = all[cat] ||= [];
     const lo = loadouts[cat];
     if (list.filter(v => v.lo.body === shown.body).length >= VARIANT_MAX) { const f0 = $('cvForm'); if (f0) f0.hidden = true; } // teto por modelo // grava na montagem salva (a da tela e uma copia filtrada pelo que ja abriu)
-    const apply = (v) => { if (v.lo.body !== lo.body) swapBody(lo, v.lo.body); for (const k of CV_KEYS) delete lo[k]; Object.assign(lo, v.lo, { cv: v.id, cvName: v.name }); };
+    const apply = (v) => { stashFree(lo); if (v.lo.body !== lo.body) swapBody(lo, v.lo.body); for (const k of CV_KEYS) delete lo[k]; Object.assign(lo, v.lo, { cv: v.id, cvName: v.name }); };
     const done = (sfx) => { saveLoadouts(loadouts); o.loadoutsChanged(loadouts); audio.play(sfx, { vol: 0.5, ui: true }); renderSmith(); };
     const f = $('cvForm');
     if (f) f.onsubmit = (e) => {
@@ -1121,17 +1141,55 @@ export function initMenus(o) {
   function setVariant(id) {
     preview = null;
     const lo = loadouts[cat];
-    delete lo.cv; delete lo.cvName;
-    if (id) { const B = bpLoadout(id); if (B.body !== lo.body) swapBody(lo, B.body); Object.assign(lo, B); } // a montagem do modelo atual fica guardada
-    else delete lo.bp;
+    stashFree(lo);
+    if (id) { const B = bpLoadout(id); if (B.body !== lo.body) swapBody(lo, B.body); clearBuild(lo); for (const k of CV_KEYS) if (k !== 'body' && k !== 'ws') delete lo[k]; Object.assign(lo, B); } // a montagem do modelo atual fica guardada; nada da variante anterior sobra
+    else clearBuild(lo); // Montagem livre: a que a pessoa montou neste modelo (ou o padrao)
     saveLoadouts(loadouts);
     o.loadoutsChanged(loadouts);
     audio.play(id ? 'unlock' : 'swap', { vol: 0.5, ui: true });
     renderSmith();
   }
 
+  // ---------- Visual (26/11, itens 23/24): abas da tela propria ----------
+  function visTabList(lo) {
+    const saber = cat === 'melee' && isSaber(lo.body), hasRet = (!!lo.scope && !IRONS[lo.scope]) || !!lo.canted;
+    return [saber ? null : ['camo', t('slot_camo')], ['paint', saber ? t('visGlow') : t('slot_paint')], cat === 'melee' ? null : ['stk', t('visStickers')], cat === 'melee' ? null : ['ret', t('slot_ret'), !hasRet], ['charm', t('visCharms')], cat === 'melee' ? null : ['kc', t('visKills')]].filter(Boolean);
+  }
+  function visTabsHtml(lo) {
+    const L = visTabList(lo); if (!L.some(([k, , off]) => k === visTab && !off)) visTab = L[0][0];
+    return `<div class="vis-tabs" role="tablist" aria-label="${t('slot_visual')}">${L.map(([k, n, off]) => `<button role="tab" data-v="${k}" aria-selected="${visTab === k}" ${off ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
+  }
+  function bindVisTabs(p) { p.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (visTab === b.dataset.v) return; visTab = b.dataset.v; preview = null; audio.play('ui_click', { ui: true, vol: 0.6 }); stkSel = -1; renderSmith(); }); }
+  // ferramentas do adesivo espalhadas em volta da arma (estilo oficina de pintura): girar dos lados, tamanho, mover embaixo, tirar
+  let stkKeys = null;
+  function stkTools(ed) {
+    let el = $('stkTools'); if (!el) { el = document.createElement('div'); el.id = 'stkTools'; el.className = 'stk-tools'; el.inert = true; document.body.appendChild(el); }
+    if (stkKeys) { removeEventListener('keydown', stkKeys); stkKeys = null; }
+    if (!(picking && slot === 'visual')) ed = null; // fora da tela Visual (voltou pra barra): some
+    if (!ed) { el.classList.remove('on'); el.inert = true; return; }
+    const ico = { l: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>', r: '<path d="m15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10"/>', big: '<path d="M12 5v14M5 12h14"/>', small: '<path d="M5 12h14"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>', del: '<path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3"/>' };
+    const btn = (k, tip, key, cls = '') => `<button class="stt ${cls}" data-t="${k}" aria-label="${tip}"><svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg><span class="stt-tip" aria-hidden="true">${tip} <kbd>${key}</kbd></span></button>`;
+    el.innerHTML = `<p class="stt-hint">${t('stkDrag')}</p>`
+      + `<div class="stt-g stt-move" role="group" aria-label="${t('stkMove')}">${btn('up', t('stk_up'), '↑')}${btn('left', t('stk_left'), '←')}${btn('right', t('stk_right'), '→')}${btn('down', t('stk_down'), '↓')}</div>`
+      + `<div class="stt-g stt-side">${btn('l', t('stkTurnL'), 'Q')}${btn('r', t('stkTurnR'), 'E')}${btn('small', t('stkSmall'), '−')}${btn('big', t('stkBig'), '+')}${btn('del', t('stkDel'), 'Del', 'danger')}</div>`;
+    el.inert = false; requestAnimationFrame(() => { const pw = $('pickWrap')?.getBoundingClientRect(); if (pw?.height) el.style.setProperty('--stt-bot', Math.max(80, innerHeight - pw.top + 14) + 'px'); const hd = document.querySelector('#scr-arsenal .card-head')?.getBoundingClientRect(); if (hd?.height) el.style.setProperty('--stt-top', Math.round(hd.bottom + 8) + 'px'); el.classList.add('on'); }); // ferramentas de baixo logo acima da lista
+    const act = { l: () => ed.turn(-0.12), r: () => ed.turn(0.12), big: () => ed.size(0.01), small: () => ed.size(-0.01), up: () => ed.nudge(0, 1), down: () => ed.nudge(0, -1), left: () => ed.nudge(-1, 0), right: () => ed.nudge(1, 0), del: () => ed.del() };
+    el.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t, fn = act[k]; let iv = 0, tm = 0;
+      if (k === 'del') { b.onclick = fn; return; }
+      b.onpointerdown = (e) => { e.preventDefault(); fn(); clearTimeout(tm); clearInterval(iv); tm = setTimeout(() => { iv = setInterval(fn, 60); }, 260); audio.play('ui_hover', { ui: true, vol: 0.3 }); }; // segurar repete
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => { clearTimeout(tm); clearInterval(iv); };
+      b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }; });
+    const KEY = { q: 'l', e: 'r', '+': 'big', '=': 'big', '-': 'small', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Delete: 'del' };
+    stkKeys = (e) => { if (e.target.closest?.('input,textarea')) return; const k = KEY[e.key] || KEY[e.key?.toLowerCase?.()]; if (!k) return; e.preventDefault(); act[k](); };
+    addEventListener('keydown', stkKeys);
+  }
   function renderPicker(lo, C) {
     const p = $('picker');
+    if (slot === 'visual' && (visTab === 'camo' || visTab === 'paint')) { // 26/11 (itens 23/24): Camuflagem e Pintura dentro do Visual = as mesmas listas, com as abas em cima
+      visTabsHtml(lo); if (visTab === 'camo' || visTab === 'paint') { const s0 = slot; slot = visTab === 'camo' ? 'camo' : 'accent'; o.stkEdit?.(null); stkTools(null);
+      try { renderPicker(lo, C); } finally { slot = s0; }
+      p.querySelector('.vis-tabs')?.remove(); p.insertAdjacentHTML('afterbegin', visTabsHtml(lo)); bindVisTabs(p); return; }
+    }
     // 09/11 (lista de camos recarregando): com a mesma lista aberta, so troca a marcacao; refazer 200 amostras a cada clique pesava
     const camoSig = slot === 'camo' ? cat + '|' + JSON.stringify(progressInfo().unlockLevel) : '';
     if (camoSig && p.dataset.sig === camoSig && p.querySelector('[data-camo]')) {
@@ -1159,22 +1217,25 @@ export function initMenus(o) {
       p.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => {
         if (b.classList.contains('locked')) { audio.play('empty', { ui: true, vol: 0.5 }); return; }
         const L = loadouts[cat]; preview = null;
-        if (b.dataset.ws) L.ws = b.dataset.ws; else delete L.ws;
+        if (b.dataset.ws) { stashFree(L); L.ws = b.dataset.ws; } else delete L.ws;
         saveLoadouts(loadouts); o.loadoutsChanged(loadouts); audio.play(b.dataset.ws ? 'unlock' : 'swap', { vol: 0.5, ui: true }); renderSmith();
       });
       return;
     }
     if (slot === 'camo') {
       // uma secao por origem, cada uma com o titulo uma vez so (04/11: ordenar antes; a lista de CAMOS mistura as origens)
-      const CG = ['static', 'anim', 'react', 'rank', 'special', 'legend', 'pass', 'shop']; // 09/11 (pedido dele): reativas numa secao so, as da Loja por ultimo e com selo
-      const grp = (c) => c.pass ? 'pass' : c.shop ? (c.react ? 'react' : 'shop') : c.rank != null ? 'rank' : c.legend ? 'legend' : c.prestige || c.meta || c.acct ? 'special' : c.react ? 'react' : c.anim ? 'anim' : 'static';
-      p.innerHTML = CG.map(g => { const L = CAMOS.filter(c => !c.bm && grp(c) === g).sort((a, b) => (a.shop ? 1 : 0) - (b.shop ? 1 : 0)); /* Mercado Negro: a camo so vem na variante */ return L.length ? `<p class="pk-h">${t('cg_' + g)}</p>` + L.map(camoOpt).join('') : ''; }).join('');
+      const CG = ['ladder', 'static', 'solid', 'anim', 'react', 'rank', 'special', 'legend', 'pass', 'shop']; // 09/11 (pedido dele): reativas numa secao so, as da Loja por ultimo e com selo. 27/11: desafio de camuflagem primeiro
+      const grp = (c) => cgCam(cat, c) ? 'ladder' : c.solid ? 'solid' : c.pass ? 'pass' : c.shop ? (c.react ? 'react' : 'shop') : c.rank != null ? 'rank' : c.legend ? 'legend' : c.prestige || c.meta || c.acct ? 'special' : c.react ? 'react' : c.anim ? 'anim' : 'static';
+      const ldI = (c) => CAMO_LADDER.findIndex(s => s.id === c.id);
+      p.innerHTML = CG.map(g => { const L = CAMOS.filter(c => !c.bm && grp(c) === g).sort((a, b) => g === 'ladder' ? ldI(a) - ldI(b) : (a.shop ? 1 : 0) - (b.shop ? 1 : 0)); /* Mercado Negro: a camo so vem na variante */ return L.length ? `<p class="pk-h">${t('cg_' + g)}</p>` + L.map(camoOpt).join('') : ''; }).join('');
+      // desafio de camuflagem (27/11): o degrau atual mostra a tarefa; os de depois, qual camo vem antes
+      const cgReq = (c) => { const st = camoChState(cat), i = ldI(c); if (i === st.i && st.step) return `${t('cmcNow')}: ${t('cmc_' + st.step.k, { n: st.step.n })} (${st.prog}/${st.n})`; return t('cmcAfter', { c: t('camo_' + CAMO_LADDER[i - 1].id) }); };
       function camoOpt(c) {
         const open = camoUnlocked(cat, c), cur = (lo.camo || 'none') === c.id;
-        const lockC = !open && LOCKED_BY[c.id];
+        const lockC = !open && LOCKED_BY[c.id], cgC = !open && cgCam(cat, c);
         // camo sem req (prestigio): sem esse caso o c.req.player quebrava a lista inteira (ficava a lista anterior na tela)
-        const req = c.acct && !open ? t('acctCamo') : c.pass && !open ? t('passOnly', { n: c.pass }) : c.shop && !open ? t('shopOnly') : c.rank != null && !open ? t('rkLock', { t: t('rk_' + TIERS[c.rank].id) }) : c.elite && !open ? t('eliteOnly') : c.meta && !open ? t('metaOnly') : c.legend && !open ? t('bpLocked') : c.prestige && !open ? t('prestOnly') : !c.req && !open ? t('bpLocked') : lockC ? (unlockActive(lockC.id) ? `${t('reqCh')}: ${chName(lockC)}` : t('reqQueue')) : !open ? (c.req.player && c.req.wpn ? t('reqBoth', { p: c.req.player, w: c.req.wpn }) : c.req.player ? t('reqPlayer', { n: c.req.player }) : t('reqWpn', { n: c.req.wpn })) : (c.anim ? t('animated') : '');
-        const bar = open || c.acct || c.shop || c.legend || c.meta || c.elite || c.rank != null || (!c.req && !lockC) ? '' : `<span class="ubar"><i style="width:${Math.round((lockC ? unlockProg(lockC.id) : reqProgress(cat, c.req)) * 100)}%"></i></span>`;
+        const req = cgC ? cgReq(c) : c.acct && !open ? t('acctCamo') : c.pass && !open ? t('passOnly', { n: c.pass }) : c.supporter && !open ? t('supporterOnly') : c.eliteShop && !open ? t('eliteShopCamo') : c.shop && !open && !lockC ? t('shopOnly') : c.rank != null && !open ? t('rkLock', { t: t('rk_' + TIERS[c.rank].id) }) : c.elite && !open ? t('eliteOnly') : c.meta && !open ? t('metaOnly') : c.legend && !open ? t('bpLocked') : c.prestige && !open ? t('prestOnly') : !c.req && !open ? t('bpLocked') : lockC ? (unlockActive(lockC.id) ? `${t('reqCh')}: ${chName(lockC)}` : t('reqQueue')) : !open ? (c.req.player && c.req.wpn ? t('reqBoth', { p: c.req.player, w: c.req.wpn }) : c.req.player ? t('reqPlayer', { n: c.req.player }) : t('reqWpn', { n: c.req.wpn })) : (c.anim ? t('animated') : '');
+        const bar = open || c.acct || (c.shop && !lockC) || c.legend || c.meta || c.elite || c.rank != null || (!c.req && !lockC) ? '' : `<span class="ubar"><i style="width:${Math.round((cgC ? camoChProg(cat, c.id) : lockC ? unlockProg(lockC.id) : reqProgress(cat, c.req)) * 100)}%"></i></span>`;
         return `<button class="opt camo ${cur ? 'on' : ''} ${open ? '' : 'locked'} ${preview?.k === 'camo' && preview.v === c.id ? 'peek' : ''}" data-camo="${c.id}" ${open ? '' : 'aria-disabled="true"'}><i class="cswatch ${c.anim ? 'anim' : ''}" style="background:${CAMO_SWATCH[c.id]}"></i>${t('camo_' + c.id)}${c.react ? `<em class="cv-pill">${t(c.shop ? 'cgSrcShop' : 'cgSrcPlay')}</em>` : ''}<small>${req}</small>${bar}</button>`;
       }
       p.querySelectorAll('[data-camo]').forEach(b => b.onclick = () => {
@@ -1212,8 +1273,8 @@ export function initMenus(o) {
       if (!lo.canted) retWho = 'main'; else if (!hasMain) retWho = 'canted';
       const kRet = retWho === 'canted' ? 'ret45' : 'ret', kCol = retWho === 'canted' ? 'retColor45' : 'retColor';
       const whoSw = lo.canted && hasMain ? `<div class="ret-who"><small>${t('retWho')}</small><span class="seg" role="group" aria-label="${t('retWho')}"><button data-who="main" aria-pressed="${retWho === 'main'}">${t('retWhoMain')}</button><button data-who="canted" aria-pressed="${retWho === 'canted'}">${t('retWho45')}</button></span></div>` : '';
-      const tabs = `<div class="vis-tabs" role="tablist"><button role="tab" data-v="ret" aria-selected="${visTab === 'ret'}" ${hasRet ? '' : 'disabled'}>${t('slot_ret')}</button><button role="tab" data-v="charm" aria-selected="${visTab === 'charm'}">${t('visCharms')}</button>${cat === 'melee' ? '' : `<button role="tab" data-v="stk" aria-selected="${visTab === 'stk'}">${t('visStickers')}</button><button role="tab" data-v="kc" aria-selected="${visTab === 'kc'}">${t('visKills')}</button>`}</div>`;
-      const bind = () => p.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { visTab = b.dataset.v; preview = null; audio.play('ui_click', { ui: true, vol: 0.6 }); stkSel = -1; renderSmith(); });
+      const tabs = visTabsHtml(lo);
+      const bind = () => bindVisTabs(p);
       if (cat === 'melee' && (visTab === 'kc' || visTab === 'stk')) visTab = 'charm'; // lamina: sem contador nem adesivo (regra dele 13/11)
       o.stkEdit?.(null);
       if (visTab === 'kc') { // contador de abates (13/11): 15 temas da Loja, mostra os abates com ESTE modelo
@@ -1245,6 +1306,9 @@ export function initMenus(o) {
             b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearInterval(iv); });
           p.querySelector('#stkDel').onclick = () => { list.splice(stkSel, 1); stkSel = -1; save(list); audio.play('ui_back', { ui: true, vol: 0.5 }); renderSmith(); };
           o.stkEdit?.({ move: (at) => { Object.assign(sel, at); save(list); } }); // arrastar na arma 3D move este
+          stkTools({ turn: (d) => { sel.r = Math.max(-3.14, Math.min(3.14, (sel.r || 0) + d)); save(list); }, size: (d) => { sel.s = Math.max(0.05, Math.min(0.3, (sel.s || 0.12) + d)); save(list); }, nudge: (x, y) => { const at = o.smithNudge?.(sel, x * 0.012, y * 0.012); if (at) { Object.assign(sel, at); save(list); } }, del: () => { list.splice(stkSel, 1); stkSel = -1; save(list); audio.play('ui_back', { ui: true, vol: 0.5 }); renderSmith(); } }); // 26/11 (item 23): ferramentas espalhadas em volta da arma
+        } else stkTools(null);
+        if (false) {
         }
         bind(); return;
       }
@@ -1274,17 +1338,16 @@ export function initMenus(o) {
       return;
     }
     if (slot === 'paint' || slot === 'accent') {
-      // 07/11 (pedido dele): cores abrem pelo nivel DA ARMA (a padrao, branca, ja vem); cor livre no fim da progressao
-      // 13/11 (pedido dele): um botao so, "Pintura": cor principal, cor de destaque e estampas no mesmo painel
-      const wl = progressInfo().unlockAll ? 99 : wpnLevel(cat, lo.body), lvOf = (i) => PAINT_LVL0 + i * PAINT_STEP, freeOk = wl >= PAINT_FREE, stK = 'pat2';
-      const row = (sl) => { const cur = lo[sl]; return `<div class="ret-cols pt-row"><small>${t(sl === 'paint' ? 'paintMain' : 'paintAccent')}</small><button class="swatch none ${!cur ? 'on' : ''}" data-ps="${sl}" data-c="">${t('original')}</button>` +
-        PAINTS.map((c, i) => { const ok = wl >= lvOf(i); return `<button class="swatch ${cur === c ? 'on' : ''} ${ok ? '' : 'locked'}" style="background:${c}" data-ps="${sl}" data-c="${c}" ${ok ? '' : `aria-disabled="true" data-lv="${lvOf(i)}" title="${t('skLvl', { n: lvOf(i) })}"`} aria-label="Cor ${c}">${ok ? '' : `<small class="sw-lv">${lvOf(i)}</small>`}</button>`; }).join('') +
-        `<label class="swatch none ${freeOk ? '' : 'locked'}" title="${freeOk ? 'Cor livre' : t('skLvl', { n: PAINT_FREE })}" style="display:grid;place-items:center">${freeOk ? t('free') : t('skLvl', { n: PAINT_FREE })}<input type="color" data-ps="${sl}" value="${cur || '#5f8f3a'}" ${freeOk ? '' : 'disabled'}></label></div>`; };
-      p.innerHTML = (cat === 'melee' && isSaber(lo.body) ? row('accent') : row('paint') + row('accent')) + // sabre: so a cor do brilho
-        `<div class="ret-cols st-cols"><small>${t('stampTitle')}</small><button class="swatch none st-solid ${!lo[stK] ? 'on' : ''}" data-st="">${t('stampNone')}</button>` + STAMPS.map(s => { const open = stampOpen(s.id), peeked = preview?.k === stK && preview.v === s.id; return `<button class="swatch st ${lo[stK] === s.id ? 'on' : ''} ${open ? '' : 'locked'} ${peeked ? 'peek' : ''}" style="background-image:url(${stampThumb(s.id)})" data-st="${s.id}" ${open ? '' : 'aria-disabled="true"'} title="${t('stamp_' + s.id)}${open ? '' : ' (' + t(s.pass ? 'stampPass' : 'stampShop') + ')'}" aria-label="${t('stamp_' + s.id)}"></button>`; }).join('') + '</div>';
+      // 25/11 (pedido dele): cor principal/destaque saiu (virou pintura destaque); o botao "Pintura" agora e so tinta (estampa na cor da peca) + pinturas destaque (coloridas)
+      const wl = progressInfo().unlockAll ? 99 : wpnLevel(cat, lo.body), stK = 'pat2';
+      if (cat === 'melee' && isSaber(lo.body)) { // 25/11: o sabre continua escolhendo a cor do brilho (nao e pintura de arma)
+        p.innerHTML = `<div class="ret-cols pt-row"><small>${t('paintAccent')}</small><button class="swatch none ${!lo.accent ? 'on' : ''}" data-c="">${t('original')}</button>` + SABER_COLS.map(c => `<button class="swatch ${lo.accent === c ? 'on' : ''}" style="background:${c}" data-c="${c}" aria-label="${t('paintAccent')} ${c}"></button>`).join('') + '</div>';
+        p.querySelectorAll('button.swatch[data-c]').forEach(b => b.onclick = () => setPart('accent', b.dataset.c || null));
+        return;
+      }
+      const stBtn = s => { const open = stampOpen(s.id, wl), peeked = preview?.k === stK && preview.v === s.id; return `<button class="swatch st ${lo[stK] === s.id ? 'on' : ''} ${open ? '' : 'locked'} ${peeked ? 'peek' : ''}" style="background-image:url(${stampThumb(s.id)})" data-st="${s.id}" ${open ? '' : 'aria-disabled="true"'} title="${t('stamp_' + s.id)}${open ? '' : ' (' + (s.wpn ? t('skLvl', { n: s.wpn }) : s.elite ? t('eliteOnly') : t(s.pass ? 'stampPass' : 'stampShop')) + ')'}" aria-label="${t('stamp_' + s.id)}">${open || !s.wpn ? '' : `<small class="sw-lv">${s.wpn}</small>`}${s.anim ? '<i class="pf-anim" aria-hidden="true"></i>' : ''}</button>`; }; // 25/11: estampas (tinta da cor) e, num grupo proprio, as pinturas de destaque coloridas
+      p.innerHTML = `<div class="ret-cols st-cols"><small>${t('stampTitle')}</small><button class="swatch none st-solid ${!lo[stK] ? 'on' : ''}" data-st="">${t('stampNone')}</button>` + STAMPS.filter(s => s.code < 100).map(stBtn).join('') + `</div><div class="ret-cols st-cols pf-cols"><small>${t('pfxTitle')}</small>` + STAMPS.filter(s => s.code >= 100).map(stBtn).join('') + '</div>';
       p.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { peek(stK, b.dataset.st); return; } setPart(stK, b.dataset.st || null); });
-      p.querySelectorAll('button.swatch[data-ps]').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { audio.play('empty', { ui: true, vol: 0.5 }); return; } setPart(b.dataset.ps, b.dataset.c || null); });
-      p.querySelectorAll('input[type=color][data-ps]').forEach(i => i.onchange = (e) => setPart(i.dataset.ps, e.target.value));
       return;
     }
     let opts;
@@ -1320,6 +1383,12 @@ export function initMenus(o) {
     });
   }
 
+  // 25/11 (pedido dele): palco das Granadas/Sequencias = cartaz de teatro de cada item escolhido (desenho grande, nome, papel e o que faz)
+  function stagePosters(list) {
+    const st = $('stkStage'), key = list.map(x => x[0]).join('|');
+    if (st.dataset.key === key) return; st.dataset.key = key;
+    st.innerHTML = list.map(([id, svg, name, tag, desc], i) => `<figure class="stg-post" style="--i:${i}"><span class="stg-tag">${esc(tag)}</span><svg class="stg-ico" viewBox="0 0 48 48" aria-hidden="true">${svg}</svg><figcaption><b>${esc(name)}</b>${desc && !/^[a-z]+_/.test(desc) ? `<small>${esc(desc)}</small>` : ''}</figcaption></figure>`).join('') || `<p class="stg-empty">${t('stkNone')}</p>`;
+  }
   // granadas (04/11, pedido dele): uma letal (G) e uma tatica (F), escolhidas em cartas como as sequencias
   function renderNadePick() {
     const lv = progressInfo().unlockLevel, open = (id) => lv >= (NADES[id].lvl || 0);
@@ -1328,6 +1397,7 @@ export function initMenus(o) {
     $('stkPane').innerHTML = `<p class="stk-hint">${t('nadeHint')}</p><h3 class="nade-h">${t('nadeLethal')}</h3><div class="stk-cards" role="radiogroup">${LETHALS.map(id => card(id, id === L, 'l')).join('')}</div>`
       + `<h3 class="nade-h">${t('nadeTac')}</h3><div class="stk-cards" role="radiogroup">${TACTICALS.map(id => card(id, id === T, 't')).join('')}</div>`;
     $('stkPane').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { if (b.classList.contains('locked')) { audio.play('empty', { ui: true, vol: 0.4 }); return; } if (b.dataset.g === 'l') S.lethal = b.dataset.n; else S.tactical = b.dataset.n; o.saveSettings(); audio.play('ui_click', { ui: true }); renderNadePick(); });
+    stagePosters([[L, NADE_SVG[L], t('n_' + L), t('nadeLethal'), t('nd_' + L)], [T, NADE_SVG[T], t('n_' + T), t('nadeTac'), t('nd_' + T)]]);
   }
 
   // sequencias de abate: cartas com selo, abates e o que faz; tocar liga/desliga (no maximo STREAK_PICK)
@@ -1346,11 +1416,12 @@ export function initMenus(o) {
       else S.streaks = [...cur, id];
       o.saveSettings(); audio.play('ui_click', { ui: true }); renderStreakPick();
     });
+    { const pick = pickStreaks(S.streaks).sort((a, b) => STREAKS[a].kills - STREAKS[b].kills); stagePosters(pick.map(id => [id, STREAK_SVG[id] || '', t('s_' + id), t('stkKills', { n: STREAKS[id].kills }), t('sd_' + id)])); } // 25/11: palco com as escolhidas
   }
 
   // pill do modo de tiro do modelo (automatica / rajada N / semi)
-  function modePill(body) {
-    const bt = bodyTrait(body), m = bt.mode || (WEAPONS[cat]?.auto ? 'auto' : 'semi');
+  function modePill(body, lo) {
+    const bt = bodyTrait(body), m = (lo?.conv && CONV_KITS[body]?.[lo.conv]?.mode) /* 26/11: kit de conversao muda o modo (Trovoada automatica mostrava Semi) */ || bt.mode || (WEAPONS[cat]?.auto ? 'auto' : 'semi');
     return `<span class="fm fm-${m}">${t('fm_' + m, { n: bt.burst || 3 })}</span>`;
   }
 
@@ -1380,7 +1451,7 @@ export function initMenus(o) {
     $('statBars').classList.toggle('dense', picking || rows.length > 10 || innerHeight < 520); // lista aberta ou linha a mais (Metralhadora): compacta, nada de cortar a ultima
     const W_S = wpnTracked(cat, lo.body), wsCell = (k, v) => `<li><b>${v}</b><span>${t(k)}</span></li>`, wsN = (n) => Number(n || 0).toLocaleString(getLang() === 'pt' ? 'pt-BR' : 'en-US');
     const wsHtml = `<ul class="wstats">${wsCell('ws_kills', wsN(W_S.k))}${wsCell('ws_acc', W_S.s ? Math.min(100, Math.round((W_S.h || 0) / W_S.s * 100)) + '%' : '0%')}${wsCell('ws_head', wsN(W_S.hk))}${wsCell('ws_kd', W_S.d ? ((W_S.k || 0) / W_S.d).toFixed(2) : wsN(W_S.k))}${wsCell('ws_dmg', wsN(W_S.dmg))}${wsCell('ws_xp', wsN(W_S.xp))}</ul>`;
-    $('statBars').innerHTML = `<div class="fmrow">${modePill(lo.body)}</div>${wsHtml}` + rows.map(([n, v, b, max]) => {
+    $('statBars').innerHTML = `<div class="fmrow">${modePill(lo.body, lo)}</div>${wsHtml}` + rows.map(([n, v, b, max]) => {
       const pct = Math.min(100, v / max * 100);
       const d = v - b, rel = b ? d / b : 0;
       const cls = Math.abs(rel) < 0.01 ? '' : rel > 0 ? 'up' : 'down';
@@ -1442,6 +1513,7 @@ export function initMenus(o) {
       + `<ul class="pf-grid">` + cell('pf_kills', n(st.kills), 1) + cell('pf_deaths', n(st.deaths)) + cell('pf_kd', kd, 1) + cell('pf_matches', n(st.matches)) + cell('pf_wins', n(st.win))
       + cell('pf_head', n(st.head)) + cell('pf_assist', n(st.assist)) + cell('pf_streak', n(st.streak)) + cell('pf_best', n(st.bestStreak)) + cell('pf_plafts', n(st.plafts), 1)
       + cell('pf_fav', esc(fav)) + cell('pf_ch', `${us.done}/${us.total}`) + cell('pf_xp', n(pi.xp)) + (st.meta ? cell('pf_meta', '★') : '') + `</ul>`
+      + `<section class="pf-figs"><h4>${t('figAlbum')} <small>${t('figProg', { a: figTotal(), b: figMaxTotal() })}</small></h4><div class="pf-figgrid">` + figAlbum().map(a => `<div class="pf-fig">${figCard(a.id, Math.max(0, a.have - 1), { locked: !a.have })}<span><b>${esc(t('fig_' + a.id, { n: n(a.next ?? a.tiers[a.tiers.length - 1]) }))}</b><span class="xpbar"><i style="width:${Math.round(a.prog * 100)}%"></i></span><small>${a.next ? n(a.value) + ' / ' + n(a.next) : t('figDone')}</small></span></div>`).join('') + `</div></section>` // 26/11: album de figurinhas
       + `<div class="pf-acts">${rovex.STANDALONE ? `<button class="big" id="pfSwitch">${t(rovex.me ? 'pfSwitch' : 'pfLogin')}</button>` : `<a class="big" id="pfManage" href="https://tryrovex.com/" target="_top" rel="noopener">${t('pfManage')}</a>`}</div>`;
     const sw = $('pfSwitch');
     // sair/trocar: apaga a sessao do jogo e vai pro login da Rovex, que devolve pro jogo ja logado

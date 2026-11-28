@@ -11,7 +11,9 @@ export const STK_ANIM = { bonk: 'pulse', plaft: 'shine', bigode: 'wobble', joinh
   disco: 'spin', claquete: 'shine', cartola: 'wobble', bomba: 'pulse', pirulito: 'hue', fantasma: 'float', cogumelo: 'hue', planeta: 'holo',
   // 16/11 (pedido dele): 6 ELITE (de graca pra quem assina) e 6 animados novos
   el_emblema: 'shine', el_coroa: 'holo', el_asas: 'float', el_diamante: 'shine', el_trofeu: 'pulse', el_cometa: 'spin',
-  kaboom: 'pulse', apito: 'wobble', balao: 'float', bilhete: 'shine', gato: 'wobble', arcoiris: 'hue' };
+  kaboom: 'pulse', apito: 'wobble', balao: 'float', bilhete: 'shine', gato: 'wobble', arcoiris: 'hue',
+  // 27/11 (pedido dele): 2 por pacote da Loja (Estelar, Natalino, Marmore, Madeira)
+  capsula: 'float', astronauta: 'holo', pinguim: 'wobble', rena: 'pulse', busto: 'shine', anfora: 'spin', castor: 'wobble', pinha: 'hue' };
 export const STK_ELITE = ['el_emblema', 'el_coroa', 'el_asas', 'el_diamante', 'el_trofeu', 'el_cometa'];
 const STK_STATIC2 = ['pipoca', 'ancora', 'chave', 'ferradura', 'bala', 'oito']; // 16/11: estaticos novos
 export const STK_IDS = ['pow', 'estrela', 'coracao', 'raio', 'caveira', 'olho', 'tinta', 'bigorna', 'sorriso', 'chama', 'trevo', 'dado', 'dinamite', 'banana', 'coroa', 'alvo', ...STK_STATIC2, ...Object.keys(STK_ANIM)];
@@ -137,6 +139,40 @@ const ART = {
     for (const [x, y] of [[3, 4], [20.6, 20], [21, 5]]) burst(g, '#ffd23a', 1.6, 0.6, 8, x, y); },
 };
 // estrela de pontas (POW, BONK, faisca) e palavra de gibi no meio
+// 27/11 (pedido dele): 2 adesivos por pacote da Loja (Estelar, Natalino, Marmore, Madeira), desenho proprio, nada imitado
+Object.assign(ART, {
+  capsula(g) { g.fillStyle = '#c9ced4'; g.beginPath(); g.moveTo(8.4, 4.6); g.lineTo(15.6, 4.6); g.lineTo(19.4, 17); g.lineTo(4.6, 17); g.closePath(); g.fill(); g.stroke(); // capsula conica
+    g.fillStyle = '#c2552a'; g.beginPath(); g.ellipse(12, 18.2, 8.2, 2.4, 0, 0, 7); g.fill(); g.stroke(); // escudo de calor
+    g.fillStyle = '#2f5b8a'; g.beginPath(); g.arc(12, 10.6, 2.6, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(11.1, 9.7, 0.8, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(12, 4.6); g.lineTo(12, 1.8); g.stroke(); g.fillStyle = '#e0301e'; g.beginPath(); g.arc(12, 1.6, 0.9, 0, 7); g.fill(); g.stroke(); },
+  astronauta(g) { g.fillStyle = PAPER; g.beginPath(); g.arc(12, 11, 9.4, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#d0cbc0'; g.fillRect(6.2, 19, 11.6, 3.2); g.strokeRect(6.2, 19, 11.6, 3.2); // capacete + gola
+    g.fillStyle = '#16244a'; g.beginPath(); g.roundRect(5.4, 6.6, 13.2, 8.6, 4.2); g.fill(); g.stroke(); // viseira
+    g.fillStyle = '#ffd23a'; g.beginPath(); g.ellipse(9, 9.6, 2.2, 1.1, -0.5, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(15.2, 12.6, 0.8, 0, 7); g.fill(); g.beginPath(); g.arc(13.6, 13.4, 0.45, 0, 7); g.fill(); },
+  pinguim(g) { g.fillStyle = '#26231f'; g.beginPath(); g.ellipse(12, 15, 7, 7.6, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = PAPER; g.beginPath(); g.ellipse(12, 16, 4.6, 5.6, 0, 0, 7); g.fill();
+    g.fillStyle = INK; for (const x of [10.2, 13.8]) { g.beginPath(); g.arc(x, 11.6, 0.9, 0, 7); g.fill(); } g.fillStyle = '#f08a2a'; g.beginPath(); g.moveTo(10.8, 13); g.lineTo(13.2, 13); g.lineTo(12, 14.8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#d4141a'; g.beginPath(); g.moveTo(6, 8.6); g.quadraticCurveTo(12, 0.4, 19.4, 4.4); g.lineTo(18, 8.6); g.closePath(); g.fill(); g.stroke(); // gorro torto
+    g.fillStyle = PAPER; g.beginPath(); g.roundRect(5.2, 7.6, 13.6, 2.4, 1.2); g.fill(); g.stroke(); g.beginPath(); g.arc(19.6, 4.2, 1.6, 0, 7); g.fill(); g.stroke(); },
+  rena(g) { g.strokeStyle = '#6b4729'; g.lineWidth = 1.4; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(12 + s * 3, 7); g.lineTo(12 + s * 6.4, 1.6); g.moveTo(12 + s * 4.9, 4.2); g.lineTo(12 + s * 8.6, 4); g.moveTo(12 + s * 5.9, 2.6); g.lineTo(12 + s * 4.4, 0.8); g.stroke(); }
+    g.strokeStyle = INK; g.lineWidth = 1; g.fillStyle = '#9a6234'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(12 + s * 6.4, 9.6, 2.6, 1.3, s * 0.5, 0, 7); g.fill(); g.stroke(); } // orelhas
+    g.beginPath(); g.ellipse(12, 13, 6, 7.2, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#d9b48a'; g.beginPath(); g.ellipse(12, 17, 3.8, 3, 0, 0, 7); g.fill();
+    g.fillStyle = INK; for (const x of [9.6, 14.4]) { g.beginPath(); g.arc(x, 11.6, 0.95, 0, 7); g.fill(); } g.fillStyle = '#e0301e'; g.beginPath(); g.arc(12, 16, 1.9, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(11.4, 15.4, 0.55, 0, 7); g.fill(); },
+  busto(g) { g.fillStyle = '#9a8e7c'; g.fillRect(6.6, 19.2, 10.8, 3); g.strokeRect(6.6, 19.2, 10.8, 3); // pedestal
+    g.fillStyle = '#efece4'; g.beginPath(); g.moveTo(4.2, 19.2); g.quadraticCurveTo(5.2, 13.6, 10, 13.4); g.lineTo(14, 13.4); g.quadraticCurveTo(18.8, 13.6, 19.8, 19.2); g.closePath(); g.fill(); g.stroke(); // ombros
+    g.fillRect(10.2, 10.6, 3.6, 3.2); g.beginPath(); g.ellipse(12, 7.4, 4.2, 5, 0, 0, 7); g.fill(); g.stroke(); // pescoco e cabeca
+    g.strokeStyle = '#3f7a3a'; g.lineWidth = 1.2; for (const s of [-1, 1]) { g.beginPath(); g.arc(12, 7.4, 4.6, s > 0 ? -1.2 : Math.PI + 1.2, s > 0 ? -0.1 : Math.PI + 0.1, s < 0); g.stroke(); } // coroa de louros
+    g.strokeStyle = '#b9b1a2'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(6.6, 17.6); g.quadraticCurveTo(12, 15.6, 17.4, 17.6); g.stroke(); },
+  anfora(g) { g.fillStyle = '#c2552a'; g.beginPath(); g.moveTo(9.4, 2.6); g.lineTo(14.6, 2.6); g.lineTo(14, 5.2); g.quadraticCurveTo(20.2, 8, 18.6, 14); g.quadraticCurveTo(17, 19.4, 13.4, 21.4); g.lineTo(10.6, 21.4); g.quadraticCurveTo(7, 19.4, 5.4, 14); g.quadraticCurveTo(3.8, 8, 10, 5.2); g.closePath(); g.fill(); g.stroke();
+    g.lineWidth = 1.3; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(12 + s * 2.2, 4.4); g.quadraticCurveTo(12 + s * 7.6, 3.6, 12 + s * 6.2, 9); g.stroke(); } g.lineWidth = 1;
+    g.fillStyle = '#26231f'; g.fillRect(5.2, 11, 13.6, 2.6); g.strokeStyle = '#f0d9a8'; g.lineWidth = 0.6; g.beginPath(); for (let x = 6; x < 18; x += 2.4) { g.moveTo(x, 13); g.lineTo(x, 11.6); g.lineTo(x + 1.4, 11.6); g.lineTo(x + 1.4, 12.6); } g.stroke(); },
+  castor(g) { g.fillStyle = '#6b4729'; g.beginPath(); g.ellipse(18.2, 17.8, 4.2, 2.4, -0.5, 0, 7); g.fill(); g.stroke(); // rabo de remo
+    g.strokeStyle = '#3e2816'; g.lineWidth = 0.5; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(16.4 + i, 16.4 - i); g.lineTo(19.8 + i, 19.4 - i); } g.stroke(); g.strokeStyle = INK; g.lineWidth = 1;
+    g.fillStyle = '#9a6234'; for (const x of [6.6, 15.4]) { g.beginPath(); g.arc(x, 5.6, 1.9, 0, 7); g.fill(); g.stroke(); } g.beginPath(); g.ellipse(11, 11.4, 7.2, 7, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#d9b48a'; g.beginPath(); g.ellipse(11, 14, 3.6, 2.6, 0, 0, 7); g.fill(); g.fillStyle = INK; for (const x of [8.4, 13.6]) { g.beginPath(); g.arc(x, 9.6, 1, 0, 7); g.fill(); } g.beginPath(); g.ellipse(11, 12.4, 1.3, 0.9, 0, 0, 7); g.fill();
+    g.fillStyle = '#fff4d0'; g.fillRect(9.7, 14.2, 2.6, 3.2); g.strokeRect(9.7, 14.2, 2.6, 3.2); g.beginPath(); g.moveTo(11, 14.2); g.lineTo(11, 17.4); g.stroke(); },
+  pinha(g) { g.fillStyle = '#7a4a24'; g.beginPath(); g.ellipse(12, 13, 6.8, 9, 0, 0, 7); g.fill(); g.stroke(); // corpo
+    g.fillStyle = '#a8703a'; for (let r = 0; r < 5; r++) { const y = 6 + r * 3.2, n = r % 2 ? 3 : 4, w = 11 - Math.abs(r - 2) * 1.6; for (let i = 0; i < n; i++) { const x = 12 - w / 2 + (i + 0.5) * w / n; g.beginPath(); g.moveTo(x - 1.5, y); g.quadraticCurveTo(x, y + 3, x + 1.5, y); g.closePath(); g.fill(); g.stroke(); } }
+    g.fillStyle = '#3f7a3a'; g.beginPath(); g.moveTo(12, 4.6); g.quadraticCurveTo(15.4, 0.6, 18.6, 2.2); g.quadraticCurveTo(15.6, 3.2, 12, 4.6); g.fill(); g.stroke(); },
+});
 function burst(g, col, R, r, n, cx = 12, cy = 12) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k); } g.closePath(); g.fill(); g.stroke(); }
 function word(g, txt, px, col) { g.fillStyle = col; g.font = `400 ${px}px Bowlby One, Grandstander, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 1.1; g.strokeText(txt, 12, 12.5); g.fillText(txt, 12, 12.5); g.lineWidth = 1; }
 
