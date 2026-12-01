@@ -175,7 +175,8 @@ export const CONV_KITS = {
   fusil_12: { burst: { mode: 'burst', burst: 3, rate: 0.45, dmg: 0.6, kick: 0, spread: 0.9 } },
   // 26/11 noite (pedido dele): Quarteto com kit de Carga de Laser: segurou, sai um feixe continuo (pulsos rapidos com o tracado laser),
   // cada pulso fraco (o dano por segundo fica abaixo da rajada: o saldo do servidor aceita), quase sem coice
-  fusil_6: { raio: { mode: 'auto', burst: 0, rate: 0.8, dmg: 0.4, kick: 0.15, spread: 0.5, beam: true } }, // Bico de Pena em rajada (03/11, pedido dele): 3 por puxada, coice ZERO, cada bala bem mais fraca
+  // 28/11 (pedido dele): nerf do dano, 0,4 -> 0,3 por pulso (-25%)
+  fusil_6: { raio: { mode: 'auto', burst: 0, rate: 0.8, dmg: 0.3, kick: 0.15, spread: 0.5, beam: true } }, // Bico de Pena em rajada (03/11, pedido dele): 3 por puxada, coice ZERO, cada bala bem mais fraca
   // Dois Toques (SCAR-L) automatica: mesmo dano e cadencia da rajada, so o modo muda (pedido dele 01/11); libera no nivel do modelo
 };
 // 09/11 (pedido dele): na pistola o pe da mira abraca o ferrolho: o que assenta e a parte da mira em cima dele, nao as pontas que sobram dos lados

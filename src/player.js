@@ -947,7 +947,7 @@ export class Player {
         const fall = fallR ? Math.max(0.3, 1 - hit.dist / fallR) : slug ? Math.max(0.55, 1 - hit.dist / 110) * (W.pellets || 1) * AMMO.slug.slugK : this.wpn === 'shotgun' || st.pellets ? Math.max(0.2, 1 - hit.dist / 24) : this.wpn === 'pistol' && this.lo(this.wpn)?.handle === 'akimbo' ? Math.max(0.7, 1 - hit.dist / 140) : this.wpn === 'smg' || this.wpn === 'pistol' ? Math.max(0.6, 1 - hit.dist / 90) : 1;
         if (!victim || victim === hit.player) { victim = hit.player; total += W.dmg * fall * dmgK * (hit.wall ? AMMO.ap.wallK : 1); head ||= hit.head; hitPoint = hit.point; }
       } else if (hit.normal) g.fx.impact(hit.point, hit.normal);
-      if (i < (this.wpn === 'shotgun' || st.pellets ? 6 : 3)) g.fx.bullet(muzzleScreen.toArray(), hit.point, laser ? 'laser' : tracerOf(this.lo(this.wpn)), this.wpn); // uma bala por tiro (escopeta: os chumbos)
+      if (!st.beam && i < (this.wpn === 'shotgun' || st.pellets ? 6 : 3)) g.fx.bullet( /* 28/11 (pedido dele): Carga de Laser = SO o feixe, sem bala laser junto */muzzleScreen.toArray(), hit.point, laser ? 'laser' : tracerOf(this.lo(this.wpn)), this.wpn); // uma bala por tiro (escopeta: os chumbos)
     }
     // carro inimigo no caminho (04/11): lataria leva o tiro (o servidor confere e explode)
     if (!victim && g.snap?.cars) {

@@ -469,6 +469,8 @@ export class Core {
     this.borArt = mode === 'arte'; this.borTop = mode === 'galinheiro';
     this.mode = this.duo || this.bounce ? 'br' : this.blitz ? BLITZ_BASE[this.blitz] : this.hc ? HC_BASE[this.hc] : this.borArt || this.borTop ? 'borroes' : mode;
     this.cfg = MODES[mode];
+    // 28/11 (print dele: Fabrica/Gun Game no lobby com os viloes do PvE): trocar de modo tira os viloes e o estado do PvE na hora
+    if (this.mode !== 'borroes' && this.bor) { for (const p of [...this.players.values()]) if (p.mob) this.players.delete(p.id); this.bor = null; }
     let map = MAP_OK(m.map) ? m.map : 'auto';
     if (this.blitz && map !== 'auto' && !BLITZ_MAPS.includes(map)) map = 'auto';
     if (BIG_OBJ_ONLY.includes(map) && !BIG_OBJ_MODES.includes(this.mode)) map = 'auto'; // Canyon Poeira: so bandeira e dominacao

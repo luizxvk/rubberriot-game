@@ -34,7 +34,8 @@ const menuTrack = () => (natalOn() ? 'music_natal' : 'music'); // 27/11 b (Natal
 import { mountAdvent } from './advent.js'; // 27/11 b: Natal
 import { mountNatalHud } from './natalhud.js';
 import { makeGalFX } from './galinheirofx.js'; // 27/11: clima do Galinheiro (nevoa rasteira, luzes leves, poeira)
-import { beamGroup, beamHide } from './beamfx.js';
+import { beamGroup, beamHide, beamRemote, beamRemoteHideFrom } from './beamfx.js';
+const BEAM_A = new THREE.Vector3(), BEAM_B = new THREE.Vector3(); // feixe dos outros: vetores reaproveitados (nada novo por quadro)
 import { wornDances, bannerOpen } from './lookstore.js';
 import { kbBinds, padBinds, PAD_BTN, keyName } from './binds.js';
 import { initPocket, openPocket } from './pocket.js';
@@ -79,7 +80,7 @@ if (import.meta.env.DEV) window.__lobbyCam = lobbyCam; // depurar as tomadas do 
 import { attachCharm, tickCharm } from './charms.js';
 import { attachKc } from './killcounter.js';
 import { applyStickers, pickOnGun, nudgeOnGun } from './stickers.js';
-import { loadArsenal, getLoadouts, scopeTarget, freeScope, nativePart, handleFits, convOptions, muzzleOptions } from './arsenal.js';
+import { loadArsenal, getLoadouts, scopeTarget, freeScope, nativePart, handleFits, convOptions, muzzleOptions, CONV_KITS } from './arsenal.js';
 import { initMenus, applyCrosshair } from './ui.js';
 import { t, wName, setLang, getLang, modeName } from './i18n.js';
 import { outlinesOn, ink, PAL, OUTLINE_FAR, OUTLINE_CFG, cullOutlines, isSharedGeo, smoothCacheSize, rigidCacheSize, dropObj } from './toon.js';
@@ -1309,6 +1310,7 @@ function onEvent(e) {
         if (e.team) G.myTeam = e.team;
         if (e.mode) G.mode = e.mode; // o modo da sala pode ter acabado de mudar (o kit depende dele)
         if (G.pendingLo) { G.pendingLo = false; G.loadouts = matchLoadouts(); } // montagem guardada vale agora
+        vm.freezeCosm(!G.range && !G.tutorial); // 28/11: adesivos e contador da vida inteira = os de agora
         G.player.spawn(e);
         if (G.loNow) { G.loNow = false; G.player.rearm?.(); }
         G.shieldT = 0; vm.umbOn = false; G.ringWait = false; G.bounceBack = false;
@@ -1330,16 +1332,17 @@ function onEvent(e) {
       const r = G.remotes.get(e.id);
       r?.char?.fanShot?.(); // 23/11: fanning do revolver com Turbo visto de fora
       if (G.specVm && G.specVm.startsWith(e.id + '|') && !G.player?.alive) vm.fire((WEAPONS[e.wpn]?.kick || 1) * 1.3);
-      const rBody = G.remoteBp.get(e.id)?.[e.wpn] ? null : G.remoteLo.get(e.id)?.[e.wpn]?.body, rvBody = e.wpn === 'pistol' && (rBody === 'pistol_10' || rBody === 'pistol_5') /* Bico Longo virou revolver (06/11) */, aaBody = e.wpn === 'shotgun' && rBody === 'shotgun_3', lzBody = e.wpn === 'pistol' && rBody === LASER_BODY;
+      const rBody = G.remoteBp.get(e.id)?.[e.wpn] ? null : G.remoteLo.get(e.id)?.[e.wpn]?.body, rvBody = e.wpn === 'pistol' && (rBody === 'pistol_10' || rBody === 'pistol_5') /* Bico Longo virou revolver (06/11) */, aaBody = e.wpn === 'shotgun' && rBody === 'shotgun_3', rBeam = !!r && G.remoteLo.get(e.id)?.[e.wpn]?.conv === 'raio' && !!CONV_KITS[rBody]?.raio?.beam /* 28/11: Carga de Laser vista de fora = so o feixe */, lzBody = (e.wpn === 'pistol' && rBody === LASER_BODY) || rBeam;
       const rTr = lzBody ? 'laser' : tracerOf(G.remoteLo.get(e.id)?.[e.wpn]), rSnd = lzBody ? 'laser' : rvBody ? 'revolver' : rBody === 'pistol_13' && e.wpn === 'pistol' ? 'revolver2' : aaBody ? 'aa12' : audio.gunSound(rBody, e.wpn); // som proprio do modelo
       const rSilOn = isSilenced(G.remoteLo.get(e.id)?.[e.wpn]), rSil = rSilOn && !lzBody ? (INTEGRAL_SIL.includes(rBody) ? audio.gunSound(rBody, null) : null) || audio.silSound(SIL_AS_RIFLE.includes(rBody) ? 'rifle' : e.wpn) : null; /* 25/11: VKS e VSS usam o silenciador dos fuzis */ // 13/11: silenciador de fabrica (Psiu, Sussurro) = tiro abafado proprio
       audio.play(rSil || rSnd, { pos: e.o, vol: inGame ? 0.75 : 0.12, key: 'rgun' + e.id, max: 2, muffle: rSilOn && !rSil, dry: !!rSil });
       const rg = r?.char.gun?.userData; if (rg?.drum) rg.drum.rotation.z += Math.PI / 3; // tambor do revolver gira no boneco tambem
       r?.char?.fired?.(); // 19/11: atirou = sai do idle (olhada na arma)
+      if (rBeam && e.e) { r.beamT = 0.16; r.beamEnd = e.e; }
       if (e.e) {
         const mz = r?.char.gun?.userData.muzzle;
         const o = mz ? mz.getWorldPosition(new THREE.Vector3()).toArray() : e.o;
-        fx.bullet(o, e.e, rTr, e.wpn);
+        if (!rBeam) fx.bullet(o, e.e, rTr, e.wpn);
         if (G.top && G.topView && inGame && !rSilOn) { const a = (TOP.mzA ||= new THREE.Vector3()).fromArray(o), b = (TOP.mzB ||= new THREE.Vector3()).fromArray(e.e).sub(a).normalize(); fx.muzzle(a, b, 0.8); } // 27/11 b: parceiro atirando visto de cima tambem clareia
         if (inGame) replay.shot(performance.now() / 1000, { id: e.id, o, e: e.e, tracer: rTr, wpn: e.wpn, snd: rSnd });
         if (Math.random() < 0.5) fx.impact(e.e, null);
@@ -2405,7 +2408,7 @@ function matchLoadouts() {
 
 // troca de arma/montagem na partida: o servidor guarda e aplica no renascimento; a arma na mao tambem so troca la
 function applyLoadoutLater(quiet) {
-  if (G.range || G.tutorial || !G.player?.alive) { G.loadouts = matchLoadouts(); sendLoadout(); G.player?.rearm(); return; } // morto/treino: ja vale
+  if (G.range || G.tutorial || !G.player?.alive) { G.loadouts = matchLoadouts(); sendLoadout(); if (vm.cosm) vm.freezeCosm(true); G.player?.rearm(); return; } // morto/treino: ja vale
   G.pendingLo = true; G.loNow = true; sendLoadout();
   if (!quiet) hud.message(t('loNextSpawn'), 2.2);
 }
@@ -2491,6 +2494,7 @@ function clearRemotes() {
   G.burnT = 0; audio.loop('burn', 0); // saiu queimando: o fogo nao segue tocando no menu
   for (const r of G.remotes.values()) { scene.remove(r.char.root); freeChar(r.char); }
   G.remotes.clear();
+  vm.freezeCosm(false); // fora da partida: adesivo e contador seguem o Arsenal na hora
   for (const g of G.gunDrops.values()) { scene.remove(g); if (!g.userData.shared) disposeGun(g); } G.gunDrops.clear(); G.gunGoneEarly?.clear(); for (const t of DROP_TPL.values()) disposeGun(t); DROP_TPL.clear(); // moldes das armas largadas morrem com a partida
   for (const m of G.nadeMeshes.values()) scene.remove(m);
   G.nadeMeshes.clear();
@@ -3118,7 +3122,9 @@ const ui = initMenus({
   inRoom: () => G.state === 'game' || lobby.open, // a partida de fundo do menu nao conta
   roomCode: () => (G.net && $('lbRoomCode')?.textContent) || null,
   leave: () => quitGame(),
-  loadoutsChanged: (l) => { G.loadouts = l; },
+  // 28/11 (bug dele): no meio da partida a montagem nova entrava aqui na hora e trocar de arma ja aplicava. Vivo na partida:
+  // fica guardada e vale no proximo renascimento (applyLoadoutLater ao sair do Arsenal da o aviso)
+  loadoutsChanged: (l) => { if (G.state === 'game' && G.player?.alive && !G.range && !G.tutorial) { G.pendingLo = true; G.loNow = true; return; } G.loadouts = l; },
 });
 if (import.meta.env.DEV) window.__UI = ui; // teste: abrir telas direto (so no dev)
 
@@ -3544,7 +3550,8 @@ function frameBody(now, realDt) {
     hud.gadget(gid, gid === 'gd_flame' ? G.player.flameFuel / GADGETS.gd_flame.fuel : G.player.ubShells, { ...settings, padActive: !!G.pad?.active, on: !!G.player.gadgetOn });
   }
   { const rk = vm.gun?.userData.rocket; if (rk && G.player) rk.visible = (G.player.ammo?.[G.player.wpn]?.mag || 0) > 0 && !(G.player.reloadT > 0); } // Bazuca: foguete na boca (26/11: tambem a das Especiais)
-  for (const [id, g] of G.gunDrops) { const age = G.t - g.userData.born; g.rotation.y += dt * 0.8; g.position.y = g.userData.y + Math.sin(G.t * 3 + id) * 0.04; g.visible = age < 8 || Math.floor(age * 8) % 2 === 0; if (age > 11) { scene.remove(g); disposeGun(g); G.gunDrops.delete(id); } }
+  // 28/11 (relatorio do Estaleiro com 16: 300-480 chamadas): arma largada longe (~6 chamadas cada, ate 15 no chao) nao desenha; a 22 m ela tem poucos pixels
+  for (const [id, g] of G.gunDrops) { const age = G.t - g.userData.born, q = g.userData.pos, dropFar = (q[0] - camera.position.x) ** 2 + (q[2] - camera.position.z) ** 2 > (G.scopeDrawn ? 1e9 : 484) /* luneta: aparece */; g.rotation.y += dt * 0.8; g.position.y = g.userData.y + Math.sin(G.t * 3 + id) * 0.04; g.visible = !dropFar && (age < 8 || Math.floor(age * 8) % 2 === 0); if (age > 11) { scene.remove(g); disposeGun(g); G.gunDrops.delete(id); } }
   for (const m of G.nadeMeshes.values()) { const to = m.userData.to, moving = to && m.position.distanceToSquared(tmpV.fromArray(to)) > 0.0004; if (moving) { if (m.userData.spin) m.rotation.x -= dt * 16; else m.rotation.z -= dt * 6; } else if (m.userData.spin) m.rotation.x = -Math.PI / 2; } // gira so no ar; no chao fica deitada
   tickNadeFx(dt);
   // noite no banco (07/11): o servidor sorteia (snap.nt); o cenario troca a luz e os bonecos ganham brilho proprio
@@ -3650,6 +3657,7 @@ function frameBody(now, realDt) {
     r.char.tag.visible = !G.hc && r.alive && G.state === 'game' && (r.team && r.team === G.myTeam || r === aimedFoe); // 09/11 (pedido dele): nome do inimigo so com ele na mira; 19/11: Preto no Branco sem nome nenhum
     if (r.team && r.team === G.myTeam) r.char.sharpTag(renderer);
   }
+  { let bi = 0; for (const r of G.remotes.values()) { if (!(r.beamT > 0)) continue; r.beamT -= dt; const mz = r.char?.gun?.userData.muzzle; if (!mz || !r.alive || !r.beamEnd) continue; beamRemote(bi++, mz.getWorldPosition(BEAM_A), BEAM_B.fromArray(r.beamEnd)); } beamRemoteHideFrom(bi); } // 28/11: feixe da Carga de Laser dos outros
   { const tp = G.top && G.topView && G.player?.alive ? G.player : null, F = TOP.fl ||= { pos: new THREE.Vector3(), dir: new THREE.Vector3() }; if (tp) { tp.aimDir(F.dir); tp.topMuzzle(F.dir, F.pos).setY(tp.pos[1] + 1.35); } flash?.update(camera, G.remotes, G.myTeam, G.state !== 'game' || !!G.player?.alive, tp ? F : null); } // Galinheiro: lanterna sai do boneco (vetores reaproveitados: nada novo por quadro)
   { const P0 = G.player; gunL?.update(dt, camera, G.remotes, !flash && G.state === 'game' && !!P0?.alive && !!vm.gun?.userData.laser?.light && !P0.sprint && !P0.tac && !replay.on); } // no Tinteiro escuro a lanterna de sempre ja ilumina
 

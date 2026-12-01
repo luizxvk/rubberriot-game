@@ -58,10 +58,12 @@ vec3 stampInk(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)) > 0.42 ? c * 0.
 // o driver gastava centenas de ms e muita memoria compilando cada camo com estampa
 export const stampGlsl = (codes) => STAMP_GLSL.replace(/^\s*if \(k == (\d+)\).*$\n/gm, (l, n) => codes.includes(+n) ? l : '');
 
-// miniatura do botao: o mesmo desenho do shader, uma foto por estampa
+// miniatura do botao: arquivo pronto em public/stamps/<id>.png (28/11: desenhar as 54 na hora travava a tela Pintura).
+// Estampa nova = rodar node perf/stampthumbs.cjs (gera os arquivos pelo stampThumbLive, o mesmo desenho do shader)
+export const stampThumb = (id) => import.meta.env.BASE_URL + 'stamps/' + id + '.png';
 const THUMB = new Map();
 let quad = null;
-export function stampThumb(id) {
+export function stampThumbLive(id) {
   if (THUMB.has(id)) return THUMB.get(id);
   const R = offscreen();
   quad ||= (() => {

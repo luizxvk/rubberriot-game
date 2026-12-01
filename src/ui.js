@@ -102,7 +102,7 @@ export function initMenus(o) {
     ui.screen = name;
     $('menu').classList.toggle('smithing', name === 'arsenal' || name === 'look');
     $('menu').classList.toggle('home', name === 'home');
-    if (name === 'arsenal') { picking = false; renderSmith(); }
+    if (name === 'arsenal') { picking = false; renderSmith(); } else leaveVisual(); // 28/11: ferramentas do adesivo ficavam na tela (iam ate o lobby)
     if (name === 'divisions') openDivisions($('divPane')); // Divisoes (16/11)
     if (name === 'skills') renderSkills(); // a dica-balao das Skills virou o tour da tela (07/11)
     if (name === 'mp') { ui.refreshRooms && ui.refreshRooms(); renderRanked(); }
@@ -134,7 +134,7 @@ export function initMenus(o) {
   $('smithDone').onclick = () => {
     if (PRIMARIES.includes(cat) && S.primary !== cat) { S.primary = cat; o.saveSettings(); }
     audio.play('pickup', { ui: true, vol: 0.6 });
-    fromLobby = false; o.onBackToLobby(true);
+    fromLobby = false; leaveVisual(); o.onBackToLobby(true);
   };
   // campo de treino: leva o modelo aberto agora (ate o que esta so em previa e bloqueado)
   $('smithRange').onclick = () => {
@@ -191,6 +191,20 @@ export function initMenus(o) {
   $('playTut').onclick = () => { audio.play('ui_click', { ui: true }); $('playTut').hidden = true; o.onTutorial(); };
   // tela dividida (01/11): so PC, 2 a 4 controles; abre a pagina ?split (ela hospeda uma tela por controle)
   $('goSplit').hidden = isTouch;
+  // 28/11 (print dele: cartaz desfigurado na janela estreita): com a grade de 6 colunas, cada linha fecha cheia. Tutorial a
+  // mostra = Jogar na linha inteira; Multiplayer e Amigos meio a meio; fichas pequenas de 3 em 3 e a sobra estica (1 = linha
+  // inteira, 2 = metade cada). Segue o que esta visivel de verdade (botao que aparece/some refaz na hora)
+  { const bill = document.querySelector('.poster-frame .bill') || document.querySelector('.bill');
+    const balance = () => { if (!bill) return;
+      const items = [...bill.querySelectorAll(':scope > .bill-item')]; for (const b of items) b.style.gridColumn = '';
+      if (getComputedStyle(bill).gridTemplateColumns.split(' ').filter(Boolean).length !== 6) return;
+      const vis = items.filter(b => !b.hidden), tut = vis.includes($('playTut')), fr = bill.querySelector('[data-go="friends"]');
+      const set = (b, c) => { if (b) b.style.gridColumn = c; };
+      if (tut) { set($('goSolo'), '1 / -1'); set($('playTut'), '1 / -1'); }
+      const paired = tut && fr && !fr.hidden; if (paired) set(fr, 'span 3');
+      const small = vis.filter(b => !b.classList.contains('main') && !(paired && b === fr)), rem = small.length % 3;
+      if (rem === 1) set(small[small.length - 1], '1 / -1'); else if (rem === 2) { set(small[small.length - 1], 'span 3'); set(small[small.length - 2], 'span 3'); } };
+    if (bill) { new MutationObserver(balance).observe(bill, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); addEventListener('resize', balance); requestAnimationFrame(balance); } }
   $('goSplit').onclick = () => { audio.play('ui_click', { ui: true }); const q = new URLSearchParams(location.search); q.set('split', '1'); location.href = location.pathname + '?' + q; };
   $('goSolo').onclick = () => {
     audio.play('ui_click', { ui: true });
@@ -1162,10 +1176,11 @@ export function initMenus(o) {
   function bindVisTabs(p) { p.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (visTab === b.dataset.v) return; visTab = b.dataset.v; preview = null; audio.play('ui_click', { ui: true, vol: 0.6 }); stkSel = -1; renderSmith(); }); }
   // ferramentas do adesivo espalhadas em volta da arma (estilo oficina de pintura): girar dos lados, tamanho, mover embaixo, tirar
   let stkKeys = null;
-  function stkTools(ed) {
+  function leaveVisual() { stkSel = -1; stkTools(null, true); o.stkEdit?.(null); document.body.classList.remove('vis-mode'); }
+  function stkTools(ed, off = false) {
     let el = $('stkTools'); if (!el) { el = document.createElement('div'); el.id = 'stkTools'; el.className = 'stk-tools'; el.inert = true; document.body.appendChild(el); }
     if (stkKeys) { removeEventListener('keydown', stkKeys); stkKeys = null; }
-    if (!(picking && slot === 'visual')) ed = null; // fora da tela Visual (voltou pra barra): some
+    if (off || !(picking && slot === 'visual')) ed = null; // fora da tela Visual (voltou pra barra): some
     if (!ed) { el.classList.remove('on'); el.inert = true; return; }
     const ico = { l: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>', r: '<path d="m15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10"/>', big: '<path d="M12 5v14M5 12h14"/>', small: '<path d="M5 12h14"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>', del: '<path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3"/>' };
     const btn = (k, tip, key, cls = '') => `<button class="stt ${cls}" data-t="${k}" aria-label="${tip}"><svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg><span class="stt-tip" aria-hidden="true">${tip} <kbd>${key}</kbd></span></button>`;
@@ -1227,9 +1242,10 @@ export function initMenus(o) {
       const CG = ['ladder', 'static', 'solid', 'anim', 'react', 'rank', 'special', 'legend', 'pass', 'shop']; // 09/11 (pedido dele): reativas numa secao so, as da Loja por ultimo e com selo. 27/11: desafio de camuflagem primeiro
       const grp = (c) => cgCam(cat, c) ? 'ladder' : c.solid ? 'solid' : c.pass ? 'pass' : c.shop ? (c.react ? 'react' : 'shop') : c.rank != null ? 'rank' : c.legend ? 'legend' : c.prestige || c.meta || c.acct ? 'special' : c.react ? 'react' : c.anim ? 'anim' : 'static';
       const ldI = (c) => CAMO_LADDER.findIndex(s => s.id === c.id);
-      p.innerHTML = CG.map(g => { const L = CAMOS.filter(c => !c.bm && grp(c) === g).sort((a, b) => g === 'ladder' ? ldI(a) - ldI(b) : (a.shop ? 1 : 0) - (b.shop ? 1 : 0)); /* Mercado Negro: a camo so vem na variante */ return L.length ? `<p class="pk-h">${t('cg_' + g)}</p>` + L.map(camoOpt).join('') : ''; }).join('');
       // desafio de camuflagem (27/11): o degrau atual mostra a tarefa; os de depois, qual camo vem antes
-      const cgReq = (c) => { const st = camoChState(cat), i = ldI(c); if (i === st.i && st.step) return `${t('cmcNow')}: ${t('cmc_' + st.step.k, { n: st.step.n })} (${st.prog}/${st.n})`; return t('cmcAfter', { c: t('camo_' + CAMO_LADDER[i - 1].id) }); };
+      // 28/11 (hotfix): vinha DEPOIS do innerHTML (const em zona morta) e a lista inteira quebrava = Visual vazio pra quem tinha camo de desafio trancada
+      const cgReq = (c) => { const st = camoChState(cat), i = ldI(c); if (i === st.i && st.step) return `${t('cmcNow')}: ${t('cmc_' + st.step.k, { n: st.step.n })} (${st.prog}/${st.n})`; return i > 0 ? t('cmcAfter', { c: t('camo_' + CAMO_LADDER[i - 1].id) }) : ''; };
+      p.innerHTML = CG.map(g => { const L = CAMOS.filter(c => !c.bm && grp(c) === g).sort((a, b) => g === 'ladder' ? ldI(a) - ldI(b) : (a.shop ? 1 : 0) - (b.shop ? 1 : 0)); /* Mercado Negro: a camo so vem na variante */ return L.length ? `<p class="pk-h">${t('cg_' + g)}</p>` + L.map(camoOpt).join('') : ''; }).join('');
       function camoOpt(c) {
         const open = camoUnlocked(cat, c), cur = (lo.camo || 'none') === c.id;
         const lockC = !open && LOCKED_BY[c.id], cgC = !open && cgCam(cat, c);

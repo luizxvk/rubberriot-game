@@ -252,7 +252,8 @@ export function stickerMesh(geo, id, opts) {
 // ---------- o que esta colado em cada arma (rr_stk: { corpo: [{ id, p, n, s, r }] }) ----------
 const KEY = 'rr_stk';
 const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const getStickers = (body) => (all()[body] || []).filter(s => STK_IDS.includes(s.id)).slice(0, STK_MAX);
+export const getStickers = (body, from = null) => ((from || all())[body] || []).filter(s => STK_IDS.includes(s.id)).slice(0, STK_MAX);
+export const stickersSnapshot = () => all(); // 28/11: foto dos adesivos no nascimento (o que mudou no Arsenal vale no proximo)
 export function setStickers(body, list) { const A = all(); A[body] = list.slice(0, STK_MAX); try { localStorage.setItem(KEY, JSON.stringify(A)); } catch { /* sem storage */ } }
 
 // pecas da arma que recebem adesivo: malha opaca de verdade (fora fio, mira, laser, chaveiro, contador)

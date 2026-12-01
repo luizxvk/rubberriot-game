@@ -26,4 +26,22 @@ export function beamShow(from, to, dt, color = COLOR) {
   b.glow.material.color.setHex(color); b.glow.material.opacity = 0.45 + 0.15 * pulse;
   b.g.visible = true;
 }
-export function beamHide() { if (B) B.g.visible = false; }
+export function beamHide() { if (B) B.g.visible = false; for (const g of POOL) g.visible = false; }
+
+// 28/11 (pedido dele: "sai apenas o feixe"): o feixe de quem esta atirando visto pelos outros. Mesma malha e mesmos
+// materiais do feixe da mao (0 shader novo); um grupo por atirador, criado na 1a vez e reaproveitado
+const POOL = [];
+export function beamRemote(i, from, to) {
+  const b = B || make(); let g = POOL[i];
+  if (!g) {
+    g = new THREE.Group(); const gl = new THREE.Mesh(b.glow.geometry, b.glow.material), co = new THREE.Mesh(b.core.geometry, b.core.material);
+    for (const m of [gl, co]) { m.frustumCulled = false; m.renderOrder = 5; m.raycast = () => {}; }
+    g.add(gl, co); g.userData = { gl, co }; g.renderOrder = 5; POOL[i] = g;
+  }
+  if (b.g.parent && g.parent !== b.g.parent) b.g.parent.add(g);
+  const L = Math.max(0.05, tmp.copy(to).sub(from).length()), pulse = 1 + Math.sin(b.t * 48 + i) * 0.18;
+  g.position.copy(from); g.lookAt(to);
+  g.userData.gl.scale.set(0.045 * pulse, 0.045 * pulse, L); g.userData.co.scale.set(0.013, 0.013, L);
+  g.visible = true;
+}
+export function beamRemoteHideFrom(i) { for (let k = i; k < POOL.length; k++) POOL[k].visible = false; }

@@ -8,7 +8,7 @@ import { Hose, bundleHoses } from './character.js';
 import { buildGun, sightIsBig } from './arsenal.js';
 import { attachCharm, tickCharm } from './charms.js';
 import { attachKc, getKc } from './killcounter.js';
-import { applyStickers, getStickers } from './stickers.js';
+import { applyStickers, getStickers, stickersSnapshot } from './stickers.js';
 import { wpnTracked } from './progress.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -446,14 +446,16 @@ export class ViewModel {
   }
 
   // mira que vale agora: a de 45 graus quando ligada, senao a principal
+  freezeCosm(on = true) { this.cosm = on ? { stk: stickersSnapshot(), kc: getKc() } : null; }
   sight() { const u = this.gun?.userData; return (this.canted && u?.canted) || u?.scope || null; }
   setWeapon(id, loadout, instant = false) {
     this.holder.clear(); this.canted = false;
     this.gun = buildGun(id, loadout);
     if (id !== 'melee' && id !== 'fists') attachCharm(this.gun, this.charm);
     this.kcBody = loadout?.body; this.kcBigScope = sightIsBig(loadout?.scope); // luneta grande: mirando, o receptor fica colado na camera
-    if (id !== 'melee' && id !== 'fists' && loadout?.handle !== 'akimbo') attachKc(this.gun, getKc(), wpnTracked(id, loadout?.body).k || 0); // contador de abates (13/11): so a SUA arma, nunca lamina nem akimbo
-    if (id !== 'melee' && id !== 'fists' && loadout?.body) applyStickers(this.gun, getStickers(loadout.body)); // adesivos colados no Arsenal (13/11): so a sua arma
+    // 28/11 (pedido dele): na partida, adesivo e contador valem os do nascimento (freezeCosm); mudou no Arsenal = proximo renascimento
+    if (id !== 'melee' && id !== 'fists' && loadout?.handle !== 'akimbo') attachKc(this.gun, this.cosm ? this.cosm.kc : getKc(), wpnTracked(id, loadout?.body).k || 0); // contador de abates (13/11): so a SUA arma, nunca lamina nem akimbo
+    if (id !== 'melee' && id !== 'fists' && loadout?.body) applyStickers(this.gun, getStickers(loadout.body, this.cosm?.stk)); // adesivos colados no Arsenal (13/11): so a sua arma
     // mao que segura (06/11): mede a arma ainda sem escala e monta os dedos contornando cabo e guarda-mao
     this.wrapR = this.wrapL = this.wrapAK = null;
     // 08/11 (pedido dele, referencia Krunker): sem casca moldada na malha (abria buraco e envolvia a coronha inteira). As duas luvas FECHADAS vao nos pontos de pega da arma

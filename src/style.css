@@ -2285,6 +2285,12 @@ body.intro-cam #countIn { top: auto; bottom: max(28px, env(safe-area-inset-botto
 #lbPlayers .nm1 .dv-chip { margin-right: 0; }
 #lobby #lbPlayers .dots { transform: none; align-self: center; }
 #lobby #lbPlayers .lv { text-align: right; white-space: nowrap; }
+/* 28/11 (print dele: "NYX Maria Garcia" + Elite empurrava o pronto e o nivel, e piscava): colunas travadas. Nome grande
+   QUEBRA a linha (nome inteiro sempre, regra dele), os pontinhos somem antes de apertar, pronto e nivel nunca saem do lugar */
+#lobby #lbPlayers li { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto minmax(4.2em, max-content) auto; }
+#lbPlayers .nm1 { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
+#lbPlayers .nm .nmt { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+#lobby #lbPlayers .dots { min-width: 0; overflow: hidden; }
 #lobby #lbPlayers .stamp { position: static; display: inline-block; width: auto; right: auto; top: auto; transform: rotate(-6deg); font-size: 11px; line-height: 1.3; padding: 0 5px; border-width: 2px; visibility: hidden; }
 #lobby #lbPlayers li.ok .stamp { visibility: visible; opacity: .85; }
 #lobby #lbPlayers li + li { margin-top: 2px; }
@@ -5340,6 +5346,8 @@ body.vis-mode #scr-arsenal .vis-tabs button:active:not(:disabled) { transform: s
 .stk-tools .stt-g, .stk-tools .stt-hint { position: absolute; opacity: 0; transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), scale 200ms cubic-bezier(0.23, 1, 0.32, 1); scale: 0.95; }
 .stk-tools.on .stt-g, .stk-tools.on .stt-hint { opacity: 1; scale: 1; }
 .stk-tools.on .stt-side { transition-delay: 50ms; }
+body:not(.vis-mode) .stk-tools { visibility: hidden; } /* 28/11: fora da tela Visual nunca aparece (ia ate o lobby) */
+body:not(.vis-mode) .stk-tools * { pointer-events: none !important; }
 .stk-tools .stt-hint { left: 50%; top: var(--stt-top); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 14px; text-wrap: balance; text-align: center; max-width: min(520px, calc(100vw - 32px)); }
 /* esquerda: setas de mover em cruz; direita: girar e tamanho em grade 2x2 + tirar embaixo. Os dois no meio da area livre da arma */
 .stk-tools .stt-g { pointer-events: auto; display: grid; gap: 8px; top: var(--stt-mid); translate: 0 -50%; }
